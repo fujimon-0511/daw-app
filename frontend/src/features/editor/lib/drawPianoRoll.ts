@@ -21,6 +21,8 @@ export type PianoRollView = {
   selectedPart: Part;
   /** パートの色 */
   colors: Record<Part, string>;
+  /** 他のパートの音符を薄く重ねるか（省くと重ねる） */
+  showOthers?: boolean;
   /** ドラッグ中の音符（編集中のパート）。元の場所の代わりに、今の位置に黄土の枠で描く */
   dragging?: Note;
 };
@@ -119,9 +121,10 @@ export function drawPianoRoll(ctx: Ctx, v: PianoRollView): number {
   // ドラムとほかのパートは重ねない（06 の 5.2）
   const rowIndex = new Map(rows.map((r, i) => [r.pitch, i]));
   const editingDrums = v.selectedPart === "drums";
-  const others = v.tracks.filter(
-    (t) => t.part !== v.selectedPart && !editingDrums && t.part !== "drums",
-  );
+  const others =
+    v.showOthers === false
+      ? []
+      : v.tracks.filter((t) => t.part !== v.selectedPart && !editingDrums && t.part !== "drums");
   const current = v.tracks.filter((t) => t.part === v.selectedPart);
   const dragging = v.dragging;
   let drawn = 0;

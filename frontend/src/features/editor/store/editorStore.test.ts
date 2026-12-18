@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateSong as validate } from "@/lib/song/schemaForTest";
 import { createInitialSong } from "@/lib/song";
-import { createEditorStore } from "./editorStore";
+import { createEditorStore, isAudible } from "./editorStore";
 
 describe("createEditorStore", () => {
   it("最初は初期データ・メロディ・書く道具", () => {
@@ -95,5 +95,43 @@ describe("createEditorStore", () => {
     const song = { ...createInitialSong(), tempo: 90 };
     store.getState().loadSong(song);
     expect(store.getState().song.tempo).toBe(90);
+  });
+
+  it("M・音量は曲データに入り、S・薄く表示は画面だけの状態（#11）", () => {
+    const store = createEditorStore();
+    const s = () => store.getState();
+    expect(s().soloPart).toBeNull();
+    expect(s().showOtherParts).toBe(true);
+
+    s().setMuted("bass", true);
+    s().setVolume("chord", 0.456);
+    s().setVolume("drums", 2);
+    expect(s().song.tracks.map((t) => [t.muted, t.volume])).toEqual([
+      [false, 0.8],
+      [false, 0.46],
+      [true, 0.8],
+      [false, 1],
+    ]);
+    expect(validate(s().song)).toBe(true);
+
+    s().toggleSolo("melody");
+    expect(s().soloPart).toBe("melody");
+    s().toggleSolo("melody");
+    expect(s().soloPart).toBeNull();
+
+    s().setShowOtherParts(false);
+    expect(s().showOtherParts).toBe(false);
+  });
+});
+
+describe("isAudible（再生 #12 で使う）", () => {
+  const [melody, chord] = createInitialSong().tracks;
+  it("S が無ければ、M でないパートを鳴らす", () => {
+    expect(isAudible(melody, null)).toBe(true);
+    expect(isAudible({ ...melody, muted: true }, null)).toBe(false);
+  });
+  it("S があれば、そのパートだけ鳴らす（M より優先）", () => {
+    expect(isAudible({ ...melody, muted: true }, "melody")).toBe(true);
+    expect(isAudible(chord, "melody")).toBe(false);
   });
 });

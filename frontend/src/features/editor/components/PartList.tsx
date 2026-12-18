@@ -1,7 +1,7 @@
 "use client";
 
 // パート一覧（06 の 5.1 の ③）。幅 190px。
-// 押して切りかえる・M・S・音量を動かすのは #11 と #12 でつなぐ
+// 押してパートを切りかえる。M・S・音量は状態を変える（音に反映するのは再生の #12）
 import { getPartDefinition, type Part } from "@/lib/song";
 import { useEditorStore } from "../store/EditorStoreProvider";
 
@@ -19,6 +19,13 @@ const msButton =
 export function PartList() {
   const tracks = useEditorStore((s) => s.song.tracks);
   const selectedPart = useEditorStore((s) => s.selectedPart);
+  const soloPart = useEditorStore((s) => s.soloPart);
+  const showOtherParts = useEditorStore((s) => s.showOtherParts);
+  const selectPart = useEditorStore((s) => s.selectPart);
+  const setMuted = useEditorStore((s) => s.setMuted);
+  const setVolume = useEditorStore((s) => s.setVolume);
+  const toggleSolo = useEditorStore((s) => s.toggleSolo);
+  const setShowOtherParts = useEditorStore((s) => s.setShowOtherParts);
 
   return (
     <aside
@@ -30,6 +37,7 @@ export function PartList() {
         {tracks.map((track) => {
           const selected = track.part === selectedPart;
           const label = getPartDefinition(track.part).label;
+          const solo = soloPart === track.part;
           return (
             <li
               key={track.part}
@@ -37,43 +45,59 @@ export function PartList() {
               className={`rounded border bg-white p-1.5 ${selected ? "border-2 border-blue-600" : "border-zinc-200"}`}
             >
               <div className="flex items-center gap-1.5 text-sm">
-                <span
-                  className="size-2.5 rounded-full"
-                  style={{ background: PART_COLORS[track.part] }}
-                  aria-hidden
-                />
-                <span className={`flex-1 ${selected ? "font-bold" : ""}`}>{label}</span>
                 <button
                   type="button"
-                  className={msButton}
+                  className="flex flex-1 items-center gap-1.5 text-left"
+                  aria-pressed={selected}
+                  onClick={() => selectPart(track.part)}
+                >
+                  <span
+                    className="size-2.5 rounded-full"
+                    style={{ background: PART_COLORS[track.part] }}
+                    aria-hidden
+                  />
+                  <span className={selected ? "font-bold" : ""}>{label}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`${msButton} ${track.muted ? "bg-zinc-700 text-white" : ""}`}
                   aria-label={`${label}を消音`}
                   aria-pressed={track.muted}
-                  disabled
+                  onClick={() => setMuted(track.part, !track.muted)}
                 >
                   M
                 </button>
                 <button
                   type="button"
-                  className={msButton}
+                  className={`${msButton} ${solo ? "bg-amber-400" : ""}`}
                   aria-label={`${label}だけ鳴らす`}
-                  disabled
+                  aria-pressed={solo}
+                  onClick={() => toggleSolo(track.part)}
                 >
                   S
                 </button>
               </div>
-              <div className="mt-1.5 h-1 rounded bg-zinc-200" aria-label={`${label}の音量`}>
-                <div
-                  className="h-1 rounded bg-zinc-500"
-                  style={{ width: `${track.volume * 100}%` }}
-                />
-              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={Math.round(track.volume * 100)}
+                onChange={(e) => setVolume(track.part, Number(e.target.value) / 100)}
+                aria-label={`${label}の音量`}
+                className="mt-1.5 h-1 w-full cursor-pointer accent-zinc-500"
+              />
             </li>
           );
         })}
       </ul>
       <div className="mt-2 flex flex-col gap-1 text-xs text-zinc-600">
         <label className="flex items-center gap-1">
-          <input type="checkbox" defaultChecked disabled />
+          <input
+            type="checkbox"
+            checked={showOtherParts}
+            onChange={(e) => setShowOtherParts(e.target.checked)}
+          />
           他のパートを薄く表示
         </label>
         <label className="flex items-center gap-1">

@@ -4,7 +4,7 @@
 // 中身の大きさの「空の箱」をふつうにスクロールさせ、その上に見えている大きさの Canvas を重ねて、
 // スクロール位置に合わせて見えている所だけ描き直す。
 // クリックは手前の空の箱が受け取り、音符を置く・消す（#9、08 の 2章）。ドラッグで動かす・長さを変える（#10、08 の 3章）。
-// パートの切りかえは #11
+// パートはパート一覧で切りかえる（#11）。他のパートは薄く重ね、ドラムの行はドラムの音の名前にする（06 の 5.2）
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { drawPianoRoll } from "../lib/drawPianoRoll";
 import {
@@ -50,6 +50,7 @@ export function PianoRoll() {
   const song = useEditorStore((s) => s.song);
   const part = useEditorStore((s) => s.selectedPart);
   const tool = useEditorStore((s) => s.tool);
+  const showOthers = useEditorStore((s) => s.showOtherParts);
   const dpr = useDevicePixelRatio();
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -108,9 +109,10 @@ export function PianoRoll() {
       tracks: song.tracks,
       selectedPart: part,
       colors: PART_COLORS,
+      showOthers,
       dragging: dragShown,
     });
-  }, [size, dpr, rows, rowHeight, song, part, dragShown]);
+  }, [size, dpr, rows, rowHeight, song, part, showOthers, dragShown]);
 
   // 曲データ・パート・大きさ・拡大率が変わったら描き直す
   const drawRef = useRef(draw);
