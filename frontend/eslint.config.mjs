@@ -9,6 +9,8 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // docker compose の中でのビルドの置き場所
+    ".next-docker/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

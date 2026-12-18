@@ -1,0 +1,76 @@
+# 手元の開発環境（16 の 10章）。起動のしかたは README を見る。
+# イメージは版の番号まで書き、latest は使わない（16 の 11章）。
+# ポートは 127.0.0.1 にだけ開く（同じネットワークのほかのパソコンから見えないように）。
+
+services:
+  db:
+    image: postgres:17.12-alpine3.25
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_DB: daw
+      # 手元だけで使う値。.env に書く（.env.example を見る）
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env に POSTGRES_PASSWORD を書いてください}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d daw"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:1025:1025" # SMTP（Go がメールを送る先）
+      - "127.0.0.1:8025:8025" # 届いたメールを見る画面
+
+  backend:
+    build: ./backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: local
+      PORT: "8080"
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@db:5432/daw?sslmode=disable
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      APP_ORIGIN: http://localhost:3000
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  frontend:
+    image: node:26.15.1-alpine3.25
+    working_dir: /app
+    # node_modules はコンテナ用のボリュームに入れる（alpine 用のものが手元の node_modules を上書きしないように）。
+    # ボリュームは最初 root のものなので持ち主を node（番号 1000）に変え、そのあとは node で動かす
+    # （手元のフォルダに root のファイルを作らない）。起動のたびに package-lock.json のとおりに入れる。
+    command: >-
+      sh -c "chown node:node /app/node_modules &&
+      exec su node -s /bin/sh -c 'npm ci && npm run dev -- --hostname 0.0.0.0'"
+    # Next.js に渡すのは 16 の 4.1 の Next.js 用の値だけ
+    environment:
+      GO_API_URL: http://backend:8080
+      PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:-}
+      # ビルドの置き場所を手元の .next と分ける
+      NEXT_DIST_DIR: .next-docker
+      npm_config_cache: /tmp/.npm
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./frontend:/app
+      - frontend-node-modules:/app/node_modules
+    depends_on:
+      - backend
+
+volumes:
+  db-data:
+  frontend-node-modules:
