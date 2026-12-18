@@ -58,6 +58,17 @@ describe("EditorScreen", () => {
     expect(screen.queryByText("編集はパソコンで行ってください")).not.toBeInTheDocument();
   });
 
+  it("ピアノロールは曲の長さ（8 小節）とメロディの音域（37 行）の分だけスクロールできる（#8）", () => {
+    setWidth(1280);
+    render(<EditorScreen title="はじめての曲" />);
+
+    const scroller = screen.getByTestId("piano-roll-scroll");
+    expect(scroller.firstElementChild).toHaveStyle({ width: `${44 + 8 * 170}px`, height: `${20 + 37 * 26}px` });
+    expect(within(screen.getByRole("main", { name: "ピアノロール" })).getByTestId("piano-roll-scroll")).toBe(
+      scroller,
+    );
+  });
+
   it("1024px 未満では「編集はパソコンで」を出し、ピアノロールは出さない（06 の 6.3）", () => {
     setWidth(1023);
     render(<EditorScreen title="はじめての曲" />);

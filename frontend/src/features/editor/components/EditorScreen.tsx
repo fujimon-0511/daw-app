@@ -9,6 +9,7 @@ import { EditorHeader } from "./EditorHeader";
 import { EditorToolbar } from "./EditorToolbar";
 import { NarrowScreenNotice } from "./NarrowScreenNotice";
 import { PartList } from "./PartList";
+import { PianoRoll } from "./PianoRoll";
 
 type Props = {
   /** 曲名。曲データには入っていない（03 の songs テーブル） */
@@ -29,13 +30,7 @@ export function EditorScreen({ title, song }: Props) {
           <EditorToolbar />
           <div className="flex min-h-0 flex-1">
             <PartList />
-            {/* ピアノロール（06 の 5.1 の ④）は #8 で描く */}
-            <main
-              aria-label="ピアノロール"
-              className="flex min-w-0 flex-1 items-center justify-center bg-white text-sm text-zinc-400"
-            >
-              ピアノロール（準備中）
-            </main>
+            <PianoRoll />
           </div>
         </div>
       ) : (

@@ -25,10 +25,17 @@ export function getPartDefinition(part: Part): PartDefinition {
   return found;
 }
 
+/** ドラムの音（02 の 4.3 の 15 種類）。並びは表示順（上から） */
+export const drumSounds: readonly { pitch: number; label: string }[] = musicCodes.drums.sounds;
+
 /** ドラムパートに置ける pitch（02 の 4.3 の 15 種類） */
-export const drumPitches: ReadonlySet<number> = new Set(
-  musicCodes.drums.sounds.map((s) => s.pitch),
-);
+export const drumPitches: ReadonlySet<number> = new Set(drumSounds.map((s) => s.pitch));
+
+/** 音名（60 → "C4"。02 の 2章） */
+export function pitchName(pitch: number): string {
+  const names = musicCodes.pitch.noteNames;
+  return `${names[pitch % 12]}${Math.floor(pitch / 12) - 1}`;
+}
 
 /** そのパートに置ける高さか（V-04） */
 export function isPitchAllowed(part: Part, pitch: number): boolean {

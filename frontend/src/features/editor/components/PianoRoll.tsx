@@ -1,0 +1,107 @@
+"use client";
+
+// ピアノロール（06 の 5.1 の ④、5.3）。Canvas で描く（00 の 7.2）。
+// 中身の大きさの「空の箱」をふつうにスクロールさせ、その上に見えている大きさの Canvas を重ねて、
+// スクロール位置に合わせて見えている所だけ描き直す。音符の操作は #9、パートの切りかえは #11
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { drawPianoRoll } from "../lib/drawPianoRoll";
+import { contentSize, initialScrollTop, rowHeightOf, rowsOf } from "../lib/pianoRollLayout";
+import { useEditorStore } from "../store/EditorStoreProvider";
+import { PART_COLORS } from "./PartList";
+
+export function PianoRoll() {
+  const song = useEditorStore((s) => s.song);
+  const part = useEditorStore((s) => s.selectedPart);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  const rows = useMemo(() => rowsOf(part), [part]);
+  const rowHeight = rowHeightOf(part, size.height);
+  const content = contentSize(song.bars, rows.length, rowHeight);
+
+  // 見えている大きさを追いかける
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () => setSize({ width: el.clientWidth, height: el.clientHeight });
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    const el = scrollRef.current;
+    if (!canvas || !el || size.width === 0 || size.height === 0) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.round(size.width * dpr);
+    const h = Math.round(size.height * dpr);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawPianoRoll(ctx, {
+      width: size.width,
+      height: size.height,
+      scrollLeft: el.scrollLeft,
+      scrollTop: el.scrollTop,
+      rows,
+      rowHeight,
+      bars: song.bars,
+      tracks: song.tracks,
+      selectedPart: part,
+      colors: PART_COLORS,
+    });
+  }, [size, rows, rowHeight, song, part]);
+
+  // 曲データ・パート・大きさが変わったら描き直す
+  const drawRef = useRef(draw);
+  useEffect(() => {
+    drawRef.current = draw;
+    draw();
+  }, [draw]);
+
+  // パートを開いたとき、そのパートの音符のあたりを表示する（06 の 5.3）
+  const scrolledPart = useRef<string | null>(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || size.height === 0 || scrolledPart.current === part) return;
+    scrolledPart.current = part;
+    const notes = song.tracks.find((t) => t.part === part)?.notes ?? [];
+    el.scrollTop = initialScrollTop(part, notes, rows, rowHeight, size.height);
+  }, [part, song, rows, rowHeight, size.height]);
+
+  // スクロール中は 1 コマに 1 回だけ描く
+  const frame = useRef(0);
+  const onScroll = () => {
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      drawRef.current();
+    });
+  };
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  return (
+    <main aria-label="ピアノロール" className="relative min-w-0 flex-1 overflow-hidden bg-white">
+      <div
+        ref={scrollRef}
+        data-testid="piano-roll-scroll"
+        className="absolute inset-0 overflow-auto"
+        onScroll={onScroll}
+      >
+        <div style={{ width: content.width, height: content.height }} />
+      </div>
+      <canvas
+        ref={canvasRef}
+        aria-hidden
+        className="pointer-events-none absolute top-0 left-0"
+        style={{ width: size.width, height: size.height }}
+      />
+    </main>
+  );
+}
