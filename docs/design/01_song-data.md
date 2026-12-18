@@ -4,7 +4,7 @@
 |---|---|
 | 状態 | 確定（2026-12-11） |
 | 対応要件 | F-01 ピアノロール／F-02 固定4パート／F-03 再生／F-04 曲の設定／F-07・F-08 保存／F-12 修正案の適用／F-23 MIDI書き出し |
-| 関連 | 02 音楽データの定義、03 データ設計、schemas/song.schema.json |
+| 関連 | 02 音楽データの定義、03 データ設計、[shared/song.schema.json](../../shared/song.schema.json) |
 
 ## 1. 概要
 
@@ -217,7 +217,7 @@ Cメジャー・テンポ120・4小節の曲の例（音符は一部だけ）。
 
 | No | チェック内容 | NGのとき |
 |---|---|---|
-| V-01 | JSONの形が `schemas/song.schema.json` に合っている | 保存しない |
+| V-01 | JSONの形が [`shared/song.schema.json`](../../shared/song.schema.json) に合っている | 保存しない |
 | V-02 | tracks が4つで、melody → chord → bass → drums の順に1つずつある | 保存しない |
 | V-03 | 音符の終わり（start + duration）が曲の長さ（bars × 1920）を超えない | 保存しない |
 | V-04 | 音符の pitch がパートごとの音域に入っている（02で定義） | 保存しない |

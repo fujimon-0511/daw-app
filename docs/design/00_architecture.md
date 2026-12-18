@@ -250,7 +250,7 @@ daw-app/
 ```
 
 - 1つのリポジトリにすると、画面とAPIの変更を1つのプルリクエストで出せて、PDCAの履歴も1か所にまとまる
-- 設計書の `schemas/song.schema.json` は、実装開始時に `shared/` へ移し、設計書からはそこを参照する
+- 設計書にあった `schemas/song.schema.json` は、実装開始時（2026-12-18、Issue #1）に [`shared/song.schema.json`](../../shared/song.schema.json) へ移した。設計書からはそこを参照する
 
 ## 12. リスクと対策
 
