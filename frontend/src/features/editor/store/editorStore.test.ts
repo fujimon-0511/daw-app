@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { validateSong as validate } from "@/lib/song/schemaForTest";
+import { createInitialSong } from "@/lib/song";
+import { createEditorStore } from "./editorStore";
+
+describe("createEditorStore", () => {
+  it("最初は初期データ・メロディ・書く道具", () => {
+    const state = createEditorStore().getState();
+    expect(state.song).toEqual(createInitialSong());
+    expect(state.selectedPart).toBe("melody");
+    expect(state.tool).toBe("draw");
+  });
+
+  it("パートと道具を切りかえられる", () => {
+    const store = createEditorStore();
+    store.getState().selectPart("drums");
+    store.getState().setTool("erase");
+    expect(store.getState().selectedPart).toBe("drums");
+    expect(store.getState().tool).toBe("erase");
+  });
+
+  it("選んでいるパートに音符を足し、ID を付ける（velocity の初期値は 100）", () => {
+    const store = createEditorStore();
+    store.getState().selectPart("chord");
+    const result = store.getState().addNote({ pitch: 60, start: 0, duration: 1920 });
+    expect(result.ok).toBe(true);
+    const notes = store.getState().song.tracks[1].notes;
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({ pitch: 60, start: 0, duration: 1920, velocity: 100 });
+    expect(notes[0].id).toMatch(/^n_[a-z0-9]{8}$/);
+    expect(result.ok && result.id).toBe(notes[0].id);
+  });
+
+  it("音符の追加・移動・長さ変更・削除ができ、結果はスキーマに通る", () => {
+    const store = createEditorStore();
+    const s = () => store.getState();
+    const a = s().addNote({ pitch: 72, start: 0, duration: 480 });
+    const b = s().addNote({ pitch: 74, start: 960, duration: 480 });
+    if (!a.ok || !b.ok) throw new Error("追加に失敗しました");
+
+    expect(s().moveNote(b.id, { start: 480, pitch: 76 }).ok).toBe(true);
+    expect(s().resizeNote(a.id, 240).ok).toBe(true);
+    expect(s().song.tracks[0].notes).toMatchObject([
+      { id: a.id, start: 0, duration: 240 },
+      { id: b.id, start: 480, pitch: 76 },
+    ]);
+    expect(validate(s().song), JSON.stringify(validate.errors)).toBe(true);
+
+    expect(s().deleteNote(a.id).ok).toBe(true);
+    expect(s().song.tracks[0].notes.map((n) => n.id)).toEqual([b.id]);
+  });
+
+  it("できない操作は失敗を返し、曲データを変えない", () => {
+    const store = createEditorStore();
+    const before = store.getState().song;
+    expect(store.getState().addNote({ pitch: 20, start: 0, duration: 480 })).toEqual({
+      ok: false,
+      error: "PITCH_OUT_OF_RANGE",
+    });
+    expect(store.getState().deleteNote("n_xxxxxxxx")).toEqual({
+      ok: false,
+      error: "NOTE_NOT_FOUND",
+    });
+    expect(store.getState().song).toBe(before);
+  });
+
+  it("新しい ID は曲の中の ID と重ならない（V-05）", () => {
+    let calls = 0;
+    // 最初の 8 回は 0（a）、そのあとは 0.99（9）
+    const random = () => (calls++ < 8 ? 0 : 0.99);
+    const song = createInitialSong();
+    song.tracks[2].notes.push({ id: "n_aaaaaaaa", pitch: 36, start: 0, duration: 480, velocity: 100 });
+    const store = createEditorStore({ song, random });
+    const result = store.getState().addNote({ pitch: 72, start: 0, duration: 480 });
+    expect(result).toEqual({ ok: true, id: "n_99999999" });
+  });
+
+  it("loadSong で曲データを入れ替える", () => {
+    const store = createEditorStore();
+    const song = { ...createInitialSong(), tempo: 90 };
+    store.getState().loadSong(song);
+    expect(store.getState().song.tempo).toBe(90);
+  });
+});

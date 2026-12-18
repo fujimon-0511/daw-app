@@ -14,7 +14,7 @@
 - 2026-12-18：GitHub の公開リポジトリを作成し、ブランチ保護と S1 の Issue を用意した（下の「GitHub リポジトリ（2026-12-18）」）
 - **次にやること：S1（12/22〜12/28：打ち込み・再生）の実装**
   - Issue #1〜#5（ひな形・docker-compose・CI）から始め、次に #6〜#14（編集画面）、最後に #15（振り返り）
-  - CI（#5）ができたら、main のブランチ保護に「必須のステータスチェック」を追加する
+  - main の必須チェックに Go・Next.js を追加済み（2026-12-18、strict: ブランチを最新にしてからマージ）
   - ESLint は今 9（eslint-config-next が 10 に対応していないため）。eslint-config-next が 10 に対応したら上げる
 
 ## 次の会話の始め方
@@ -92,7 +92,7 @@
 | 項目 | 内容 |
 |---|---|
 | リポジトリ | https://github.com/fujimon-0511/daw-app （公開。16 の 5.1） |
-| main の保護 | PR 必須（承認の人数は 0。1 人開発のため）、直接 push・強制 push・削除を禁止、管理者にも適用。**必須のステータスチェックはまだ無い** → S1 で CI（#5）を作ったら、CI のジョブを必須チェックに追加する |
+| main の保護 | PR 必須（承認の人数は 0。1 人開発のため）、直接 push・強制 push・削除を禁止、管理者にも適用。必須のステータスチェックは CI の Go・Next.js（2026-12-18 に追加。strict：ブランチを main の最新にしてからマージ） |
 | マージの方法 | Squash and merge だけを許可。マージ後に作業ブランチを自動で消す |
 | セキュリティ | Secret scanning・Push protection・Dependabot のアラートと自動修正 PR をオン。Dependabot の定期更新（`dependabot.yml`）は #5 で追加 |
 | S1 の Issue | https://github.com/fujimon-0511/daw-app/milestone/1 （マイルストーン「S1」、期日 2026-12-28、#1〜#15）。ラベル：`sprint:S1`、種類 `feature`／`infra`／`docs`／`test`、毎日の片付け用の `capacity-alert` |
