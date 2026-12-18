@@ -1,0 +1,96 @@
+// 音符のドラッグ：位置・高さを動かす、右端をつかんで長さを変える（08 の 3章）。画面（PianoRoll）から呼ぶ、DOM を使わない部分
+import { TICKS_PER_BAR, type Note } from "@/lib/song";
+import type { ActionResult, EditorState } from "../store/editorStore";
+import { noteAt, type Cell, type CellView } from "./noteInput";
+import { BAR_WIDTH, GRID_TICKS, KEYBOARD_WIDTH, RULER_HEIGHT } from "./pianoRollLayout";
+
+/** 右端から何 px までを「長さを変える」つかみ所にするか */
+export const RESIZE_EDGE_PX = 6;
+
+export type DragMode = "move" | "resize";
+
+/** ドラッグ中の様子。note は動かす前の音符、preview は今の位置（離すまで曲データは変えない） */
+export type NoteDrag = {
+  mode: DragMode;
+  note: Note;
+  from: Cell;
+  preview: Note;
+};
+
+const pxPerTick = BAR_WIDTH / TICKS_PER_BAR;
+const roundToGrid = (tick: number) => Math.round(tick / GRID_TICKS) * GRID_TICKS;
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+/** つかんだ所が音符のどこか。音符の外なら null（x は見えている所の座標） */
+export function grabAt(
+  notes: readonly Note[],
+  cell: Cell,
+  x: number,
+  scrollLeft: number,
+): { note: Note; mode: DragMode } | null {
+  const note = noteAt(notes, cell);
+  if (!note) return null;
+  const width = note.duration * pxPerTick;
+  const right = KEYBOARD_WIDTH + (note.start + note.duration) * pxPerTick - scrollLeft;
+  // 短い音符でも動かせるよう、つかみ所は音符の幅の 1/3 まで
+  const edge = Math.min(RESIZE_EDGE_PX, width / 3);
+  return { note, mode: right - x <= edge ? "resize" : "move" };
+}
+
+/**
+ * ドラッグ中の座標からマス目を出す。cellAt と違い、行・曲の外は端に寄せる
+ * （小節の外・音域の外には動かせないようにするため）
+ */
+export function dragCellAt(x: number, y: number, v: CellView): Cell {
+  const index = Math.floor((y - RULER_HEIGHT + v.scrollTop) / v.rowHeight);
+  const tick = ((x - KEYBOARD_WIDTH + v.scrollLeft) * TICKS_PER_BAR) / BAR_WIDTH;
+  return {
+    pitch: v.rows[clamp(index, 0, v.rows.length - 1)].pitch,
+    tick: clamp(tick, 0, v.bars * TICKS_PER_BAR),
+  };
+}
+
+/** ドラッグを始める。「消す」のときや音符の外なら null */
+export function startDrag(
+  state: EditorState,
+  cell: Cell,
+  x: number,
+  scrollLeft: number,
+): NoteDrag | null {
+  if (state.tool === "erase") return null;
+  const notes = state.song.tracks.find((t) => t.part === state.selectedPart)?.notes ?? [];
+  const grab = grabAt(notes, cell, x, scrollLeft);
+  if (!grab) return null;
+  return { mode: grab.mode, note: grab.note, from: cell, preview: grab.note };
+}
+
+/**
+ * マウスを動かしたときの、音符の新しい位置・長さ（グリッドに合わせる）。
+ * - 動かす：動かした分だけずらし、開始位置をグリッドに合わせる。曲の外にははみ出さない
+ * - 長さ：終わりをグリッドに合わせる。グリッド 1 つ分より短く・曲より長くはしない
+ */
+export function dragTo(drag: NoteDrag, cell: Cell, bars: number): NoteDrag {
+  const { note } = drag;
+  const songEnd = bars * TICKS_PER_BAR;
+  if (drag.mode === "move") {
+    const start = clamp(
+      roundToGrid(note.start + cell.tick - drag.from.tick),
+      0,
+      songEnd - note.duration,
+    );
+    return { ...drag, preview: { ...note, start, pitch: cell.pitch } };
+  }
+  const end = clamp(roundToGrid(cell.tick), note.start + GRID_TICKS, songEnd);
+  return { ...drag, preview: { ...note, duration: end - note.start } };
+}
+
+/** 離したとき、曲データに反映する。動いていなければ何もしない（null） */
+export function finishDrag(state: EditorState, drag: NoteDrag): ActionResult | null {
+  const { note, preview } = drag;
+  if (drag.mode === "move") {
+    if (preview.start === note.start && preview.pitch === note.pitch) return null;
+    return state.moveNote(note.id, { start: preview.start, pitch: preview.pitch });
+  }
+  if (preview.duration === note.duration) return null;
+  return state.resizeNote(note.id, preview.duration);
+}

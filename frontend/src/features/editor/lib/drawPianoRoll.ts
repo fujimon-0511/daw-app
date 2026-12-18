@@ -1,5 +1,5 @@
 // ピアノロールを Canvas に描く（06 の 5.3）。見えている範囲だけ描くので、音符 4000 個でも軽い（00 の 7.2）
-import { PPQ, TICKS_PER_BAR, type Part, type Track } from "@/lib/song";
+import { PPQ, TICKS_PER_BAR, type Note, type Part, type Track } from "@/lib/song";
 import {
   BAR_WIDTH,
   GRID_TICKS,
@@ -21,6 +21,8 @@ export type PianoRollView = {
   selectedPart: Part;
   /** パートの色 */
   colors: Record<Part, string>;
+  /** ドラッグ中の音符（編集中のパート）。元の場所の代わりに、今の位置に黄土の枠で描く */
+  dragging?: Note;
 };
 
 /** 描画に使う Canvas の機能（テストで差しかえられるよう、必要なものだけ） */
@@ -56,6 +58,7 @@ const COLOR = {
   keyText: "#52525b",
   ruler: "#fafafa",
   rulerText: "#52525b",
+  dragging: "#b8860b",
 };
 
 /** 縦の線を 1 本引く */
@@ -101,7 +104,7 @@ export function drawPianoRoll(ctx: Ctx, v: PianoRollView): number {
     ctx.strokeStyle = COLOR.rowLine;
     ctx.beginPath();
     ctx.moveTo(KEYBOARD_WIDTH, Math.round(y + rowHeight) - 0.5);
-    ctx.lineTo(gridRight, Math.round(y + rowHeight) - 0.5);
+    ctx.lineTo(Math.max(KEYBOARD_WIDTH, gridRight), Math.round(y + rowHeight) - 0.5);
     ctx.stroke();
   }
 
@@ -120,6 +123,7 @@ export function drawPianoRoll(ctx: Ctx, v: PianoRollView): number {
     (t) => t.part !== v.selectedPart && !editingDrums && t.part !== "drums",
   );
   const current = v.tracks.filter((t) => t.part === v.selectedPart);
+  const dragging = v.dragging;
   let drawn = 0;
 
   for (const [list, faded] of [
@@ -129,7 +133,12 @@ export function drawPianoRoll(ctx: Ctx, v: PianoRollView): number {
     ctx.setLineDash(faded ? [3, 2] : []);
     for (const track of list) {
       const color = v.colors[track.part];
-      for (const note of track.notes) {
+      // ドラッグ中の音符は、元の場所に描かず今の位置に描く
+      const notes =
+        !faded && dragging
+          ? [...track.notes.filter((n) => n.id !== dragging.id), dragging]
+          : track.notes;
+      for (const note of notes) {
         const index = rowIndex.get(note.pitch);
         if (index === undefined || index < firstRow || index > lastRow) continue;
         if (note.start > lastTick || note.start + note.duration < firstTick) continue;
@@ -141,8 +150,11 @@ export function drawPianoRoll(ctx: Ctx, v: PianoRollView): number {
         ctx.fillStyle = color;
         ctx.fillRect(x, y, w, h);
         ctx.globalAlpha = faded ? 0.7 : 1;
-        ctx.strokeStyle = faded ? color : "rgba(0,0,0,0.35)";
+        const isDragging = !faded && note === dragging;
+        ctx.strokeStyle = isDragging ? COLOR.dragging : faded ? color : "rgba(0,0,0,0.35)";
+        ctx.lineWidth = isDragging ? 2 : 1;
         ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+        ctx.lineWidth = 1;
         drawn++;
       }
     }

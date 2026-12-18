@@ -72,3 +72,25 @@ describe("PianoRoll の操作（#9）", () => {
     expect(count()).toBe("1");
   });
 });
+
+describe("PianoRoll のドラッグ（#10）", () => {
+  it("音符をドラッグすると、離したときに動く。ドラッグ中はカーソルの形が変わる", () => {
+    const { scroller, count } = renderRoll();
+    fireEvent.mouseDown(scroller, { ...cell, button: 0 }); // 0 tick から 16 分音符を置く
+    expect(count()).toBe("1");
+
+    // 音符の左側をつかんで、右に 1 拍（42.5px）・1 行下へ
+    fireEvent.mouseMove(scroller, { clientX: KEYBOARD_WIDTH + 2, clientY: cell.clientY });
+    expect(scroller.className).toContain("cursor-grab");
+    fireEvent.mouseDown(scroller, { clientX: KEYBOARD_WIDTH + 2, clientY: cell.clientY, button: 0 });
+    expect(scroller.className).toContain("cursor-grabbing");
+    fireEvent.mouseMove(window, { clientX: KEYBOARD_WIDTH + 45, clientY: cell.clientY + ROW_HEIGHT });
+    fireEvent.mouseUp(window);
+
+    expect(count()).toBe("1");
+    expect(scroller.className).not.toContain("cursor-grabbing");
+    // 元の場所はもう空いているので、押すと新しく置ける
+    fireEvent.mouseDown(scroller, { ...cell, button: 0 });
+    expect(count()).toBe("2");
+  });
+});

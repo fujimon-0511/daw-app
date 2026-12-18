@@ -147,3 +147,29 @@ describe("drawPianoRoll", () => {
     );
   });
 });
+
+describe("drawPianoRoll のドラッグ中（#10）と行の線", () => {
+  it("ドラッグ中の音符は元の場所に描かず、今の位置に黄土の枠で描く", () => {
+    const note: Note = { id: "n_drag0001", pitch: 72, start: 0, duration: 480, velocity: 100 };
+    const song = createInitialSong();
+    const tracks = song.tracks.map((t) => (t.part === "melody" ? { ...t, notes: [note] } : t));
+    const rects: { x: number; color: string }[] = [];
+    const { ctx } = fakeCtx();
+    const recorder = ctx as unknown as Record<string, unknown>;
+    recorder.strokeRect = (x: number) => rects.push({ x, color: String(recorder.strokeStyle) });
+
+    const drawn = drawPianoRoll(ctx, view("melody", { tracks, dragging: { ...note, start: 960 } }));
+    expect(drawn).toBe(1);
+    const noteRects = rects.filter((r) => r.x > KEYBOARD_WIDTH);
+    expect(noteRects).toEqual([{ x: KEYBOARD_WIDTH + 85 + 0.5, color: "#b8860b" }]);
+  });
+
+  it("曲が見えている所より左にあっても、行の線を鍵盤より左に引かない", () => {
+    const xs: number[] = [];
+    const { ctx } = fakeCtx();
+    (ctx as unknown as Record<string, unknown>).lineTo = (x: number) => xs.push(x);
+    drawPianoRoll(ctx, view("melody", { scrollLeft: 8 * 170 + 500 }));
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(KEYBOARD_WIDTH - 1);
+  });
+});
+
