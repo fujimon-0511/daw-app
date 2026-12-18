@@ -2,16 +2,20 @@
 
 // ピアノロール（06 の 5.1 の ④、5.3）。Canvas で描く（00 の 7.2）。
 // 中身の大きさの「空の箱」をふつうにスクロールさせ、その上に見えている大きさの Canvas を重ねて、
-// スクロール位置に合わせて見えている所だけ描き直す。音符の操作は #9、パートの切りかえは #11
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// スクロール位置に合わせて見えている所だけ描き直す。
+// クリックは手前の空の箱が受け取り、音符を置く・消す（#9、08 の 2章）。ドラッグは #10、パートの切りかえは #11
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { drawPianoRoll } from "../lib/drawPianoRoll";
+import { cellAt, pressCell } from "../lib/noteInput";
 import { contentSize, initialScrollTop, rowHeightOf, rowsOf } from "../lib/pianoRollLayout";
-import { useEditorStore } from "../store/EditorStoreProvider";
+import { useEditorStore, useEditorStoreApi } from "../store/EditorStoreProvider";
 import { PART_COLORS } from "./PartList";
 
 export function PianoRoll() {
+  const store = useEditorStoreApi();
   const song = useEditorStore((s) => s.song);
   const part = useEditorStore((s) => s.selectedPart);
+  const tool = useEditorStore((s) => s.tool);
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -86,13 +90,34 @@ export function PianoRoll() {
   };
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
+  // 押したマス目で音符を置く・消す。右クリックはブラウザのメニューを出さずに消す
+  const press = (e: MouseEvent<HTMLDivElement>, button: "primary" | "secondary") => {
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    const cell = cellAt(e.clientX - rect.left, e.clientY - rect.top, {
+      scrollLeft: el.scrollLeft,
+      scrollTop: el.scrollTop,
+      rows,
+      rowHeight,
+      bars: song.bars,
+    });
+    if (cell) pressCell(store.getState(), cell, button);
+  };
+
   return (
     <main aria-label="ピアノロール" className="relative min-w-0 flex-1 overflow-hidden bg-white">
       <div
         ref={scrollRef}
         data-testid="piano-roll-scroll"
-        className="absolute inset-0 overflow-auto"
+        className={`absolute inset-0 overflow-auto ${tool === "draw" ? "cursor-crosshair" : ""}`}
         onScroll={onScroll}
+        onMouseDown={(e) => {
+          if (e.button === 0) press(e, "primary");
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          press(e, "secondary");
+        }}
       >
         <div style={{ width: content.width, height: content.height }} />
       </div>

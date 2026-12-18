@@ -13,9 +13,14 @@ export function EditorStoreProvider({ song, children }: { song?: Song; children:
   return <EditorStoreContext.Provider value={store}>{children}</EditorStoreContext.Provider>;
 }
 
-/** ストアの一部を読む。EditorStoreProvider の中でだけ使える */
-export function useEditorStore<T>(selector: (state: EditorState) => T): T {
+/** ストアそのもの。描き直しを起こさずに、操作の時点の状態を読むときに使う */
+export function useEditorStoreApi(): EditorStore {
   const store = useContext(EditorStoreContext);
   if (!store) throw new Error("EditorStoreProvider の中で使ってください");
-  return useStore(store, selector);
+  return store;
+}
+
+/** ストアの一部を読む。EditorStoreProvider の中でだけ使える */
+export function useEditorStore<T>(selector: (state: EditorState) => T): T {
+  return useStore(useEditorStoreApi(), selector);
 }
