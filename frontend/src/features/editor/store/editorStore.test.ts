@@ -130,8 +130,11 @@ describe("isAudible（再生 #12 で使う）", () => {
     expect(isAudible(melody, null)).toBe(true);
     expect(isAudible({ ...melody, muted: true }, null)).toBe(false);
   });
-  it("S があれば、そのパートだけ鳴らす（M より優先）", () => {
-    expect(isAudible({ ...melody, muted: true }, "melody")).toBe(true);
+  it("S があれば、そのパートだけ鳴らす", () => {
+    expect(isAudible(melody, "melody")).toBe(true);
     expect(isAudible(chord, "melody")).toBe(false);
+  });
+  it("M のパートは、S が押されていても鳴らさない（01 の 4.3）", () => {
+    expect(isAudible({ ...melody, muted: true }, "melody")).toBe(false);
   });
 });

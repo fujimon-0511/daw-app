@@ -70,11 +70,12 @@ function updateTrack(song: Song, part: Part, change: Partial<Track>): Song {
 }
 
 /**
- * そのパートを鳴らすか（再生 #12 で使う）。S を押しているときはそのパートだけ（M より優先）、
- * 押していないときは M（消音）でないパート
+ * そのパートを鳴らすか（再生 #12 で使う）。M（消音）のパートは鳴らさない（01 の 4.3。S より優先）。
+ * M でなければ、S を押しているときはそのパートだけ、押していないときはすべて鳴らす
  */
 export function isAudible(track: Track, soloPart: Part | null): boolean {
-  return soloPart ? track.part === soloPart : !track.muted;
+  if (track.muted) return false;
+  return soloPart === null || track.part === soloPart;
 }
 
 /**
