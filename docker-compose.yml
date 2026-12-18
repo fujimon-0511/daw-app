@@ -49,22 +49,28 @@ services:
 
   frontend:
     image: node:26.15.1-alpine3.25
-    # root ではなく node（番号 1000）で動かし、手元のフォルダに root のファイルを作らない
-    user: node
     working_dir: /app
-    # 起動のたびに package-lock.json のとおりにライブラリを入れてから、開発モードで動かす
-    command: sh -c "npm ci && npm run dev -- --hostname 0.0.0.0"
-    env_file:
-      - path: .env
-        required: false
+    # node_modules はコンテナ用のボリュームに入れる（alpine 用のものが手元の node_modules を上書きしないように）。
+    # ボリュームは最初 root のものなので持ち主を node（番号 1000）に変え、そのあとは node で動かす
+    # （手元のフォルダに root のファイルを作らない）。起動のたびに package-lock.json のとおりに入れる。
+    command: >-
+      sh -c "chown node:node /app/node_modules &&
+      exec su node -s /bin/sh -c 'npm ci && npm run dev -- --hostname 0.0.0.0'"
+    # Next.js に渡すのは 16 の 4.1 の Next.js 用の値だけ
     environment:
       GO_API_URL: http://backend:8080
+      PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:-}
+      # ビルドの置き場所を手元の .next と分ける
+      NEXT_DIST_DIR: .next-docker
+      npm_config_cache: /tmp/.npm
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
       - ./frontend:/app
+      - frontend-node-modules:/app/node_modules
     depends_on:
       - backend
 
 volumes:
   db-data:
+  frontend-node-modules:

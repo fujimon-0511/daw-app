@@ -77,11 +77,11 @@ docker compose exec frontend node -e "fetch(process.env.GO_API_URL + '/api/v1/he
 
 ```bash
 docker compose down      # 止める（DB の中身は残る）
-docker compose down -v   # DB の中身も消して、最初からやり直す
+docker compose down -v   # DB の中身とコンテナ用の node_modules も消して、最初からやり直す
 ```
 
 - Go のコードを変えたら `docker compose up --build backend` で作り直す。Next.js は保存すると自動で画面に反映される
-- Next.js のコンテナは `frontend/` をそのまま使い、利用者番号 1000（WSL の最初の利用者と同じ）で動く。`node_modules` は手元と共有する
+- Next.js のコンテナは `frontend/` をそのまま使い、利用者番号 1000（WSL の最初の利用者と同じ）で動く。`node_modules` はコンテナ用のボリュームに、ビルドは `.next-docker/` に入れるので、手元の `node_modules`・`.next` とはぶつからない
 - マイグレーションとテストデータ（`backend/testdata/seed.sql`）を入れるコマンドは、DB を使い始める S2 で足します
 
 ## 開発の決まり
