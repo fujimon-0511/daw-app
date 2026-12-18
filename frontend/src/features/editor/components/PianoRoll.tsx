@@ -11,11 +11,35 @@ import { contentSize, initialScrollTop, rowHeightOf, rowsOf } from "../lib/piano
 import { useEditorStore, useEditorStoreApi } from "../store/EditorStoreProvider";
 import { PART_COLORS } from "./PartList";
 
+/** 画面の拡大率（devicePixelRatio）。モニタを移して変わったら更新する */
+function useDevicePixelRatio() {
+  const [dpr, setDpr] = useState(1);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    let query: MediaQueryList | null = null;
+    let current = 0;
+    const watch = () => {
+      const next = window.devicePixelRatio || 1;
+      if (next === current) return;
+      current = next;
+      setDpr(next);
+      // 今の値から変わったときに知らせが来るよう、見張る条件を付けかえる
+      query?.removeEventListener("change", watch);
+      query = window.matchMedia(`(resolution: ${next}dppx)`);
+      query.addEventListener("change", watch);
+    };
+    watch();
+    return () => query?.removeEventListener("change", watch);
+  }, []);
+  return dpr;
+}
+
 export function PianoRoll() {
   const store = useEditorStoreApi();
   const song = useEditorStore((s) => s.song);
   const part = useEditorStore((s) => s.selectedPart);
   const tool = useEditorStore((s) => s.tool);
+  const dpr = useDevicePixelRatio();
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -40,7 +64,6 @@ export function PianoRoll() {
     const canvas = canvasRef.current;
     const el = scrollRef.current;
     if (!canvas || !el || size.width === 0 || size.height === 0) return;
-    const dpr = window.devicePixelRatio || 1;
     const w = Math.round(size.width * dpr);
     const h = Math.round(size.height * dpr);
     if (canvas.width !== w) canvas.width = w;
@@ -60,9 +83,9 @@ export function PianoRoll() {
       selectedPart: part,
       colors: PART_COLORS,
     });
-  }, [size, rows, rowHeight, song, part]);
+  }, [size, dpr, rows, rowHeight, song, part]);
 
-  // 曲データ・パート・大きさが変わったら描き直す
+  // 曲データ・パート・大きさ・拡大率が変わったら描き直す
   const drawRef = useRef(draw);
   useEffect(() => {
     drawRef.current = draw;

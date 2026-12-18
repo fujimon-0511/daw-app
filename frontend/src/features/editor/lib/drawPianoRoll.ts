@@ -90,17 +90,18 @@ export function drawPianoRoll(ctx: Ctx, v: PianoRollView): number {
   ctx.fillStyle = COLOR.background;
   ctx.fillRect(0, 0, width, height);
 
-  // 行（黒鍵の行は薄い灰色）
+  // 行（黒鍵の行は薄い灰色）。曲の終わりより右の余白には描かない
+  const gridRight = Math.min(width, toX(songEnd));
   for (let i = firstRow; i <= lastRow; i++) {
     const y = toY(i);
     if (rows[i].black) {
       ctx.fillStyle = COLOR.blackRow;
-      ctx.fillRect(KEYBOARD_WIDTH, y, width - KEYBOARD_WIDTH, rowHeight);
+      ctx.fillRect(KEYBOARD_WIDTH, y, gridRight - KEYBOARD_WIDTH, rowHeight);
     }
     ctx.strokeStyle = COLOR.rowLine;
     ctx.beginPath();
     ctx.moveTo(KEYBOARD_WIDTH, Math.round(y + rowHeight) - 0.5);
-    ctx.lineTo(width, Math.round(y + rowHeight) - 0.5);
+    ctx.lineTo(gridRight, Math.round(y + rowHeight) - 0.5);
     ctx.stroke();
   }
 
