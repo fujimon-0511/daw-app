@@ -76,6 +76,9 @@ export function createEditorStore(options: EditorStoreOptions = {}) {
       setTool: (tool) => set({ tool }),
 
       addNote: ({ velocity = DEFAULT_VELOCITY, ...rest }) => {
+        if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) {
+          return { ok: false, error: "INVALID_VALUE" };
+        }
         const { song, selectedPart } = get();
         const id = createNoteId(collectNoteIds(song), random);
         return apply(addNote(song, selectedPart, { id, velocity, ...rest }), id);

@@ -29,6 +29,18 @@ describe("addNote", () => {
     expect(notesOf(song, "chord").map((n) => n.id)).toEqual(["n_00000001", "n_00000002"]);
   });
 
+  it("start・duration・pitch が整数でないときは置かない", () => {
+    const song = createInitialSong();
+    for (const bad of [
+      note("n_00000001", 72.5, 0, 480),
+      note("n_00000001", 72, 0.5, 480),
+      note("n_00000001", 72, 0, 480.5),
+      note("n_00000001", 72, Number.NaN, 480),
+    ]) {
+      expect(addNote(song, "melody", bad)).toEqual({ ok: false, error: "INVALID_VALUE" });
+    }
+  });
+
   it("元の曲データは書きかえない", () => {
     const before = createInitialSong();
     ok(addNote(before, "melody", note("n_00000001", 72, 0, 480)));

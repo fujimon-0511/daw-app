@@ -64,6 +64,21 @@ describe("createEditorStore", () => {
     expect(store.getState().song).toBe(before);
   });
 
+  it("velocity が 1〜127 の整数でないときは足さない", () => {
+    const store = createEditorStore();
+    const before = store.getState().song;
+    for (const velocity of [0, 128, 64.5, Number.NaN]) {
+      expect(store.getState().addNote({ pitch: 72, start: 0, duration: 480, velocity })).toEqual({
+        ok: false,
+        error: "INVALID_VALUE",
+      });
+    }
+    expect(store.getState().song).toBe(before);
+    expect(store.getState().addNote({ pitch: 72, start: 0, duration: 480, velocity: 127 }).ok).toBe(
+      true,
+    );
+  });
+
   it("新しい ID は曲の中の ID と重ならない（V-05）", () => {
     let calls = 0;
     // 最初の 8 回は 0（a）、そのあとは 0.99（9）
