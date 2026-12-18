@@ -49,6 +49,8 @@ services:
 
   frontend:
     image: node:26.15.1-alpine3.25
+    # root ではなく node（番号 1000）で動かし、手元のフォルダに root のファイルを作らない
+    user: node
     working_dir: /app
     # 起動のたびに package-lock.json のとおりにライブラリを入れてから、開発モードで動かす
     command: sh -c "npm ci && npm run dev -- --hostname 0.0.0.0"
@@ -61,13 +63,8 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - ./frontend:/app
-      # node_modules と .next は手元のフォルダと分ける（Linux 用のものを入れるため）
-      - frontend-node-modules:/app/node_modules
-      - frontend-next:/app/.next
     depends_on:
       - backend
 
 volumes:
   db-data:
-  frontend-node-modules:
-  frontend-next:
