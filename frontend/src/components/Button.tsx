@@ -19,5 +19,3 @@ export function Button({ variant = "primary", type = "button", className = "", .
     />
   );
 }
-
-export const ciFailCheck: number = "x";
