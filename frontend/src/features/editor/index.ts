@@ -7,4 +7,5 @@ export {
   type EditorTool,
 } from "./store/editorStore";
 export { EditorScreen } from "./components/EditorScreen";
+export { createDenseSong } from "./lib/sampleSongs";
 export type { EditError } from "./lib/noteEdit";

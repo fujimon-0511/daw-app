@@ -41,6 +41,16 @@ describe("addNote", () => {
     }
   });
 
+  it("velocity が 1〜127 の整数でないときは置かない", () => {
+    const song = createInitialSong();
+    for (const velocity of [0, 128, 64.5, Number.NaN]) {
+      const bad = { ...note("n_00000001", 72, 0, 480), velocity };
+      expect(addNote(song, "melody", bad)).toEqual({ ok: false, error: "INVALID_VALUE" });
+    }
+    const good = { ...note("n_00000001", 72, 0, 480), velocity: 1 };
+    expect(addNote(song, "melody", good).ok).toBe(true);
+  });
+
   it("元の曲データは書きかえない", () => {
     const before = createInitialSong();
     ok(addNote(before, "melody", note("n_00000001", 72, 0, 480)));

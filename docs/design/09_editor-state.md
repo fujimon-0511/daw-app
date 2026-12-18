@@ -15,6 +15,7 @@
 |---|---|---|
 | 曲データの型・共通処理 | `frontend/src/lib/song/` | 型、初期データ（01 の 4.8）、並び順（01 の 4.7）、音符 ID、02 の読み込み |
 | 音符の編集 | `frontend/src/features/editor/lib/noteEdit.ts` | 追加・移動・長さ変更・削除。曲データは書きかえず新しい曲データを返す |
+| ピアノロールの寸法・描画 | `frontend/src/features/editor/lib/pianoRollLayout.ts`・`drawPianoRoll.ts` | 行の並び・寸法・最初の縦のスクロール位置（06 の 5.3）と Canvas への描画 |
 | 状態（Zustand） | `frontend/src/features/editor/store/editorStore.ts` | 下の 2章 |
 
 - 曲データの形は `shared/song.schema.json`、音域・単音か和音かは `shared/music-codes.json` から読む（値を書き写さない）

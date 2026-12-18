@@ -83,8 +83,12 @@ function notesOf(song: Song, part: Part): Note[] {
   return song.tracks.find((t) => t.part === part)?.notes ?? [];
 }
 
+/** velocity が 1〜127 の整数か（01 の 4.4） */
+const isValidVelocity = (v: number) => Number.isInteger(v) && v >= 1 && v <= 127;
+
 /** 音符を足す。id は呼び出し側で作る（createNoteId） */
 export function addNote(song: Song, part: Part, note: Note): EditResult {
+  if (!isValidVelocity(note.velocity)) return { ok: false, error: "INVALID_VALUE" };
   return placeNote(song, part, notesOf(song, part), note);
 }
 
