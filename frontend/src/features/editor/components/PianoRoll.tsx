@@ -12,6 +12,7 @@ import {
   dragTo,
   finishDrag,
   grabAt,
+  settledPreview,
   startDrag,
   type DragMode,
   type NoteDrag,
@@ -63,6 +64,12 @@ export function PianoRoll() {
   /** マウスが音符のどこに乗っているか（カーソルの形を変えるため） */
   const [hover, setHover] = useState<DragMode | null>(null);
 
+  // ドラッグ中の枠は、離したときに置かれる形で描く（後ろの音符の手前までに縮むなど）
+  const dragShown = useMemo(
+    () => (drag ? settledPreview(song, part, drag) : undefined),
+    [drag, song, part],
+  );
+
   const rows = useMemo(() => rowsOf(part), [part]);
   const rowHeight = rowHeightOf(part, size.height);
   const content = contentSize(song.bars, rows.length, rowHeight);
@@ -101,9 +108,9 @@ export function PianoRoll() {
       tracks: song.tracks,
       selectedPart: part,
       colors: PART_COLORS,
-      dragging: drag?.preview,
+      dragging: dragShown,
     });
-  }, [size, dpr, rows, rowHeight, song, part, drag]);
+  }, [size, dpr, rows, rowHeight, song, part, dragShown]);
 
   // 曲データ・パート・大きさ・拡大率が変わったら描き直す
   const drawRef = useRef(draw);
@@ -190,11 +197,20 @@ export function PianoRoll() {
       if (current) finishDrag(store.getState(), current);
       updateDrag(null);
     };
+    // Esc キー・ほかの画面への切りかえ（blur）では、曲データを変えずにドラッグを取り消す
+    const cancel = () => updateDrag(null);
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") cancel();
+    };
     window.addEventListener("mousemove", move);
     window.addEventListener("mouseup", up);
+    window.addEventListener("keydown", key);
+    window.addEventListener("blur", cancel);
     return () => {
       window.removeEventListener("mousemove", move);
       window.removeEventListener("mouseup", up);
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("blur", cancel);
     };
     // pointOf は rows・rowHeight・song.bars が変わると作り直されるので、それらを見張る
     // eslint-disable-next-line react-hooks/exhaustive-deps

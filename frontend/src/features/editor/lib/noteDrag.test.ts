@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createInitialSong, type Song } from "@/lib/song";
 import { createEditorStore } from "../store/editorStore";
-import { dragCellAt, dragTo, finishDrag, grabAt, startDrag } from "./noteDrag";
+import { dragCellAt, dragTo, finishDrag, grabAt, settledPreview, startDrag } from "./noteDrag";
 import type { CellView } from "./noteInput";
 import { KEYBOARD_WIDTH, ROW_HEIGHT, rowsOf } from "./pianoRollLayout";
 
@@ -10,9 +10,15 @@ const view: CellView = { scrollLeft: 0, scrollTop: 0, rows, rowHeight: ROW_HEIGH
 const melodyNotes = (song: Song) => song.tracks.find((t) => t.part === "melody")!.notes;
 const pitch = rows[5].pitch;
 
+/** 毎回ちがう乱数（音符 ID が重ならないように） */
+const seq = () => {
+  let seed = 0;
+  return () => (seed += 0.13) % 1;
+};
+
 /** 2 拍目（480 tick）から 4 分音符（480 tick = 42.5px）の音符が 1 つある状態 */
 function setup(tool: "draw" | "select" | "erase" = "draw") {
-  const store = createEditorStore({ song: createInitialSong(), random: () => 0.5 });
+  const store = createEditorStore({ song: createInitialSong(), random: seq() });
   store.getState().setTool(tool);
   const added = store.getState().addNote({ pitch, start: 480, duration: 480 });
   if (!added.ok) throw new Error(added.error);
@@ -108,5 +114,27 @@ describe("右端をつかんで長さを変える", () => {
     const drag = startDrag(store.getState(), { pitch, tick: 950 }, NOTE_RIGHT - 2, 0)!;
     expect(dragTo(drag, { pitch, tick: 0 }, 8).preview.duration).toBe(120);
     expect(dragTo(drag, { pitch, tick: 8 * 1920 }, 8).preview.duration).toBe(8 * 1920 - 480);
+  });
+});
+
+describe("settledPreview（ドラッグ中の枠）", () => {
+  it("単音のパートでは、後ろの音符の手前までに縮めた形で見せる（離したあとと同じ）", () => {
+    const { store } = setup();
+    store.getState().addNote({ pitch, start: 1440, duration: 480 });
+    const drag = startDrag(store.getState(), { pitch, tick: 950 }, NOTE_RIGHT - 2, 0)!;
+    const resized = dragTo(drag, { pitch, tick: 1920 }, 8);
+    expect(resized.preview.duration).toBe(1440);
+    const shown = settledPreview(store.getState().song, "melody", resized);
+    expect(shown).toMatchObject({ start: 480, duration: 960 });
+    finishDrag(store.getState(), resized);
+    expect(melodyNotes(store.getState().song)[0].duration).toBe(shown.duration);
+  });
+
+  it("置けないときは、マウスの位置の形のまま", () => {
+    const { store } = setup();
+    store.getState().addNote({ pitch, start: 0, duration: 240 });
+    const drag = startDrag(store.getState(), { pitch, tick: 500 }, KEYBOARD_WIDTH + 50, 0)!;
+    const moved = dragTo(drag, { pitch, tick: 20 }, 8); // 0 tick ＝ ほかの音符と同じ開始位置
+    expect(settledPreview(store.getState().song, "melody", moved)).toEqual(moved.preview);
   });
 });

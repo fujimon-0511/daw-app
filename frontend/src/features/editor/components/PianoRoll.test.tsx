@@ -93,4 +93,26 @@ describe("PianoRoll のドラッグ（#10）", () => {
     fireEvent.mouseDown(scroller, { ...cell, button: 0 });
     expect(count()).toBe("2");
   });
+
+  it("ドラッグ中に Esc キー・ほかの画面への切りかえ（blur）で取り消す", () => {
+    const { scroller, count } = renderRoll();
+    fireEvent.mouseDown(scroller, { ...cell, button: 0 }); // 0 tick から 16 分音符を置く
+    const grab = { clientX: KEYBOARD_WIDTH + 2, clientY: cell.clientY, button: 0 };
+    const away = { clientX: KEYBOARD_WIDTH + 45, clientY: cell.clientY };
+
+    for (const cancel of [
+      () => fireEvent.keyDown(window, { key: "Escape" }),
+      () => fireEvent.blur(window),
+    ]) {
+      fireEvent.mouseDown(scroller, grab);
+      fireEvent.mouseMove(window, away);
+      cancel();
+      expect(scroller.className).not.toContain("cursor-grabbing");
+      fireEvent.mouseUp(window);
+      // 動いていないので、元の場所を押すとドラッグが始まり、新しくは置かない
+      expect(count()).toBe("1");
+    }
+    fireEvent.mouseDown(scroller, grab);
+    expect(scroller.className).toContain("cursor-grabbing");
+  });
 });

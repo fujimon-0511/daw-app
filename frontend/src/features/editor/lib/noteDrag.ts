@@ -1,6 +1,7 @@
 // 音符のドラッグ：位置・高さを動かす、右端をつかんで長さを変える（08 の 3章）。画面（PianoRoll）から呼ぶ、DOM を使わない部分
-import { TICKS_PER_BAR, type Note } from "@/lib/song";
+import { TICKS_PER_BAR, type Note, type Part, type Song } from "@/lib/song";
 import type { ActionResult, EditorState } from "../store/editorStore";
+import { moveNote, resizeNote } from "./noteEdit";
 import { noteAt, type Cell, type CellView } from "./noteInput";
 import { BAR_WIDTH, GRID_TICKS, KEYBOARD_WIDTH, RULER_HEIGHT } from "./pianoRollLayout";
 
@@ -93,4 +94,19 @@ export function finishDrag(state: EditorState, drag: NoteDrag): ActionResult | n
   }
   if (preview.duration === note.duration) return null;
   return state.resizeNote(note.id, preview.duration);
+}
+
+/**
+ * 離したときに置かれる形（単音のパートで後ろの音符の手前までに縮むなど）。ドラッグ中の枠に使い、見た目と結果をそろえる。
+ * 置けないときは preview のまま
+ */
+export function settledPreview(song: Song, part: Part, drag: NoteDrag): Note {
+  const { note, preview } = drag;
+  const result =
+    drag.mode === "move"
+      ? moveNote(song, part, note.id, { start: preview.start, pitch: preview.pitch })
+      : resizeNote(song, part, note.id, preview.duration);
+  if (!result.ok) return preview;
+  const placed = result.song.tracks.find((t) => t.part === part)?.notes.find((n) => n.id === note.id);
+  return placed ?? preview;
 }
