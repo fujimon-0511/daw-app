@@ -405,9 +405,9 @@ GitHub Actions のスケジュール実行で **1 日 1 回、日本時間の朝
 | 区分 | 名前 | 版 |
 |---|---|---|
 | 言語 | Go | 1.27.5（2026-12-18、Issue #2） |
-| 言語 | Node.js（LTS） | S1 開始時に記入 |
+| 言語 | Node.js（LTS） | 26.15.1（2026-12-18、Issue #3） |
 | DB | PostgreSQL | 17（Neon・Docker） |
-| フレームワーク | Echo／Next.js | Echo v5.5.0（2026-12-18、Issue #2）／Next.js は S1 開始時に記入 |
+| フレームワーク | Echo／Next.js | Echo v5.5.0（2026-12-18、Issue #2）／Next.js 16.5.3（2026-12-18、Issue #3） |
 | その他 | 00 の 10章の表のライブラリ | `go.mod`・`package.json` を見る |
 
 ## 12. 本番を作るときの準備（S2 の作業）
