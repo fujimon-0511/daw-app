@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import { createInitialSong, type Song } from "@/lib/song";
+import { createEditorStore } from "../store/editorStore";
+import { dragCellAt, dragTo, finishDrag, grabAt, startDrag } from "./noteDrag";
+import type { CellView } from "./noteInput";
+import { KEYBOARD_WIDTH, ROW_HEIGHT, rowsOf } from "./pianoRollLayout";
+
+const rows = rowsOf("melody");
+const view: CellView = { scrollLeft: 0, scrollTop: 0, rows, rowHeight: ROW_HEIGHT, bars: 8 };
+const melodyNotes = (song: Song) => song.tracks.find((t) => t.part === "melody")!.notes;
+const pitch = rows[5].pitch;
+
+/** 2 拍目（480 tick）から 4 分音符（480 tick = 42.5px）の音符が 1 つある状態 */
+function setup(tool: "draw" | "select" | "erase" = "draw") {
+  const store = createEditorStore({ song: createInitialSong(), random: () => 0.5 });
+  store.getState().setTool(tool);
+  const added = store.getState().addNote({ pitch, start: 480, duration: 480 });
+  if (!added.ok) throw new Error(added.error);
+  return { store, id: added.id };
+}
+// 音符の左端は 44 + 42.5 = 86.5px、右端は 129px
+const NOTE_RIGHT = KEYBOARD_WIDTH + 85;
+
+describe("grabAt", () => {
+  it("右端の 6px 以内は長さ、ほかは移動、音符の外は null", () => {
+    const { store } = setup();
+    const notes = melodyNotes(store.getState().song);
+    expect(grabAt(notes, { pitch, tick: 700 }, NOTE_RIGHT - 20, 0)?.mode).toBe("move");
+    expect(grabAt(notes, { pitch, tick: 950 }, NOTE_RIGHT - 3, 0)?.mode).toBe("resize");
+    expect(grabAt(notes, { pitch, tick: 1000 }, NOTE_RIGHT + 3, 0)).toBeNull();
+  });
+
+  it("短い音符は、つかみ所を幅の 1/3 にする", () => {
+    const note = { id: "n_a", pitch, start: 0, duration: 120, velocity: 100 }; // 幅 10.6px
+    expect(grabAt([note], { pitch, tick: 60 }, KEYBOARD_WIDTH + 5, 0)?.mode).toBe("move");
+    expect(grabAt([note], { pitch, tick: 110 }, KEYBOARD_WIDTH + 9, 0)?.mode).toBe("resize");
+  });
+});
+
+describe("dragCellAt", () => {
+  it("行・曲の外は端に寄せる", () => {
+    expect(dragCellAt(0, 0, view)).toEqual({ pitch: rows[0].pitch, tick: 0 });
+    expect(dragCellAt(5000, 5000, view)).toEqual({ pitch: rows.at(-1)!.pitch, tick: 8 * 1920 });
+  });
+});
+
+describe("ドラッグで動かす", () => {
+  it("動かした分だけずらし、グリッドに合わせて、離すと曲データに反映する", () => {
+    const { store, id } = setup();
+    const drag = startDrag(store.getState(), { pitch, tick: 600 }, NOTE_RIGHT - 30, 0)!;
+    expect(drag.mode).toBe("move");
+    // 右に 250 tick → 240 tick（グリッド 2 つ分）、2 行下へ
+    const moved = dragTo(drag, { pitch: rows[7].pitch, tick: 850 }, 8);
+    expect(moved.preview).toMatchObject({ start: 720, pitch: rows[7].pitch, duration: 480 });
+    // 離すまでは曲データを変えない
+    expect(melodyNotes(store.getState().song)[0].start).toBe(480);
+
+    expect(finishDrag(store.getState(), moved)).toEqual({ ok: true, id });
+    expect(melodyNotes(store.getState().song)[0]).toMatchObject({ start: 720, pitch: rows[7].pitch });
+  });
+
+  it("小節の外には動かせない（曲の頭と終わりで止める）", () => {
+    const { store } = setup();
+    const drag = startDrag(store.getState(), { pitch, tick: 600 }, NOTE_RIGHT - 30, 0)!;
+    expect(dragTo(drag, { pitch, tick: 0 }, 8).preview.start).toBe(0);
+    expect(dragTo(drag, { pitch, tick: 8 * 1920 }, 8).preview.start).toBe(8 * 1920 - 480);
+  });
+
+  it("動いていなければ何もしない。「選ぶ」でも動かせ、「消す」では始めない", () => {
+    const { store } = setup("select");
+    const drag = startDrag(store.getState(), { pitch, tick: 600 }, NOTE_RIGHT - 30, 0)!;
+    expect(finishDrag(store.getState(), dragTo(drag, { pitch, tick: 620 }, 8))).toBeNull();
+
+    store.getState().setTool("erase");
+    expect(startDrag(store.getState(), { pitch, tick: 600 }, NOTE_RIGHT - 30, 0)).toBeNull();
+  });
+
+  it("同じ高さの音符と重なるなど、置けないときは元のまま", () => {
+    // 音符 ID が重ならないよう、乱数を毎回変える
+    let seed = 0;
+    const store = createEditorStore({ song: createInitialSong(), random: () => (seed += 0.13) % 1 });
+    store.getState().selectPart("chord");
+    const chordPitch = rowsOf("chord")[3].pitch;
+    store.getState().addNote({ pitch: chordPitch, start: 0, duration: 480 });
+    const second = store.getState().addNote({ pitch: chordPitch, start: 960, duration: 480 });
+    if (!second.ok) throw new Error();
+    const note = store.getState().song.tracks.find((t) => t.part === "chord")!.notes[1];
+    const drag = { mode: "move" as const, note, from: { pitch: chordPitch, tick: 1000 }, preview: note };
+    const result = finishDrag(store.getState(), dragTo(drag, { pitch: chordPitch, tick: 200 }, 8));
+    expect(result).toEqual({ ok: false, error: "SAME_PITCH_OVERLAP" });
+  });
+});
+
+describe("右端をつかんで長さを変える", () => {
+  it("終わりをグリッドに合わせ、離すと曲データに反映する", () => {
+    const { store, id } = setup();
+    const drag = startDrag(store.getState(), { pitch, tick: 950 }, NOTE_RIGHT - 2, 0)!;
+    expect(drag.mode).toBe("resize");
+    const resized = dragTo(drag, { pitch: rows[0].pitch, tick: 1430 }, 8);
+    // 高さは変えない
+    expect(resized.preview).toMatchObject({ start: 480, duration: 960, pitch });
+    expect(finishDrag(store.getState(), resized)).toEqual({ ok: true, id });
+    expect(melodyNotes(store.getState().song)[0].duration).toBe(960);
+  });
+
+  it("グリッド 1 つ分より短く・曲の終わりより長くはしない", () => {
+    const { store } = setup();
+    const drag = startDrag(store.getState(), { pitch, tick: 950 }, NOTE_RIGHT - 2, 0)!;
+    expect(dragTo(drag, { pitch, tick: 0 }, 8).preview.duration).toBe(120);
+    expect(dragTo(drag, { pitch, tick: 8 * 1920 }, 8).preview.duration).toBe(8 * 1920 - 480);
+  });
+});

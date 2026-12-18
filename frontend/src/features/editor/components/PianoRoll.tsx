@@ -3,10 +3,20 @@
 // ピアノロール（06 の 5.1 の ④、5.3）。Canvas で描く（00 の 7.2）。
 // 中身の大きさの「空の箱」をふつうにスクロールさせ、その上に見えている大きさの Canvas を重ねて、
 // スクロール位置に合わせて見えている所だけ描き直す。
-// クリックは手前の空の箱が受け取り、音符を置く・消す（#9、08 の 2章）。ドラッグは #10、パートの切りかえは #11
+// クリックは手前の空の箱が受け取り、音符を置く・消す（#9、08 の 2章）。ドラッグで動かす・長さを変える（#10、08 の 3章）。
+// パートの切りかえは #11
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { drawPianoRoll } from "../lib/drawPianoRoll";
-import { cellAt, pressCell } from "../lib/noteInput";
+import {
+  dragCellAt,
+  dragTo,
+  finishDrag,
+  grabAt,
+  startDrag,
+  type DragMode,
+  type NoteDrag,
+} from "../lib/noteDrag";
+import { cellAt, pressCell, type CellView } from "../lib/noteInput";
 import { contentSize, initialScrollTop, rowHeightOf, rowsOf } from "../lib/pianoRollLayout";
 import { useEditorStore, useEditorStoreApi } from "../store/EditorStoreProvider";
 import { PART_COLORS } from "./PartList";
@@ -43,6 +53,15 @@ export function PianoRoll() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const [drag, setDrag] = useState<NoteDrag | null>(null);
+  // マウスの知らせ（window）から今のドラッグを読むため、ref にも同じものを持つ
+  const dragRef = useRef<NoteDrag | null>(null);
+  const updateDrag = useCallback((next: NoteDrag | null) => {
+    dragRef.current = next;
+    setDrag(next);
+  }, []);
+  /** マウスが音符のどこに乗っているか（カーソルの形を変えるため） */
+  const [hover, setHover] = useState<DragMode | null>(null);
 
   const rows = useMemo(() => rowsOf(part), [part]);
   const rowHeight = rowHeightOf(part, size.height);
@@ -82,8 +101,9 @@ export function PianoRoll() {
       tracks: song.tracks,
       selectedPart: part,
       colors: PART_COLORS,
+      dragging: drag?.preview,
     });
-  }, [size, dpr, rows, rowHeight, song, part]);
+  }, [size, dpr, rows, rowHeight, song, part, drag]);
 
   // 曲データ・パート・大きさ・拡大率が変わったら描き直す
   const drawRef = useRef(draw);
@@ -113,31 +133,93 @@ export function PianoRoll() {
   };
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
-  // 押したマス目で音符を置く・消す。右クリックはブラウザのメニューを出さずに消す
-  const press = (e: MouseEvent<HTMLDivElement>, button: "primary" | "secondary") => {
-    const el = e.currentTarget;
+  /** マウスの位置を、見えている所の座標（左上が 0,0）に直す */
+  const pointOf = (e: { clientX: number; clientY: number }) => {
+    const el = scrollRef.current!;
     const rect = el.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    // スクロールバーの上（中身の見える所より右・下）では何もしない
-    if (x >= el.clientWidth || y >= el.clientHeight) return;
-    const cell = cellAt(x, y, {
+    const view: CellView = {
       scrollLeft: el.scrollLeft,
       scrollTop: el.scrollTop,
       rows,
       rowHeight,
       bars: song.bars,
-    });
-    if (cell) pressCell(store.getState(), cell, button);
+    };
+    return { el, x: e.clientX - rect.left, y: e.clientY - rect.top, view };
   };
+
+  // 押したマス目で音符を置く・消す。音符の上ならドラッグを始める。右クリックはブラウザのメニューを出さずに消す
+  const press = (e: MouseEvent<HTMLDivElement>, button: "primary" | "secondary") => {
+    const { el, x, y, view } = pointOf(e);
+    // スクロールバーの上（中身の見える所より右・下）では何もしない
+    if (x >= el.clientWidth || y >= el.clientHeight) return;
+    const cell = cellAt(x, y, view);
+    if (!cell) return;
+    if (button === "primary") {
+      const started = startDrag(store.getState(), cell, x, view.scrollLeft);
+      if (started) {
+        e.preventDefault(); // 文字の選択が始まらないように
+        updateDrag(started);
+        return;
+      }
+    }
+    pressCell(store.getState(), cell, button);
+  };
+
+  // 音符の上ではカーソルの形を変える（右端は長さ、ほかは移動）
+  const onHover = (e: MouseEvent<HTMLDivElement>) => {
+    if (drag) return;
+    const { x, y, view } = pointOf(e);
+    const cell = tool === "erase" ? null : cellAt(x, y, view);
+    const notes = song.tracks.find((t) => t.part === part)?.notes ?? [];
+    const next = cell ? (grabAt(notes, cell, x, view.scrollLeft)?.mode ?? null) : null;
+    if (next !== hover) setHover(next);
+  };
+
+  // ドラッグ中は、ピアノロールの外に出てもマウスを追いかける。離したら曲データに反映する
+  const dragging = drag !== null;
+  useEffect(() => {
+    if (!dragging) return;
+    const move = (e: globalThis.MouseEvent) => {
+      const current = dragRef.current;
+      if (!current) return;
+      const { x, y, view } = pointOf(e);
+      updateDrag(dragTo(current, dragCellAt(x, y, view), song.bars));
+    };
+    const up = () => {
+      const current = dragRef.current;
+      if (current) finishDrag(store.getState(), current);
+      updateDrag(null);
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+    return () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+    };
+    // pointOf は rows・rowHeight・song.bars が変わると作り直されるので、それらを見張る
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dragging, rows, rowHeight, song.bars, store, updateDrag]);
+
+  const mode = drag?.mode ?? hover;
+  const cursor =
+    mode === "resize"
+      ? "cursor-ew-resize"
+      : mode === "move"
+        ? drag
+          ? "cursor-grabbing"
+          : "cursor-grab"
+        : tool === "draw"
+          ? "cursor-crosshair"
+          : "";
 
   return (
     <main aria-label="ピアノロール" className="relative min-w-0 flex-1 overflow-hidden bg-white">
       <div
         ref={scrollRef}
         data-testid="piano-roll-scroll"
-        className={`absolute inset-0 overflow-auto ${tool === "draw" ? "cursor-crosshair" : ""}`}
+        className={`absolute inset-0 overflow-auto ${cursor}`}
         onScroll={onScroll}
+        onMouseMove={onHover}
         onMouseDown={(e) => {
           if (e.button === 0) press(e, "primary");
         }}
