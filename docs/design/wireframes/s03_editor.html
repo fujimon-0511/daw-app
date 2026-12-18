@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>S-03 編集画面 ワイヤーフレーム</title>
+<style>
+  /* ワイヤーフレーム（見た目の仮）。色・文言は 15 メッセージ一覧・実装で決める */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Yu Gothic UI", Meiryo, "Noto Sans CJK JP", sans-serif; font-size: 13px; color: #1f2328; background: #d0d7de; }
+  .frame { width: 1280px; height: 800px; background: #fff; display: grid; grid-template-rows: 44px 44px 1fr; position: relative; margin-bottom: 24px; overflow: hidden; }
+  .label { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); display: none; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 1px solid #d0d7de; }
+  .hdr { background: #f6f8fa; }
+  .btn { border: 1px solid #8c959f; border-radius: 6px; padding: 3px 9px; background: #fff; white-space: nowrap; }
+  .btn.pri { background: #0969da; color: #fff; border-color: #0969da; }
+  .btn.ghost { border-style: dashed; color: #57606a; }
+  .sep { width: 1px; height: 24px; background: #d0d7de; }
+  .grow { flex: 1; }
+  .title { font-weight: bold; font-size: 15px; }
+  .saved { color: #1a7f37; }
+  .sel { border: 1px solid #8c959f; border-radius: 6px; padding: 3px 8px; background: #fff; }
+  .tool.on { background: #ddf4ff; border-color: #0969da; }
+  .num { position: absolute; width: 20px; height: 20px; border-radius: 50%; background: #cf222e; color: #fff; font-size: 12px; font-weight: bold; display: flex; align-items: center; justify-content: center; z-index: 5; }
+  .main { display: grid; min-height: 0; }
+  .open .main { grid-template-columns: 190px 1fr 320px 44px; }
+  .closed .main { grid-template-columns: 190px 1fr 44px; }
+  .parts { border-right: 1px solid #d0d7de; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: #fafbfc; }
+  .part { border: 1px solid #d0d7de; border-radius: 6px; padding: 6px; background: #fff; }
+  .part.on { border: 2px solid #0969da; background: #f0f7ff; }
+  .part .row { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .ms { margin-left: auto; font-size: 11px; border: 1px solid #8c959f; border-radius: 4px; padding: 0 4px; }
+  .vol { height: 4px; background: #d0d7de; border-radius: 2px; margin-top: 6px; position: relative; }
+  .vol i { position: absolute; left: 0; top: 0; height: 4px; border-radius: 2px; background: #57606a; }
+  .muted { opacity: .45; }
+  .small { font-size: 11px; color: #57606a; }
+  .roll { position: relative; display: grid; grid-template-columns: 44px 1fr; grid-template-rows: 22px 1fr 30px; min-width: 0; }
+  .ruler { grid-column: 2; border-bottom: 1px solid #8c959f; display: flex; background: #f6f8fa; }
+  .ruler span { flex: 1; border-left: 1px solid #8c959f; padding-left: 3px; font-size: 11px; }
+  .keys { grid-row: 2; border-right: 1px solid #8c959f; display: flex; flex-direction: column; }
+  .keys div { flex: 1; border-bottom: 1px solid #eaeef2; font-size: 9px; padding-left: 2px; display: flex; align-items: center; }
+  .keys .bk { background: #424a53; color: #fff; }
+  .grid { grid-row: 2; position: relative; overflow: hidden;
+    background-image:
+      linear-gradient(to right, #8c959f 1px, transparent 1px),
+      linear-gradient(to right, #d8dee4 1px, transparent 1px),
+      linear-gradient(to bottom, #eaeef2 1px, transparent 1px);
+  }
+  .out { position: absolute; left: 0; right: 0; background: rgba(140,149,159,.16); }
+  .note { position: absolute; height: 11px; border-radius: 2px; }
+  .note.m { background: #0969da; border: 1px solid #0550ae; }
+  .note.m.pick { outline: 2px solid #bf8700; }
+  .note.ghost { background: rgba(130,80,223,.22); border: 1px dashed rgba(130,80,223,.6); }
+  .note.ghostb { background: rgba(26,127,55,.2); border: 1px dashed rgba(26,127,55,.6); }
+  .note.warn { background: #cf222e; border: 1px solid #a40e26; }
+  .playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: #cf222e; }
+  .hilite { position: absolute; top: 0; bottom: 0; background: rgba(191,135,0,.15); border: 1px dashed #bf8700; }
+  .hscroll { grid-column: 1 / 3; border-top: 1px solid #d0d7de; display: flex; align-items: center; gap: 8px; padding: 0 8px; background: #f6f8fa; }
+  .track { flex: 1; height: 8px; background: #eaeef2; border-radius: 4px; position: relative; }
+  .track i { position: absolute; left: 0; width: 70%; height: 8px; background: #afb8c1; border-radius: 4px; }
+  .panel { border-left: 1px solid #d0d7de; padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; background: #fff; }
+  .panel h3 { font-size: 14px; display: flex; align-items: center; }
+  .card { border: 1px solid #d0d7de; border-radius: 6px; padding: 8px; }
+  .score { font-size: 22px; font-weight: bold; }
+  .link { color: #0969da; text-decoration: underline; }
+  .icons { border-left: 1px solid #d0d7de; background: #f6f8fa; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 8px; }
+  .ic { width: 34px; height: 34px; border: 1px solid #8c959f; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; background: #fff; text-align: center; line-height: 1.1; }
+  .ic.on { background: #0969da; color: #fff; border-color: #0969da; }
+  .toast { position: absolute; right: 60px; bottom: 44px; background: #1f2328; color: #fff; padding: 8px 14px; border-radius: 6px; }
+</style>
+</head>
+<body>
+
+<!-- 1枚目：横パネル（P-01 AIレビュー）を開いたとき -->
+<div class="frame open" id="open">
+  <div class="bar hdr">
+    <span class="btn">← マイページ</span>
+    <span class="title">はじめての曲</span>
+    <span class="small">（曲名を押すと D-04）</span>
+    <span class="saved">✓ 保存済み</span>
+    <span class="grow"></span>
+    <span class="btn">公開設定</span>
+    <span class="btn">書き出し</span>
+    <span class="btn">?</span>
+  </div>
+  <div class="bar">
+    <span class="btn pri">▶ 再生</span>
+    <span class="btn">■ 停止</span>
+    <span class="btn">⟲ ループ</span>
+    <span class="sep"></span>
+    <span>テンポ <span class="sel">120</span></span>
+    <span>キー <span class="sel">C メジャー ▾</span></span>
+    <span class="small">4/4・8小節</span>
+    <span class="btn">⚙ 曲の設定</span>
+    <span class="sep"></span>
+    <span class="btn tool on">✎ 書く</span>
+    <span class="btn tool">⬚ 選ぶ</span>
+    <span class="btn tool">⌫ 消す</span>
+    <span>グリッド <span class="sel">1/16 ▾</span></span>
+    <span class="sep"></span>
+    <span class="btn">↶</span>
+    <span class="btn">↷</span>
+    <span class="grow"></span>
+    <span class="btn ghost">♪ AIメロディ生成</span>
+  </div>
+  <div class="main">
+    <div class="parts">
+      <div class="small">パート（押して切り替え）</div>
+      <div class="part on"><div class="row"><span class="dot" style="background:#0969da"></span><b>メロディ</b><span class="ms">M</span><span class="ms">S</span></div><div class="vol"><i style="width:80%"></i></div></div>
+      <div class="part"><div class="row"><span class="dot" style="background:#8250df"></span>コード<span class="ms">M</span><span class="ms">S</span></div><div class="vol"><i style="width:60%"></i></div></div>
+      <div class="part"><div class="row"><span class="dot" style="background:#1a7f37"></span>ベース<span class="ms">M</span><span class="ms">S</span></div><div class="vol"><i style="width:80%"></i></div></div>
+      <div class="part muted"><div class="row"><span class="dot" style="background:#bf8700"></span>ドラム<span class="ms" style="background:#424a53;color:#fff">M</span><span class="ms">S</span></div><div class="vol"><i style="width:80%"></i></div></div>
+      <div style="margin-top:8px" class="small">☑ 他のパートを薄く表示</div>
+      <div class="small">☑ キーに合わない音を色分け</div>
+    </div>
+    <div class="roll">
+      <div></div>
+      <div class="ruler"><span>1</span><span>2</span><span>3</span><span>4</span></div>
+      <div class="keys">
+        <div>C6</div><div>B5</div><div class="bk">A#</div><div>A5</div><div class="bk">G#</div><div>G5</div><div class="bk">F#</div><div>F5</div><div>E5</div><div class="bk">D#</div><div>D5</div><div class="bk">C#</div><div>C5</div><div>B4</div><div class="bk">A#</div><div>A4</div><div class="bk">G#</div><div>G4</div><div class="bk">F#</div><div>F4</div><div>E4</div><div class="bk">D#</div><div>D4</div><div class="bk">C#</div><div>C4</div>
+      </div>
+      <div class="grid g1" style="background-size: 25% 100%, 6.25% 100%, 100% 4%;">
+        <div class="out" style="top:8%;height:4%"></div><div class="out" style="top:16%;height:4%"></div><div class="out" style="top:24%;height:4%"></div><div class="out" style="top:36%;height:4%"></div><div class="out" style="top:44%;height:4%"></div><div class="out" style="top:56%;height:4%"></div><div class="out" style="top:64%;height:4%"></div><div class="out" style="top:72%;height:4%"></div><div class="out" style="top:84%;height:4%"></div><div class="out" style="top:92%;height:4%"></div>
+        <div class="hilite" style="left:25%;width:25%"></div>
+        <div class="note ghost" style="top:77%;left:0;width:24.5%"></div>
+        <div class="note ghost" style="top:69%;left:0;width:24.5%"></div>
+        <div class="note ghost" style="top:81%;left:25%;width:24.5%"></div>
+        <div class="note ghostb" style="top:97%;left:0;width:12%"></div>
+        <div class="note m" style="top:49%;left:0.3%;width:5.8%"></div>
+        <div class="note m" style="top:41%;left:6.5%;width:5.8%"></div>
+        <div class="note m pick" style="top:33%;left:12.8%;width:11.8%"></div>
+        <div class="note warn" style="top:37%;left:25.2%;width:5.8%"></div>
+        <div class="note m" style="top:41%;left:31.5%;width:11.8%"></div>
+        <div class="note m" style="top:49%;left:50.2%;width:11.8%"></div>
+        <div class="note m" style="top:45%;left:62.7%;width:5.8%"></div>
+        <div class="note m" style="top:41%;left:68.9%;width:5.8%"></div>
+        <div class="note m" style="top:49%;left:75.2%;width:24%"></div>
+        <div class="playhead" style="left:40%"></div>
+      </div>
+      <div class="hscroll"><span class="small">表示</span><span class="btn">−</span><span class="btn">＋</span><div class="track"><i></i></div></div>
+    </div>
+    <div class="panel">
+      <h3>AIレビュー<span class="grow"></span><span class="btn">×</span></h3>
+      <div class="small">今日の残り：4 / 5 回（0時にリセット）</div>
+      <span class="btn pri" style="text-align:center">この曲をレビューする</span>
+      <div class="card"><span class="score">78</span> 点 <span class="small">（メロディ 80・コード 75・まとまり 79）</span></div>
+      <div class="card">
+        <b>アドバイス</b>
+        <div style="margin-top:4px">・<span class="link">2小節目</span>：キーに合わない音（D#）があります</div>
+        <div>・<span class="link">5〜8小節</span>：同じ音が続くので少し動かすと◎</div>
+      </div>
+      <div class="card">
+        <b>修正案</b>
+        <div class="small" style="margin:4px 0">2小節目の D# を E にする</div>
+        <span class="btn pri">適用</span> <span class="btn">元に戻す</span>
+      </div>
+      <div class="card"><b>関連動画</b><div class="small" style="margin-top:4px">▶ メロディの作り方（YouTube）</div></div>
+    </div>
+    <div class="icons">
+      <div class="ic on">AI</div>
+      <div class="ic">履歴</div>
+      <div class="ic">コー<br>ド</div>
+    </div>
+  </div>
+  <div class="toast">保存しました</div>
+  <div class="num" style="left:98px;top:0px">1</div>
+  <div class="num" style="left:72px;top:46px">2</div>
+  <div class="num" style="left:166px;top:92px">3</div>
+  <div class="num" style="left:196px;top:92px">4</div>
+  <div class="num" style="left:450px;top:180px">5</div>
+  <div class="num" style="left:1004px;top:102px">6</div>
+  <div class="num" style="left:1258px;top:92px">7</div>
+  <div class="num" style="left:1090px;top:722px">8</div>
+</div>
+
+<!-- 2枚目：横パネルを閉じたとき（ピアノロールが広くなる） -->
+<div class="frame closed" id="closed">
+  <div class="bar hdr">
+    <span class="btn">← マイページ</span>
+    <span class="title">はじめての曲</span>
+    <span style="color:#9a6700">● 保存中…</span>
+    <span class="grow"></span>
+    <span class="btn">公開設定</span>
+    <span class="btn">書き出し</span>
+    <span class="btn">?</span>
+  </div>
+  <div class="bar">
+    <span class="btn">❚❚ 一時停止</span>
+    <span class="btn">■ 停止</span>
+    <span class="btn">⟲ ループ</span>
+    <span class="sep"></span>
+    <span>テンポ <span class="sel">120</span></span>
+    <span>キー <span class="sel">C メジャー ▾</span></span>
+    <span class="small">4/4・8小節</span>
+    <span class="btn">⚙ 曲の設定</span>
+    <span class="sep"></span>
+    <span class="btn tool on">✎ 書く</span>
+    <span class="btn tool">⬚ 選ぶ</span>
+    <span class="btn tool">⌫ 消す</span>
+    <span>グリッド <span class="sel">1/16 ▾</span></span>
+    <span class="sep"></span>
+    <span class="btn">↶</span>
+    <span class="btn">↷</span>
+    <span class="grow"></span>
+    <span class="btn ghost">♪ AIメロディ生成</span>
+  </div>
+  <div class="main">
+    <div class="parts">
+      <div class="small">パート（押して切り替え）</div>
+      <div class="part"><div class="row"><span class="dot" style="background:#0969da"></span>メロディ<span class="ms">M</span><span class="ms">S</span></div><div class="vol"><i style="width:80%"></i></div></div>
+      <div class="part"><div class="row"><span class="dot" style="background:#8250df"></span>コード<span class="ms">M</span><span class="ms">S</span></div><div class="vol"><i style="width:60%"></i></div></div>
+      <div class="part"><div class="row"><span class="dot" style="background:#1a7f37"></span>ベース<span class="ms">M</span><span class="ms">S</span></div><div class="vol"><i style="width:80%"></i></div></div>
+      <div class="part on"><div class="row"><span class="dot" style="background:#bf8700"></span><b>ドラム</b><span class="ms">M</span><span class="ms">S</span></div><div class="vol"><i style="width:80%"></i></div></div>
+      <div style="margin-top:8px" class="small">☑ 他のパートを薄く表示</div>
+      <div class="small">☑ キーに合わない音を色分け</div>
+      <div class="small" style="margin-top:12px">ドラムのときは、鍵盤の代わりに<br>音の名前（キック・スネアなど）が並ぶ。<br>他のパートは重ねない</div>
+    </div>
+    <div class="roll">
+      <div></div>
+      <div class="ruler"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+      <div class="keys">
+        <div>クラッシュ</div><div>ライド</div><div>オープンHH</div><div>クローズHH</div><div>タム高</div><div>タム低</div><div>クラップ</div><div>スネア</div><div>キック</div>
+      </div>
+      <div class="grid" style="background-size: 16.666% 100%, 4.1666% 100%, 100% 11.111%;">
+        <div class="note" style="background:#bf8700;top:91%;left:0.2%;width:3.8%;height:14px"></div>
+        <div class="note" style="background:#bf8700;top:91%;left:8.5%;width:3.8%;height:14px"></div>
+        <div class="note" style="background:#bf8700;top:80%;left:4.3%;width:3.8%;height:14px"></div>
+        <div class="note" style="background:#bf8700;top:80%;left:12.8%;width:3.8%;height:14px"></div>
+        <div class="note" style="background:#bf8700;top:36%;left:0.2%;width:1.8%;height:14px"></div>
+        <div class="note" style="background:#bf8700;top:36%;left:2.3%;width:1.8%;height:14px"></div>
+        <div class="note" style="background:#bf8700;top:36%;left:4.4%;width:1.8%;height:14px"></div>
+        <div class="note" style="background:#bf8700;top:36%;left:6.5%;width:1.8%;height:14px"></div>
+        <div class="note" style="background:#bf8700;top:36%;left:8.6%;width:1.8%;height:14px"></div>
+        <div class="note" style="background:#bf8700;top:36%;left:10.7%;width:1.8%;height:14px"></div>
+        <div class="note" style="background:#bf8700;top:36%;left:12.8%;width:1.8%;height:14px"></div>
+        <div class="note" style="background:#bf8700;top:36%;left:14.9%;width:1.8%;height:14px"></div>
+        <div class="playhead" style="left:22%"></div>
+      </div>
+      <div class="hscroll"><span class="small">表示</span><span class="btn">−</span><span class="btn">＋</span><div class="track"><i style="width:90%"></i></div></div>
+    </div>
+    <div class="icons">
+      <div class="ic">AI</div>
+      <div class="ic">履歴</div>
+      <div class="ic">コー<br>ド</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

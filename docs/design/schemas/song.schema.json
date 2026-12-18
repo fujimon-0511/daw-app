@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "song.schema.json",
+  "title": "Song",
+  "description": "曲データ（01_song-data.md）。V-01 のチェックに使う。V-02〜V-08 のうちスキーマで表せないものはプログラムでチェックする。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "tempo", "key", "timeSignature", "bars", "tracks"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "tempo": { "type": "integer", "minimum": 40, "maximum": 240 },
+    "key": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tonic", "mode"],
+      "properties": {
+        "tonic": { "enum": ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] },
+        "mode": { "enum": ["major", "minor"] }
+      }
+    },
+    "timeSignature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["numerator", "denominator"],
+      "properties": {
+        "numerator": { "const": 4 },
+        "denominator": { "const": 4 }
+      }
+    },
+    "bars": { "type": "integer", "minimum": 1, "maximum": 32 },
+    "tracks": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "prefixItems": [
+        { "$ref": "#/$defs/track", "properties": { "part": { "const": "melody" } } },
+        { "$ref": "#/$defs/track", "properties": { "part": { "const": "chord" } } },
+        { "$ref": "#/$defs/track", "properties": { "part": { "const": "bass" } } },
+        { "$ref": "#/$defs/track", "properties": { "part": { "const": "drums" } } }
+      ],
+      "items": false
+    }
+  },
+  "$defs": {
+    "track": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["part", "instrument", "volume", "muted", "notes"],
+      "properties": {
+        "part": { "enum": ["melody", "chord", "bass", "drums"] },
+        "instrument": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" },
+        "volume": { "type": "number", "minimum": 0, "maximum": 1 },
+        "muted": { "type": "boolean" },
+        "notes": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": { "$ref": "#/$defs/note" }
+        }
+      }
+    },
+    "note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "pitch", "start", "duration", "velocity"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^n_[a-z0-9]{8}$" },
+        "pitch": { "type": "integer", "minimum": 0, "maximum": 127 },
+        "start": { "type": "integer", "minimum": 0, "maximum": 61380 },
+        "duration": { "type": "integer", "minimum": 60, "maximum": 61440 },
+        "velocity": { "type": "integer", "minimum": 1, "maximum": 127 }
+      }
+    }
+  }
+}
