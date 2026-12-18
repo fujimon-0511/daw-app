@@ -399,6 +399,7 @@ GitHub Actions のスケジュール実行で **1 日 1 回、日本時間の朝
 | Node.js の版 | `frontend/.nvmrc` と `package.json` の `engines` |
 | Docker イメージ | `docker-compose.yml`・Dockerfile に版の番号まで書く（`latest` は使わない） |
 | GitHub Actions の部品 | ワークフローに版を書く（Dependabot が更新する） |
+| 手で上げるもの | govulncheck の版（`ci.yml`）と、golang・node・postgres のイメージの大きな版上げは Dependabot に任せず手で行い、`go.mod`・`.nvmrc`・`engines` と合わせる |
 
 主なものの版は、S1 の初めに下の表に書き入れる（版を上げたらここも直す）。
 
