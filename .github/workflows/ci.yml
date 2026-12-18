@@ -1,0 +1,109 @@
+# CI（16 の 6.2・6.3）：PR と main への push のたびに、Go と Next.js をチェックする
+# デプロイ（deploy.yml）・OpenAPI の生成チェック・E2E・カバレッジの警告は S2 で足す
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# 必要最小限の権限（コードを読むだけ）
+permissions:
+  contents: read
+
+# 同じブランチで新しく push されたら、古い実行は止める
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  go:
+    name: Go
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Go の版は backend/go.mod から読む（16 の 11章）
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: 書き方の確認（gofmt）
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "::error::gofmt で整形されていないファイルがあります（gofmt -w で直す）"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: ビルド
+        run: go build ./...
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.16.0
+          working-directory: backend
+
+      - name: 単体テスト（go test -race）
+        run: go test -race ./...
+
+      # 脆弱性検査（16 の 6.3）：実際に呼んでいる部分に脆弱性があれば止める
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  nextjs:
+    name: Next.js
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node.js の版は frontend/.nvmrc から読む（16 の 11章）
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: ライブラリを入れる（npm ci）
+        run: npm ci
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: 型チェック
+        run: npm run typecheck
+
+      - name: 部品のテスト（Vitest）
+        run: npm test
+
+      - name: ビルド（next build）
+        run: npm run build
+
+      # 脆弱性検査（16 の 6.3）：本番で使うライブラリに high 以上があれば止める
+      - name: npm audit（本番用）
+        run: npm audit --omit=dev --audit-level=high
+
+      # 開発用も含めた検査は警告だけ（止めない）
+      - name: npm audit（開発用も含む・警告のみ）
+        run: |
+          if ! npm audit --audit-level=high; then
+            echo "::warning::開発用のライブラリに high 以上の脆弱性があります（npm audit で確認）"
+          fi

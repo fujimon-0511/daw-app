@@ -1,0 +1,66 @@
+# Dependabot（16 の 6.3）：古い版・脆弱性を週 1 回調べて、更新の PR を作る
+# 小さな更新（マイナー・パッチ）は 1 つの PR にまとめて、数を増やしすぎない
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /backend
+    schedule:
+      interval: weekly
+      timezone: Asia/Tokyo
+    groups:
+      go-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      timezone: Asia/Tokyo
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      timezone: Asia/Tokyo
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
+
+  # backend/Dockerfile のイメージ
+  # 大きな版上げは手で行う（16 の 11章）：Node は LTS だけ、postgres は Neon に合わせて 17、
+  # golang は go.mod と合わせる
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: weekly
+      timezone: Asia/Tokyo
+    ignore:
+      - dependency-name: golang
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+    groups:
+      docker-minor-patch:
+        update-types: [minor, patch]
+
+  # docker-compose.yml のイメージ（PostgreSQL・Mailpit・Node.js）
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      timezone: Asia/Tokyo
+    ignore:
+      - dependency-name: golang
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+    groups:
+      compose-minor-patch:
+        update-types: [minor, patch]
