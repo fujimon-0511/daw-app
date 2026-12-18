@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v5"
+	echomw "github.com/labstack/echo/v5/middleware"
 
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/httperr"
 )
@@ -14,8 +15,12 @@ import (
 // エラーはここで HTTPErrorHandler に渡して返事を作り、決まった HTTP の番号とエラーコードを
 // ログに入れる。URL の中身（クエリなど）はトークンが入ることがあるので出さず、
 // ID を入れない形の route（例：/api/v1/songs/:id）を出す。
+//
+// 後ろのハンドラーが panic しても 1 行出すため、next をここでも復旧（Recover）で包み、
+// panic をエラーに変えてから受け取る（一番外側の復旧は、2・3 番目のミドルウェア自身の panic 用）。
 func AccessLog(logger *slog.Logger) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		next = echomw.RecoverWithConfig(RecoverConfig())(next)
 		return func(c *echo.Context) error {
 			start := time.Now()
 			err := next(c)

@@ -200,7 +200,7 @@ API ごとのコードは 11 の 3章に書く。ここにはどの API でも�
 
 ### 5.5 Go での扱い
 
-- エラーは `apperror.Error{Code, Status, Message, Details}` の1つの型で表す。domain・usecase は `apperror.NotFound("SONG_NOT_FOUND")` のように作って返す
+- エラーは `apperror.Error{Code, Kind, Message, Details}` の1つの型で表す（Kind はエラーの種類で、HTTP の番号は持たない。番号に直すのは httperr だけ。2.1）。domain・usecase は `apperror.NotFound("SONG_NOT_FOUND")` のように作って返す
 - それ以外のエラー（DB の接続切れなど）は usecase で `fmt.Errorf("曲の保存: %w", err)` のように理由を足して返し、`httperr` が **500 `INTERNAL_ERROR`** に変えてログ（ERROR）に出す
 - **4xx は利用者の操作の結果なのでログは INFO**（アクセスログのみ）。ただしセキュリティに関わるもの（レート制限、使用済みの更新用トークンの再利用、合言葉の不一致）は WARN で出す
 

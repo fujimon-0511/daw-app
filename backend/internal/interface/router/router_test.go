@@ -122,4 +122,18 @@ func TestPanic_ReturnsInternalError(t *testing.T) {
 	// 中身はログ（ERROR）にだけ出る
 	assert.Contains(t, logs.String(), `"level":"ERROR"`)
 	assert.Contains(t, logs.String(), "secret detail")
+	// panic したリクエストでもアクセスログが 1 行出る
+	var accessLog map[string]any
+	for _, raw := range bytes.Split(bytes.TrimSpace(logs.Bytes()), []byte("\n")) {
+		var line map[string]any
+		require.NoError(t, json.Unmarshal(raw, &line))
+		if line["msg"] == "request done" {
+			require.Nil(t, accessLog, "アクセスログは 1 行だけ")
+			accessLog = line
+		}
+	}
+	require.NotNil(t, accessLog)
+	assert.EqualValues(t, http.StatusInternalServerError, accessLog["status"])
+	assert.Equal(t, apperror.CodeInternal, accessLog["error_code"])
+	assert.Equal(t, rec.Header().Get(echo.HeaderXRequestID), accessLog["request_id"])
 }

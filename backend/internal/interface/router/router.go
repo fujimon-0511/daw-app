@@ -20,9 +20,9 @@ func New(logger *slog.Logger) *echo.Echo {
 
 	// ミドルウェアの順番は 13 の 4.3 のとおり。
 	// 4 番目以降（合言葉・本文の大きさ・Origin・レート制限・ログイン）は、それぞれの Issue で足す。
-	e.Use(echomw.Recover())             // 1. 復旧
-	e.Use(middleware.RequestID())       // 2. リクエストID
-	e.Use(middleware.AccessLog(logger)) // 3. アクセスログ
+	e.Use(echomw.RecoverWithConfig(middleware.RecoverConfig())) // 1. 復旧
+	e.Use(middleware.RequestID())                               // 2. リクエストID
+	e.Use(middleware.AccessLog(logger))                         // 3. アクセスログ
 
 	v1 := e.Group("/api/v1")
 	v1.GET("/health", handler.Health)
