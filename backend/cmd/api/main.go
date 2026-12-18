@@ -50,3 +50,5 @@ func run() error {
 	logger.Info("server stopped")
 	return nil
 }
+
+var  ciFailCheck  =  1
