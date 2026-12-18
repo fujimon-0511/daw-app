@@ -49,12 +49,13 @@ services:
 
   frontend:
     image: node:26.15.1-alpine3.25
-    working_dir: /app
+    # shared/ も読めるよう、リポジトリと同じ並び（/repo/frontend と /repo/shared）で入れる
+    working_dir: /repo/frontend
     # node_modules はコンテナ用のボリュームに入れる（alpine 用のものが手元の node_modules を上書きしないように）。
     # ボリュームは最初 root のものなので持ち主を node（番号 1000）に変え、そのあとは node で動かす
     # （手元のフォルダに root のファイルを作らない）。起動のたびに package-lock.json のとおりに入れる。
     command: >-
-      sh -c "chown node:node /app/node_modules &&
+      sh -c "chown node:node /repo/frontend/node_modules &&
       exec su node -s /bin/sh -c 'npm ci && npm run dev -- --hostname 0.0.0.0'"
     # Next.js に渡すのは 16 の 4.1 の Next.js 用の値だけ
     environment:
@@ -66,8 +67,9 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
-      - ./frontend:/app
-      - frontend-node-modules:/app/node_modules
+      - ./frontend:/repo/frontend
+      - ./shared:/repo/shared:ro
+      - frontend-node-modules:/repo/frontend/node_modules
     depends_on:
       - backend
 
