@@ -38,7 +38,7 @@ daw-app/
 
 ## 手元での起動方法
 
-> 準備中です。docker-compose を用意したら（Issue #4）、ここに手順を書きます。
+`docker-compose.yml` で、DB（PostgreSQL）・Mailpit・Go・Next.js の 4 つを起動します（`docs/design/16_infra-cicd.md` の 10章）。
 
 ### 必要なもの
 
@@ -50,16 +50,38 @@ daw-app/
 ```bash
 # 1. 環境変数のファイルを作る（.env はコミットしない）
 cp .env.example .env
+# 2. .env の POSTGRES_PASSWORD に、手元だけで使うパスワード（英数字）を入れる
 
-# 2. 起動する
-docker compose up
+# 3. 起動する（初回はイメージの取得とビルドで数分かかる）
+docker compose up --build
 ```
 
 | 画面 | URL |
 |---|---|
-| アプリ | http://localhost:3000 |
-| Go の API | http://localhost:8080 |
+| アプリ（Next.js） | http://localhost:3000 |
+| Go の API（動いているかの確認） | http://localhost:8080/api/v1/health |
 | Mailpit（送ったメールを見る画面） | http://localhost:8025 |
+
+ポートは自分のパソコン（127.0.0.1）からだけ開けるようにしています。
+
+### Next.js から Go に届くかの確認
+
+`/api/*` の転送は S2 で作ります。それまでは、Next.js のコンテナから Go の health を呼んで確かめます。
+
+```bash
+docker compose exec frontend node -e "fetch(process.env.GO_API_URL + '/api/v1/health').then(r => r.text()).then(console.log)"
+# {"status":"ok"} と出れば OK
+```
+
+### 止める・片付ける
+
+```bash
+docker compose down      # 止める（DB の中身は残る）
+docker compose down -v   # DB の中身やライブラリも消して、最初からやり直す
+```
+
+- Go のコードを変えたら `docker compose up --build backend` で作り直す。Next.js は保存すると自動で画面に反映される
+- マイグレーションとテストデータ（`backend/testdata/seed.sql`）を入れるコマンドは、DB を使い始める S2 で足します
 
 ## 開発の決まり
 
