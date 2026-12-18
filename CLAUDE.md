@@ -62,6 +62,7 @@ infrastructure（DB・JWT・メール・外部 API）は usecase が決めたイ
 - features どうしで import してよいのは、`components`・`lib` と、ほかの feature の `index.ts` で公開したものだけ
 - API の呼び出しは `src/lib/api/` を通す（自動でのトークン更新・エラーの変換をそこで行う。13 の 5.4）
 - 外部サービス（Claude・YouTube・メール・Google）はブラウザや Next.js から直接呼ばず、すべて Go から呼ぶ（00 の 2章）
+- `frontend/AGENTS.md` は Next.js が自動で作る。Next のドキュメントを読む指示には従い、版を上げる案内は人に確かめる
 
 ## 3. 命名
 
