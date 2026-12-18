@@ -1,7 +1,8 @@
 "use client";
 
 // ツールバー（06 の 5.1 の ②）。高さ 44px。
-// 枠だけ先に並べ、動きはそれぞれの Issue でつなぐ（再生 #12、テンポ・キー・曲の設定 #13、道具・グリッド #9、元に戻す #14）。
+// 枠だけ先に並べ、動きはそれぞれの Issue でつなぐ（再生 #12、テンポ・キー・曲の設定 #13、元に戻す #14）。
+// 道具の切りかえは #9 でつないだ。グリッドは S1 では 1/16 固定で、表示だけ。
 // AIメロディ生成（D-09）は S5 までは出さない
 import type { ReactNode } from "react";
 import type { EditorTool } from "../store/editorStore";
@@ -34,6 +35,7 @@ export function EditorToolbar() {
   const key = useEditorStore((s) => s.song.key);
   const bars = useEditorStore((s) => s.song.bars);
   const tool = useEditorStore((s) => s.tool);
+  const setTool = useEditorStore((s) => s.setTool);
 
   return (
     <div
@@ -66,7 +68,7 @@ export function EditorToolbar() {
           type="button"
           className={button}
           aria-pressed={tool === t.tool}
-          disabled
+          onClick={() => setTool(t.tool)}
         >
           {t.label}
         </button>
