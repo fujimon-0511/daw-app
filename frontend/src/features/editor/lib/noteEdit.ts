@@ -18,6 +18,7 @@ export type EditError =
   | "OUT_OF_SONG" // 曲の外にはみ出す（V-03）
   | "TOO_SHORT" // 32 分音符より短くなる
   | "SAME_PITCH_OVERLAP" // 同じ高さの音符と重なる（V-06）
+  | "NOTE_OVERLAP" // 単音のパートで、ほかの音符を 32 分音符より短くしてしまう（同じ開始位置など）
   | "TOO_MANY_NOTES" // 1 パートの上限（V-07）
   | "INVALID_VALUE"; // 整数でない、velocity が 1〜127 の外
 
@@ -35,8 +36,8 @@ function replaceNotes(song: Song, part: Part, notes: Note[]): Song {
 /**
  * 1 つの音符を、パートのルール（01 の 4.5）を守って置く。
  * - 単音のパート（melody・bass）：前から鳴っている音符は、新しい音符の開始位置までに短くする
- *   （短くした結果 32 分音符より短くなる音符は消す）。後ろの音符にぶつかるときは、新しい音符の方を
- *   その手前までに短くする（ほかの音符を勝手に消さないため）
+ *   （短くした結果 32 分音符より短くなる音符があるとき＝同じ開始位置などは置かない）。後ろの音符にぶつかるときは、
+ *   新しい音符の方をその手前までに短くする（ほかの音符を勝手に消さないため）
  * - 和音のパート（chord・drums）：同じ高さの音符と重なるときは置かない（V-06）
  */
 function placeNote(song: Song, part: Part, others: readonly Note[], note: Note): EditResult {
@@ -61,12 +62,12 @@ function placeNote(song: Song, part: Part, others: readonly Note[], note: Note):
     placed = { ...note, duration: nextStart - note.start };
     if (placed.duration < MIN_DURATION) return { ok: false, error: "TOO_SHORT" };
 
-    // 前から鳴っている音符を、新しい音符の開始位置までに縮める
-    notes = others.flatMap((n) => {
-      if (n.start > note.start || end(n) <= note.start) return [n];
-      const duration = note.start - n.start;
-      return duration >= MIN_DURATION ? [{ ...n, duration }] : [];
-    });
+    // 前から鳴っている音符を、新しい音符の開始位置までに縮める。短くなりすぎる音符があれば置かない（消さないため）
+    const sounding = (n: Note) => n.start <= note.start && end(n) > note.start;
+    if (others.some((n) => sounding(n) && note.start - n.start < MIN_DURATION)) {
+      return { ok: false, error: "NOTE_OVERLAP" };
+    }
+    notes = others.map((n) => (sounding(n) ? { ...n, duration: note.start - n.start } : n));
   } else {
     const clash = others.some(
       (n) => n.pitch === note.pitch && n.start < end(note) && note.start < end(n),

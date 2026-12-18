@@ -65,9 +65,21 @@ describe("addNote", () => {
     ]);
   });
 
-  it("単音のパートで同じ位置に置くと、前の音符と入れかわる", () => {
-    const song = songWith("bass", [note("n_00000001", 36, 0, 480), note("n_00000002", 40, 0, 480)]);
-    expect(notesOf(song, "bass").map((n) => n.id)).toEqual(["n_00000002"]);
+  it("単音のパートで、ほかの音符と同じ開始位置には置かない（ほかの音符を消さない）", () => {
+    const song = songWith("bass", [note("n_00000001", 36, 0, 480)]);
+    expect(addNote(song, "bass", note("n_00000002", 40, 0, 480))).toEqual({
+      ok: false,
+      error: "NOTE_OVERLAP",
+    });
+    expect(notesOf(song, "bass")).toEqual([note("n_00000001", 36, 0, 480)]);
+  });
+
+  it("単音のパートで、前の音符が 32 分音符より短くなる所には置かない", () => {
+    const song = songWith("melody", [note("n_00000001", 72, 0, 480)]);
+    expect(addNote(song, "melody", note("n_00000002", 74, 30, 480))).toEqual({
+      ok: false,
+      error: "NOTE_OVERLAP",
+    });
   });
 
   it("単音のパートで後ろの音符にぶつかるときは、新しい音符を手前までに短くする", () => {

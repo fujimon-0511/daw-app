@@ -146,6 +146,17 @@ describe("drawPianoRoll", () => {
       drawPianoRoll(ctx, view("drums", { ...v, tracks: drumsOnly.tracks })),
     );
   });
+
+  it("「他のパートを薄く表示」を外すと、編集中のパートだけ描く", () => {
+    const song = createDenseSong();
+    const { ctx } = fakeCtx();
+    const melodyOnly = song.tracks.map((t) => (t.part === "melody" ? t : { ...t, notes: [] }));
+    const v = { bars: song.bars, scrollTop: 300 };
+    const all = drawPianoRoll(ctx, view("melody", { ...v, tracks: song.tracks }));
+    const hidden = drawPianoRoll(ctx, view("melody", { ...v, tracks: song.tracks, showOthers: false }));
+    expect(hidden).toBe(drawPianoRoll(ctx, view("melody", { ...v, tracks: melodyOnly })));
+    expect(hidden).toBeLessThan(all);
+  });
 });
 
 describe("drawPianoRoll のドラッグ中（#10）と行の線", () => {

@@ -4,7 +4,7 @@
 // 中身の大きさの「空の箱」をふつうにスクロールさせ、その上に見えている大きさの Canvas を重ねて、
 // スクロール位置に合わせて見えている所だけ描き直す。
 // クリックは手前の空の箱が受け取り、音符を置く・消す（#9、08 の 2章）。ドラッグで動かす・長さを変える（#10、08 の 3章）。
-// パートの切りかえは #11
+// パートはパート一覧で切りかえる（#11）。他のパートは薄く重ね、ドラムの行はドラムの音の名前にする（06 の 5.2）
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { drawPianoRoll } from "../lib/drawPianoRoll";
 import {
@@ -12,6 +12,7 @@ import {
   dragTo,
   finishDrag,
   grabAt,
+  settledPreview,
   startDrag,
   type DragMode,
   type NoteDrag,
@@ -49,6 +50,7 @@ export function PianoRoll() {
   const song = useEditorStore((s) => s.song);
   const part = useEditorStore((s) => s.selectedPart);
   const tool = useEditorStore((s) => s.tool);
+  const showOthers = useEditorStore((s) => s.showOtherParts);
   const dpr = useDevicePixelRatio();
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -62,6 +64,12 @@ export function PianoRoll() {
   }, []);
   /** マウスが音符のどこに乗っているか（カーソルの形を変えるため） */
   const [hover, setHover] = useState<DragMode | null>(null);
+
+  // ドラッグ中の枠は、離したときに置かれる形で描く（後ろの音符の手前までに縮むなど）
+  const dragShown = useMemo(
+    () => (drag ? settledPreview(song, part, drag) : undefined),
+    [drag, song, part],
+  );
 
   const rows = useMemo(() => rowsOf(part), [part]);
   const rowHeight = rowHeightOf(part, size.height);
@@ -101,9 +109,10 @@ export function PianoRoll() {
       tracks: song.tracks,
       selectedPart: part,
       colors: PART_COLORS,
-      dragging: drag?.preview,
+      showOthers,
+      dragging: dragShown,
     });
-  }, [size, dpr, rows, rowHeight, song, part, drag]);
+  }, [size, dpr, rows, rowHeight, song, part, showOthers, dragShown]);
 
   // 曲データ・パート・大きさ・拡大率が変わったら描き直す
   const drawRef = useRef(draw);
@@ -190,11 +199,20 @@ export function PianoRoll() {
       if (current) finishDrag(store.getState(), current);
       updateDrag(null);
     };
+    // Esc キー・ほかの画面への切りかえ（blur）では、曲データを変えずにドラッグを取り消す
+    const cancel = () => updateDrag(null);
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") cancel();
+    };
     window.addEventListener("mousemove", move);
     window.addEventListener("mouseup", up);
+    window.addEventListener("keydown", key);
+    window.addEventListener("blur", cancel);
     return () => {
       window.removeEventListener("mousemove", move);
       window.removeEventListener("mouseup", up);
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("blur", cancel);
     };
     // pointOf は rows・rowHeight・song.bars が変わると作り直されるので、それらを見張る
     // eslint-disable-next-line react-hooks/exhaustive-deps

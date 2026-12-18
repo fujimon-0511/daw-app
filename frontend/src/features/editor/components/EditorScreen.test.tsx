@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorScreen } from "./EditorScreen";
 
@@ -88,5 +88,33 @@ describe("EditorScreen", () => {
 
     resize(1000);
     expect(screen.getByText("編集はパソコンで行ってください")).toBeInTheDocument();
+  });
+
+  it("パート一覧でパートを切りかえ、M・S・音量・薄く表示を操作できる（#11）", () => {
+    setWidth(1280);
+    render(<EditorScreen title="はじめての曲" />);
+    const list = within(screen.getByRole("complementary", { name: "パート一覧" }));
+    const parts = list.getAllByRole("listitem");
+
+    fireEvent.click(list.getByRole("button", { name: "ドラム" }));
+    expect(parts[3]).toHaveAttribute("aria-current", "true");
+    expect(parts[0]).not.toHaveAttribute("aria-current");
+
+    const mute = list.getByRole("button", { name: "ベースを消音" });
+    fireEvent.click(mute);
+    expect(mute).toHaveAttribute("aria-pressed", "true");
+
+    const solo = list.getByRole("button", { name: "コードだけ鳴らす" });
+    fireEvent.click(solo);
+    expect(solo).toHaveAttribute("aria-pressed", "true");
+
+    const volume = list.getByRole("slider", { name: "メロディの音量" });
+    expect(volume).toHaveValue("80");
+    fireEvent.change(volume, { target: { value: "35" } });
+    expect(volume).toHaveValue("35");
+
+    const others = list.getByRole("checkbox", { name: "他のパートを薄く表示" });
+    fireEvent.click(others);
+    expect(others).not.toBeChecked();
   });
 });

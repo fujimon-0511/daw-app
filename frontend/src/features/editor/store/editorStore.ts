@@ -7,6 +7,7 @@ import {
   DEFAULT_VELOCITY,
   type Part,
   type Song,
+  type Track,
 } from "@/lib/song";
 import {
   addNote,
@@ -27,11 +28,22 @@ export type EditorState = {
   song: Song;
   selectedPart: Part;
   tool: EditorTool;
+  /** S（そのパートだけ鳴らす）を押しているパート。曲データには保存しない（06 の 11章、09 の 2章） */
+  soloPart: Part | null;
+  /** 他のパートの音符を薄く重ねて見せるか（06 の 5.1 の ③ のチェック） */
+  showOtherParts: boolean;
 
   /** 読み込んだ曲（または初期データ）に入れ替える */
   loadSong: (song: Song) => void;
   selectPart: (part: Part) => void;
   setTool: (tool: EditorTool) => void;
+  /** M（消音）を切りかえる */
+  setMuted: (part: Part, muted: boolean) => void;
+  /** 音量（0.0〜1.0。外の値は端に寄せ、小数 2 桁にする） */
+  setVolume: (part: Part, volume: number) => void;
+  /** S を押す。同じパートでもう一度押すと解除する */
+  toggleSolo: (part: Part) => void;
+  setShowOtherParts: (show: boolean) => void;
 
   /** 選んでいるパートに音符を足す。velocity を省くと 100 */
   addNote: (note: {
@@ -52,6 +64,20 @@ export type EditorStoreOptions = {
   random?: () => number;
 };
 
+function updateTrack(song: Song, part: Part, change: Partial<Track>): Song {
+  const tracks = song.tracks.map((t) => (t.part === part ? { ...t, ...change } : t));
+  return { ...song, tracks: tracks as Song["tracks"] };
+}
+
+/**
+ * そのパートを鳴らすか（再生 #12 で使う）。M（消音）のパートは鳴らさない（01 の 4.3。S より優先）。
+ * M でなければ、S を押しているときはそのパートだけ、押していないときはすべて鳴らす
+ */
+export function isAudible(track: Track, soloPart: Part | null): boolean {
+  if (track.muted) return false;
+  return soloPart === null || track.part === soloPart;
+}
+
 /**
  * 編集画面のストアを作る。画面ごとに 1 つ作る（サーバー側で共有しないよう、モジュールの外に置かない）
  */
@@ -70,10 +96,20 @@ export function createEditorStore(options: EditorStoreOptions = {}) {
       song: options.song ?? createInitialSong(),
       selectedPart: "melody",
       tool: "draw",
+      soloPart: null,
+      showOtherParts: true,
 
       loadSong: (song) => set({ song }),
       selectPart: (selectedPart) => set({ selectedPart }),
       setTool: (tool) => set({ tool }),
+      setMuted: (part, muted) => set({ song: updateTrack(get().song, part, { muted }) }),
+      setVolume: (part, volume) => {
+        const v = Math.round(Math.min(1, Math.max(0, volume)) * 100) / 100;
+        if (Number.isNaN(v)) return;
+        set({ song: updateTrack(get().song, part, { volume: v }) });
+      },
+      toggleSolo: (part) => set({ soloPart: get().soloPart === part ? null : part }),
+      setShowOtherParts: (showOtherParts) => set({ showOtherParts }),
 
       addNote: ({ velocity = DEFAULT_VELOCITY, ...rest }) => {
         // velocity などのチェックは noteEdit の addNote で行う
