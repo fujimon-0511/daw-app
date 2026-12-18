@@ -6,4 +6,5 @@ export {
   type EditorStore,
   type EditorTool,
 } from "./store/editorStore";
+export { EditorScreen } from "./components/EditorScreen";
 export type { EditError } from "./lib/noteEdit";

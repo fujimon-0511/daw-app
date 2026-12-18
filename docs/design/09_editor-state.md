@@ -44,6 +44,7 @@
 | SAME_PITCH_OVERLAP | 和音のパートで、同じ高さの音符と重なる（V-06） |
 | TOO_MANY_NOTES | 1 パート 1000 個を超える（V-07） |
 | NOTE_NOT_FOUND | その ID の音符が無い |
+| INVALID_VALUE | start・duration・pitch が整数でない。velocity が 1〜127 の整数でない |
 
 **単音のパート（melody・bass）の重なり**（01 の 4.5）
 

@@ -1,0 +1,84 @@
+"use client";
+
+// ツールバー（06 の 5.1 の ②）。高さ 44px。
+// 枠だけ先に並べ、動きはそれぞれの Issue でつなぐ（再生 #12、テンポ・キー・曲の設定 #13、道具・グリッド #9、元に戻す #14）。
+// AIメロディ生成（D-09）は S5 までは出さない
+import type { ReactNode } from "react";
+import type { EditorTool } from "../store/editorStore";
+import { useEditorStore } from "../store/EditorStoreProvider";
+
+const button =
+  "rounded border border-zinc-300 bg-white px-2.5 py-1 text-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50";
+
+const TOOLS: { tool: EditorTool; label: string }[] = [
+  { tool: "draw", label: "✎ 書く" },
+  { tool: "select", label: "⬚ 選ぶ" },
+  { tool: "erase", label: "⌫ 消す" },
+];
+
+function Separator() {
+  return <span className="h-6 w-px bg-zinc-200" aria-hidden />;
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-1 text-sm whitespace-nowrap">
+      {label}
+      <span className="rounded border border-zinc-300 bg-white px-2 py-1">{children}</span>
+    </span>
+  );
+}
+
+export function EditorToolbar() {
+  const tempo = useEditorStore((s) => s.song.tempo);
+  const key = useEditorStore((s) => s.song.key);
+  const bars = useEditorStore((s) => s.song.bars);
+  const tool = useEditorStore((s) => s.tool);
+
+  return (
+    <div
+      role="toolbar"
+      aria-label="編集の道具"
+      className="flex h-11 shrink-0 items-center gap-2 overflow-x-auto border-b border-zinc-200 bg-zinc-50 px-2.5"
+    >
+      <button type="button" className={button} disabled>
+        ▶ 再生
+      </button>
+      <button type="button" className={button} disabled>
+        ■ 停止
+      </button>
+      <button type="button" className={button} disabled>
+        ⟲ ループ
+      </button>
+      <Separator />
+      <Field label="テンポ">{tempo}</Field>
+      <Field label="キー">
+        {key.tonic} {key.mode === "major" ? "メジャー" : "マイナー"}
+      </Field>
+      <span className="text-xs whitespace-nowrap text-zinc-600">4/4・{bars}小節</span>
+      <button type="button" className={button} disabled>
+        ⚙ 曲の設定
+      </button>
+      <Separator />
+      {TOOLS.map((t) => (
+        <button
+          key={t.tool}
+          type="button"
+          className={button}
+          aria-pressed={tool === t.tool}
+          disabled
+        >
+          {t.label}
+        </button>
+      ))}
+      <Field label="グリッド">1/16</Field>
+      <Separator />
+      <button type="button" className={button} aria-label="元に戻す" disabled>
+        ↶
+      </button>
+      <button type="button" className={button} aria-label="やり直し" disabled>
+        ↷
+      </button>
+    </div>
+  );
+}

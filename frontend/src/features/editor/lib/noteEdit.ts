@@ -4,7 +4,6 @@ import {
   isPitchAllowed,
   MAX_NOTES_PER_TRACK,
   MIN_DURATION,
-  PARTS,
   songLengthTicks,
   sortNotes,
   type Note,
@@ -19,15 +18,12 @@ export type EditError =
   | "OUT_OF_SONG" // 曲の外にはみ出す（V-03）
   | "TOO_SHORT" // 32 分音符より短くなる
   | "SAME_PITCH_OVERLAP" // 同じ高さの音符と重なる（V-06）
-  | "TOO_MANY_NOTES"; // 1 パートの上限（V-07）
+  | "TOO_MANY_NOTES" // 1 パートの上限（V-07）
+  | "INVALID_VALUE"; // 整数でない、velocity が 1〜127 の外
 
 export type EditResult = { ok: true; song: Song } | { ok: false; error: EditError };
 
 const end = (n: Note) => n.start + n.duration;
-
-function trackIndex(part: Part): number {
-  return PARTS.indexOf(part);
-}
 
 function replaceNotes(song: Song, part: Part, notes: Note[]): Song {
   const tracks = song.tracks.map((t) =>
@@ -44,6 +40,9 @@ function replaceNotes(song: Song, part: Part, notes: Note[]): Song {
  * - 和音のパート（chord・drums）：同じ高さの音符と重なるときは置かない（V-06）
  */
 function placeNote(song: Song, part: Part, others: readonly Note[], note: Note): EditResult {
+  if (![note.start, note.duration, note.pitch].every(Number.isInteger)) {
+    return { ok: false, error: "INVALID_VALUE" };
+  }
   if (!isPitchAllowed(part, note.pitch)) return { ok: false, error: "PITCH_OUT_OF_RANGE" };
   if (note.duration < MIN_DURATION) return { ok: false, error: "TOO_SHORT" };
   if (note.start < 0 || end(note) > songLengthTicks(song)) {
@@ -81,7 +80,7 @@ function placeNote(song: Song, part: Part, others: readonly Note[], note: Note):
 }
 
 function notesOf(song: Song, part: Part): Note[] {
-  return song.tracks[trackIndex(part)].notes;
+  return song.tracks.find((t) => t.part === part)?.notes ?? [];
 }
 
 /** 音符を足す。id は呼び出し側で作る（createNoteId） */
