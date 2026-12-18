@@ -18,8 +18,8 @@
 | No | 区分 | 設計書 | ファイル | 詳しく作る時期 | 状態 |
 |---|---|---|---|---|---|
 | 00 | 方式 | アーキテクチャ設計（方式設計：構成・通信・認証・層の分け方・技術選定） | 00_architecture.md | S0 | 確定 |
-| 01 | データ | 曲データ定義（JSON） | 01_song-data.md ／ schemas/song.schema.json | S0 | 確定 |
-| 02 | データ | 音楽データの定義（キー・スケール・パートの音域・ドラム音の割り当て） | 02_music-codes.md | S0 | 確定 |
+| 01 | データ | 曲データ定義（JSON） | 01_song-data.md ／ [shared/song.schema.json](../../shared/song.schema.json) | S0 | 確定 |
+| 02 | データ | 音楽データの定義（キー・スケール・パートの音域・ドラム音の割り当て） | 02_music-codes.md ／ [shared/music-codes.json](../../shared/music-codes.json) | S0 | 確定 |
 | 03 | データ | データ設計（ER図・テーブル定義） | 03_database.md | S0 | 確定 |
 | 04 | 画面 | 画面一覧 | 04_screens.md | S0 | 確定 |
 | 05 | 画面 | 画面構成図（画面遷移図） | 05_screen-flow.md | S0 | 確定 |

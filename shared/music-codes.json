@@ -1,0 +1,128 @@
+{
+  "$comment": "音楽データの定義（docs/design/02_music-codes.md）。画面（Next.js）とサーバー（Go）の両方がこのファイルを読み込む。値を変えるときは 02 の設計書も直す。parts の並びは曲データの tracks と同じ（melody → chord → bass → drums）。polyphony は mono が単音（V-09）、poly が同時に複数。range は音域（V-04）で、drums は drums.sounds の 15 種類だけ置ける（02 の 4章）。",
+  "schemaVersion": 1,
+  "pitch": {
+    "$comment": "pitch は MIDI ノート番号（0〜127）。60 を C4 とする。オクターブ = floor(pitch / 12) - 1、音名の番号 = pitch % 12、周波数 = 440 * 2^((pitch - 69) / 12)（02 の 2章）",
+    "min": 0,
+    "max": 127,
+    "middleC": 60,
+    "referencePitch": 69,
+    "referenceFrequency": 440,
+    "noteNames": ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+  },
+  "keys": {
+    "$comment": "データの tonic は # に統一し、画面ではふつうの書き方で表示する（02 の 3.1）。recommended は選択欄の先頭に出すおすすめ",
+    "tonics": [
+      { "tonic": "C", "majorLabel": "C メジャー", "minorLabel": "C マイナー" },
+      { "tonic": "C#", "majorLabel": "D♭ メジャー", "minorLabel": "C# マイナー" },
+      { "tonic": "D", "majorLabel": "D メジャー", "minorLabel": "D マイナー" },
+      { "tonic": "D#", "majorLabel": "E♭ メジャー", "minorLabel": "E♭ マイナー" },
+      { "tonic": "E", "majorLabel": "E メジャー", "minorLabel": "E マイナー" },
+      { "tonic": "F", "majorLabel": "F メジャー", "minorLabel": "F マイナー" },
+      { "tonic": "F#", "majorLabel": "F# メジャー", "minorLabel": "F# マイナー" },
+      { "tonic": "G", "majorLabel": "G メジャー", "minorLabel": "G マイナー" },
+      { "tonic": "G#", "majorLabel": "A♭ メジャー", "minorLabel": "G# マイナー" },
+      { "tonic": "A", "majorLabel": "A メジャー", "minorLabel": "A マイナー" },
+      { "tonic": "A#", "majorLabel": "B♭ メジャー", "minorLabel": "B♭ マイナー" },
+      { "tonic": "B", "majorLabel": "B メジャー", "minorLabel": "B マイナー" }
+    ],
+    "recommended": [
+      { "tonic": "C", "mode": "major", "label": "C メジャー（明るい・♯♭なし）" },
+      { "tonic": "A", "mode": "minor", "label": "A マイナー（暗い・♯♭なし）" }
+    ]
+  },
+  "scales": {
+    "$comment": "主音からの距離（半音の数）。(pitch - 主音の番号) を 12 で割った余りが一覧にあればスケール内（02 の 3.2）。ドラムには使わない",
+    "major": { "label": "メジャースケール", "intervals": [0, 2, 4, 5, 7, 9, 11] },
+    "minor": { "label": "ナチュラルマイナースケール", "intervals": [0, 2, 3, 5, 7, 8, 10] }
+  },
+  "parts": [
+    {
+      "part": "melody",
+      "label": "メロディ",
+      "role": "曲の主旋律（歌の部分）",
+      "polyphony": "mono",
+      "defaultInstrument": "lead",
+      "range": { "min": 48, "max": 84, "center": 72 }
+    },
+    {
+      "part": "chord",
+      "label": "コード",
+      "role": "和音で伴奏する",
+      "polyphony": "poly",
+      "defaultInstrument": "pad",
+      "range": { "min": 48, "max": 79, "center": 60 }
+    },
+    {
+      "part": "bass",
+      "label": "ベース",
+      "role": "低い音で土台を作る",
+      "polyphony": "mono",
+      "defaultInstrument": "bass",
+      "range": { "min": 23, "max": 67, "center": 40 }
+    },
+    {
+      "part": "drums",
+      "label": "ドラム",
+      "role": "リズムを刻む",
+      "polyphony": "poly",
+      "defaultInstrument": "drumkit",
+      "range": null
+    }
+  ],
+  "drumGroups": [
+    { "group": "cymbal", "label": "シンバル" },
+    { "group": "hihat", "label": "ハイハット" },
+    { "group": "tom", "label": "タム" },
+    { "group": "percussion", "label": "打楽器" },
+    { "group": "snare", "label": "スネア" },
+    { "group": "kick", "label": "キック" }
+  ],
+  "drums": {
+    "$comment": "ドラムパートに置ける pitch はこの 15 種類だけ（V-04）。番号は General MIDI。並びは表示順（上から）（02 の 4.3）",
+    "sounds": [
+      { "pitch": 49, "label": "クラッシュ", "gmName": "Crash Cymbal 1", "group": "cymbal" },
+      { "pitch": 51, "label": "ライド", "gmName": "Ride Cymbal 1", "group": "cymbal" },
+      { "pitch": 46, "label": "ハイハット（オープン）", "gmName": "Open Hi-Hat", "group": "hihat" },
+      { "pitch": 42, "label": "ハイハット（クローズ）", "gmName": "Closed Hi-Hat", "group": "hihat" },
+      { "pitch": 44, "label": "ハイハット（ペダル）", "gmName": "Pedal Hi-Hat", "group": "hihat" },
+      { "pitch": 50, "label": "ハイタム", "gmName": "High Tom", "group": "tom" },
+      { "pitch": 47, "label": "ミッドタム", "gmName": "Low-Mid Tom", "group": "tom" },
+      { "pitch": 45, "label": "ロータム", "gmName": "Low Tom", "group": "tom" },
+      { "pitch": 41, "label": "フロアタム", "gmName": "Low Floor Tom", "group": "tom" },
+      { "pitch": 54, "label": "タンバリン", "gmName": "Tambourine", "group": "percussion" },
+      { "pitch": 56, "label": "カウベル", "gmName": "Cowbell", "group": "percussion" },
+      { "pitch": 39, "label": "クラップ", "gmName": "Hand Clap", "group": "percussion" },
+      { "pitch": 37, "label": "サイドスティック", "gmName": "Side Stick", "group": "snare" },
+      { "pitch": 38, "label": "スネア", "gmName": "Acoustic Snare", "group": "snare" },
+      { "pitch": 36, "label": "キック", "gmName": "Bass Drum 1", "group": "kick" }
+    ]
+  },
+  "chordQualities": {
+    "$comment": "コードの種類と構成音（根音からの距離）。セブンスなどは S4 で必要になったら足す（02 の 5章）",
+    "major": { "label": "メジャー", "symbol": "", "intervals": [0, 4, 7] },
+    "minor": { "label": "マイナー", "symbol": "m", "intervals": [0, 3, 7] },
+    "diminished": { "label": "ディミニッシュ", "symbol": "dim", "intervals": [0, 3, 6] }
+  },
+  "diatonicChords": {
+    "$comment": "キーに合うコード。度数 1〜7 の根音はスケールの intervals の同じ位置の音（02 の 5章）",
+    "major": [
+      { "degree": 1, "roman": "I", "quality": "major" },
+      { "degree": 2, "roman": "ii", "quality": "minor" },
+      { "degree": 3, "roman": "iii", "quality": "minor" },
+      { "degree": 4, "roman": "IV", "quality": "major" },
+      { "degree": 5, "roman": "V", "quality": "major" },
+      { "degree": 6, "roman": "vi", "quality": "minor" },
+      { "degree": 7, "roman": "vii°", "quality": "diminished" }
+    ],
+    "minor": [
+      { "degree": 1, "roman": "i", "quality": "minor" },
+      { "degree": 2, "roman": "ii°", "quality": "diminished" },
+      { "degree": 3, "roman": "III", "quality": "major" },
+      { "degree": 4, "roman": "iv", "quality": "minor" },
+      { "degree": 5, "roman": "v", "quality": "minor" },
+      { "degree": 6, "roman": "VI", "quality": "major" },
+      { "degree": 7, "roman": "VII", "quality": "major" }
+    ]
+  }
+}
