@@ -117,7 +117,11 @@ export function PianoRoll() {
   const press = (e: MouseEvent<HTMLDivElement>, button: "primary" | "secondary") => {
     const el = e.currentTarget;
     const rect = el.getBoundingClientRect();
-    const cell = cellAt(e.clientX - rect.left, e.clientY - rect.top, {
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    // スクロールバーの上（中身の見える所より右・下）では何もしない
+    if (x >= el.clientWidth || y >= el.clientHeight) return;
+    const cell = cellAt(x, y, {
       scrollLeft: el.scrollLeft,
       scrollTop: el.scrollTop,
       rows,

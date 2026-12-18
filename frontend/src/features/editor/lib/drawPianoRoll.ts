@@ -96,7 +96,7 @@ export function drawPianoRoll(ctx: Ctx, v: PianoRollView): number {
     const y = toY(i);
     if (rows[i].black) {
       ctx.fillStyle = COLOR.blackRow;
-      ctx.fillRect(KEYBOARD_WIDTH, y, gridRight - KEYBOARD_WIDTH, rowHeight);
+      ctx.fillRect(KEYBOARD_WIDTH, y, Math.max(0, gridRight - KEYBOARD_WIDTH), rowHeight);
     }
     ctx.strokeStyle = COLOR.rowLine;
     ctx.beginPath();

@@ -19,8 +19,12 @@ function renderRoll() {
       <MelodyCount />
     </EditorStoreProvider>,
   );
+  // jsdom は大きさを持たないので、見えている所を 800×600 にする（スクロールバーより内側）
+  const scroller = screen.getByTestId("piano-roll-scroll");
+  Object.defineProperty(scroller, "clientWidth", { value: 800 });
+  Object.defineProperty(scroller, "clientHeight", { value: 600 });
   return {
-    scroller: screen.getByTestId("piano-roll-scroll"),
+    scroller,
     count: () => screen.getByRole("status", { name: "メロディの音符" }).textContent,
   };
 }
@@ -54,5 +58,17 @@ describe("PianoRoll の操作（#9）", () => {
     const { scroller, count } = renderRoll();
     fireEvent.mouseDown(scroller, { clientX: 5, clientY: cell.clientY, button: 0 });
     expect(count()).toBe("0");
+  });
+
+  it("スクロールバーの上を押しても、置かない・消さない", () => {
+    const { scroller, count } = renderRoll();
+    // 右と下のスクロールバー（見えている所 800×600 の外）
+    fireEvent.mouseDown(scroller, { clientX: 805, clientY: cell.clientY, button: 0 });
+    fireEvent.mouseDown(scroller, { clientX: cell.clientX, clientY: 605, button: 0 });
+    expect(count()).toBe("0");
+
+    fireEvent.mouseDown(scroller, { ...cell, button: 0 });
+    fireEvent.contextMenu(scroller, { clientX: 805, clientY: cell.clientY });
+    expect(count()).toBe("1");
   });
 });
