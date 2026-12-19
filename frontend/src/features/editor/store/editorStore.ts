@@ -22,6 +22,7 @@ import {
   type EditError,
   type EditResult,
 } from "../lib/noteEdit";
+import { emptyHistory, record, redo, undo, type History } from "../lib/history";
 import type { PlaybackState } from "../audio/player";
 
 /** 道具：書く・選ぶ・消す（06 の編集画面のツールバー） */
@@ -42,8 +43,10 @@ export type EditorState = {
   playback: PlaybackState;
   /** ループするか（曲の頭から終わりまでをくり返す） */
   loop: boolean;
+  /** 元に戻す・やり直しの履歴（#14、09 の 4章）。曲データには保存しない */
+  history: History;
 
-  /** 読み込んだ曲（または初期データ）に入れ替える */
+  /** 読み込んだ曲（または初期データ）に入れ替える。履歴は空にする */
   loadSong: (song: Song) => void;
   selectPart: (part: Part) => void;
   setTool: (tool: EditorTool) => void;
@@ -73,6 +76,10 @@ export type EditorState = {
   moveNote: (id: string, to: { start: number; pitch: number }) => ActionResult;
   resizeNote: (id: string, duration: number) => ActionResult;
   deleteNote: (id: string) => ActionResult;
+  /** 1 つ前の曲データに戻す。戻すものが無ければ false */
+  undo: () => boolean;
+  /** 戻したものをやり直す。やり直すものが無ければ false */
+  redo: () => boolean;
 };
 
 export type EditorStoreOptions = {
@@ -85,6 +92,23 @@ export type EditorStoreOptions = {
 function updateTrack(song: Song, part: Part, change: Partial<Track>): Song {
   const tracks = song.tracks.map((t) => (t.part === part ? { ...t, ...change } : t));
   return { ...song, tracks: tracks as Song["tracks"] };
+}
+
+/**
+ * 戻した・やり直した曲に、今の M・音量を引き継ぐ（M・音量は元に戻すの対象外。09 の 4章）
+ */
+function keepMixer(restored: Song, current: Song): Song {
+  const changed = restored.tracks.some((t, i) => {
+    const now = current.tracks[i];
+    return t.muted !== now.muted || t.volume !== now.volume;
+  });
+  if (!changed) return restored;
+  const tracks = restored.tracks.map((t, i) => ({
+    ...t,
+    muted: current.tracks[i].muted,
+    volume: current.tracks[i].volume,
+  }));
+  return { ...restored, tracks: tracks as Song["tracks"] };
 }
 
 /**
@@ -103,10 +127,25 @@ export function createEditorStore(options: EditorStoreOptions = {}) {
   const random = options.random ?? Math.random;
 
   return createStore<EditorState>()((set, get) => {
+    /** 曲の中身を変え、変える前の曲を履歴に残す（元に戻せる操作はすべてここを通す） */
+    const commit = (song: Song) => {
+      const { song: before, history } = get();
+      set({ song, history: record(history, before) });
+    };
+
+    /** 履歴をたどって曲データを入れ替える（undo・redo で共通）。たどれなければ false */
+    const travel = (step: typeof undo | typeof redo): boolean => {
+      const { history, song } = get();
+      const result = step(history, song);
+      if (!result) return false;
+      set({ history: result.history, song: keepMixer(result.song, song) });
+      return true;
+    };
+
     /** 成功したときだけ曲データを入れ替える */
     const apply = (result: EditResult, id: string): ActionResult => {
       if (!result.ok) return result;
-      set({ song: result.song });
+      commit(result.song);
       return { ok: true, id };
     };
 
@@ -118,8 +157,9 @@ export function createEditorStore(options: EditorStoreOptions = {}) {
       showOtherParts: true,
       playback: "stopped",
       loop: false,
+      history: emptyHistory,
 
-      loadSong: (song) => set({ song }),
+      loadSong: (song) => set({ song, history: emptyHistory }),
       selectPart: (selectedPart) => set({ selectedPart }),
       setTool: (tool) => set({ tool }),
       setMuted: (part, muted) => set({ song: updateTrack(get().song, part, { muted }) }),
@@ -136,11 +176,15 @@ export function createEditorStore(options: EditorStoreOptions = {}) {
         if (tempo !== undefined && !isValidTempo(tempo)) return false;
         if (key !== undefined && !isValidKey(key)) return false;
         if (bars !== undefined && !isValidBars(bars)) return false;
-        let song = get().song;
+        const before = get().song;
+        let song = before;
         if (bars !== undefined && bars !== song.bars) song = resizeSong(song, bars);
-        if (tempo !== undefined) song = { ...song, tempo };
-        if (key !== undefined) song = { ...song, key: { tonic: key.tonic, mode: key.mode } };
-        set({ song });
+        if (tempo !== undefined && tempo !== song.tempo) song = { ...song, tempo };
+        if (key !== undefined && (key.tonic !== song.key.tonic || key.mode !== song.key.mode)) {
+          song = { ...song, key: { tonic: key.tonic, mode: key.mode } };
+        }
+        // 何も変わらないときは履歴に残さない（空の「元に戻す」を作らない）
+        if (song !== before) commit(song);
         return true;
       },
 
@@ -162,6 +206,8 @@ export function createEditorStore(options: EditorStoreOptions = {}) {
         const { song, selectedPart } = get();
         return apply(deleteNote(song, selectedPart, id), id);
       },
+      undo: () => travel(undo),
+      redo: () => travel(redo),
     };
   });
 }
