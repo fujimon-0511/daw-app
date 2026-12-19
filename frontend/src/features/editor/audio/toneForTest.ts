@@ -5,6 +5,11 @@ type Callback = (time: number) => void;
 
 /** 音色・音量の部品の代わり。どの操作も何もしない */
 class FakeNode {
+  /** 作った部品を書き足す先（createToneForTest ごとに切りかえる） */
+  static sink: FakeNode[] = [];
+  constructor() {
+    FakeNode.sink.push(this);
+  }
   gain = { value: 1, rampTo: (v: number) => void (this.gain.value = v) };
   played: { note: number | string; duration: number; time: number; velocity: number }[] = [];
   connect() {
@@ -22,6 +27,9 @@ class FakeNode {
 }
 
 export function createToneForTest() {
+  /** この偽物で作った音色・音量の部品（作った順） */
+  const nodes: FakeNode[] = [];
+  FakeNode.sink = nodes;
   const events: { at: string; callback: Callback }[] = [];
   const transport = {
     PPQ: 192,
@@ -60,7 +68,14 @@ export function createToneForTest() {
   const tone = {
     /** Tone.start（音を出せる状態にする）を呼んだ回数 */
     startCalls: 0,
-    start: async () => void tone.startCalls++,
+    /** 音を出せる状態か（AudioContext の state）。Tone.start を呼ぶと running になる */
+    contextState: "suspended" as "suspended" | "running",
+    start: async () => {
+      tone.startCalls++;
+      tone.contextState = "running";
+    },
+    now: () => 0,
+    getContext: () => ({ state: tone.contextState }),
     getTransport: () => transport,
     getDraw: () => ({ schedule: (fn: () => void) => fn() }),
     Gain: FakeNode,
@@ -71,5 +86,5 @@ export function createToneForTest() {
     NoiseSynth: FakeNode,
     MetalSynth: FakeNode,
   };
-  return { tone, T: tone as unknown as Tone, transport, events };
+  return { tone, T: tone as unknown as Tone, transport, events, nodes };
 }
