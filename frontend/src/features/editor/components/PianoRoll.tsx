@@ -206,6 +206,11 @@ export function PianoRoll() {
   const dragging = drag !== null;
   useEffect(() => {
     if (!dragging) return;
+    /** ドラッグ中の高さを鳴らし、鳴らした高さと時刻を覚える */
+    const sound = (d: NoteDrag, now: number) => {
+      previewMark.current = { pitch: d.preview.pitch, at: now };
+      preview(part, d.preview.pitch, d.note.velocity);
+    };
     const move = (e: globalThis.MouseEvent) => {
       const current = dragRef.current;
       if (!current) return;
@@ -215,8 +220,7 @@ export function PianoRoll() {
       // 上下に動かして高さが変わったら鳴らす。続けて鳴らすときは間をあける（shouldPreviewAgain）
       const now = performance.now();
       if (next.mode === "move" && shouldPreviewAgain(previewMark.current, next.preview.pitch, now)) {
-        previewMark.current = { pitch: next.preview.pitch, at: now };
-        preview(part, next.preview.pitch, next.note.velocity);
+        sound(next, now);
       }
     };
     const up = () => {
@@ -224,8 +228,7 @@ export function PianoRoll() {
       if (current) {
         // 速く動かして、最後の高さを鳴らしそびれていたら、離したときに鳴らす（#34）
         if (current.mode === "move" && current.preview.pitch !== previewMark.current?.pitch) {
-          previewMark.current = { pitch: current.preview.pitch, at: performance.now() };
-          preview(part, current.preview.pitch, current.note.velocity);
+          sound(current, performance.now());
         }
         finishDrag(store.getState(), current);
       }
