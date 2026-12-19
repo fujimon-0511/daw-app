@@ -91,6 +91,43 @@ describe("置いた音・押した鍵盤を短く鳴らす（#32）", () => {
     expect(fake.tone.nodes.flatMap((n) => n.played)).toHaveLength(2);
   });
 
+  it("速く動かして最後の高さを鳴らしそびれたときは、離したときに鳴らす（#34）", async () => {
+    const { scroller } = await openEditor();
+    const x = KEYBOARD_WIDTH + 2;
+    fireEvent.mouseDown(scroller, { clientX: x, clientY: y, button: 0 });
+    fireEvent.mouseUp(window);
+    fake.tone.nodes.forEach((n) => (n.played.length = 0));
+
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => 1000);
+    fireEvent.mouseDown(scroller, { clientX: x, clientY: y, button: 0 });
+    fireEvent.mouseMove(window, { clientX: x, clientY: y - ROW_HEIGHT }); // 鳴らす
+    fireEvent.mouseMove(window, { clientX: x, clientY: y - ROW_HEIGHT * 2 }); // すぐ次：鳴らさない
+    expect(played()).toHaveLength(1);
+    fireEvent.mouseUp(window);
+    clock.mockRestore();
+
+    // 1 つ上・2 つ上の行の高さ
+    const row = Math.floor((y - RULER_HEIGHT + scroller.scrollTop) / ROW_HEIGHT);
+    const rows = rowsOf("melody");
+    expect(played().map((p) => p.note)).toEqual([
+      midiToFrequency(rows[row - 1].pitch),
+      midiToFrequency(rows[row - 2].pitch),
+    ]);
+  });
+
+  it("高さを変えずに離したときは鳴らさない（#34）", async () => {
+    const { scroller } = await openEditor();
+    const x = KEYBOARD_WIDTH + 2;
+    fireEvent.mouseDown(scroller, { clientX: x, clientY: y, button: 0 });
+    fireEvent.mouseUp(window);
+    fake.tone.nodes.forEach((n) => (n.played.length = 0));
+
+    fireEvent.mouseDown(scroller, { clientX: x, clientY: y, button: 0 });
+    fireEvent.mouseMove(window, { clientX: x + 30, clientY: y }); // 横だけ
+    fireEvent.mouseUp(window);
+    expect(played()).toEqual([]);
+  });
+
   it("元に戻す・やり直しでは鳴らさない", async () => {
     const { scroller } = await openEditor();
     fireEvent.mouseDown(scroller, { clientX: KEYBOARD_WIDTH + 10, clientY: y, button: 0 });
