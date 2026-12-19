@@ -1,12 +1,13 @@
 "use client";
 
 // ツールバー（06 の 5.1 の ②）。高さ 44px。
-// 枠だけ先に並べ、動きはそれぞれの Issue でつなぐ（元に戻す #14）。再生・停止・ループは #12、
-// テンポ・キー・曲の設定（D-04）は #13 でつないだ。道具の切りかえは #9 でつないだ。グリッドは S1 では 1/16 固定で、表示だけ。
-// AIメロディ生成（D-09）は S5 までは出さない
+// 再生・停止・ループは #12、テンポ・キー・曲の設定（D-04）は #13、道具の切りかえは #9、元に戻す・やり直しは #14 でつないだ。
+// グリッドは S1 では 1/16 固定で、表示だけ。AIメロディ生成（D-09）は S5 までは出さない
 import { useState, type ReactNode } from "react";
 import { isValidTempo, TEMPO_RANGE } from "@/lib/song";
 import { usePlayer } from "../audio/PlayerProvider";
+import { isMacPlatform } from "../lib/shortcuts";
+import { useUndoShortcuts } from "../lib/useUndoShortcuts";
 import type { EditorTool } from "../store/editorStore";
 import { useEditorStore } from "../store/EditorStoreProvider";
 import { SongSettingsDialog } from "./SongSettingsDialog";
@@ -79,6 +80,15 @@ export function EditorToolbar() {
   const player = usePlayer();
   const updateSettings = useEditorStore((s) => s.updateSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const canUndo = useEditorStore((s) => s.history.past.length > 0);
+  const canRedo = useEditorStore((s) => s.history.future.length > 0);
+  const undo = useEditorStore((s) => s.undo);
+  const redo = useEditorStore((s) => s.redo);
+  useUndoShortcuts();
+  // ツールバーは画面の幅がわかってから（ブラウザの中だけで）描くので、ここで機械の種類を見てよい
+  const mac = isMacPlatform();
+  const undoKeys = mac ? "⌘Z" : "Ctrl+Z";
+  const redoKeys = mac ? "⌘⇧Z" : "Ctrl+Y";
 
   return (
     <div
@@ -125,10 +135,24 @@ export function EditorToolbar() {
       ))}
       <Field label="グリッド">1/16</Field>
       <Separator />
-      <button type="button" className={button} aria-label="元に戻す" disabled>
+      <button
+        type="button"
+        className={button}
+        aria-label="元に戻す"
+        title={`元に戻す（${undoKeys}）`}
+        disabled={!canUndo}
+        onClick={undo}
+      >
         ↶
       </button>
-      <button type="button" className={button} aria-label="やり直し" disabled>
+      <button
+        type="button"
+        className={button}
+        aria-label="やり直し"
+        title={`やり直し（${redoKeys}）`}
+        disabled={!canRedo}
+        onClick={redo}
+      >
         ↷
       </button>
     </div>
