@@ -273,4 +273,9 @@ describe("buildDashboard：本文を作る", () => {
     const before = buildDashboard({ issues, milestones, labels, now: jst("2026-12-19T06:00:00") });
     assert.match(before, /今のスプリント：\*\*S1\*\*（12\/22 から。開始前）/);
   });
+
+  test("開始前でも、最初のスプリントの行は「前倒し中」にする（予定ではなく今の作業）", () => {
+    const before = buildDashboard({ issues, milestones, labels, now: jst("2026-12-19T06:00:00") });
+    assert.ok(before.includes("| S1 | 12/22〜12/28 | 打ち込み・再生 | 3/5 | ▶️ 前倒し中 |"));
+  });
 });
