@@ -1,0 +1,47 @@
+# 進捗ダッシュボード：ピン留めした「📊 進捗ダッシュボード（自動更新）」の Issue の本文を書き換える
+# 中身は scripts/progress/（本文を作る部分は dashboard.mjs、書き換えは update.mjs）
+name: 進捗ダッシュボード
+
+on:
+  # 毎日 6:00 ごろ（日本時間）。cron は UTC なので 21:00
+  schedule:
+    - cron: "0 21 * * *"
+  issues:
+    types: [closed, reopened, labeled, unlabeled, milestoned, demilestoned]
+  pull_request:
+    types: [closed]
+  # 手で動かす（Actions の画面の「Run workflow」）
+  workflow_dispatch:
+
+# Issue の本文を書き換えるのに必要な分だけ
+permissions:
+  issues: write
+  contents: read
+
+# 同時に動かさない（続けて起きたら、前のが終わってから最後の 1 回だけ動く）
+concurrency:
+  group: progress-dashboard
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: ダッシュボードを更新
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node.js の版は frontend/.nvmrc にそろえる（ライブラリは使わない）
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.nvmrc
+
+      - name: テスト（本文を作る部分）
+        run: node --test "scripts/progress/*.test.mjs"
+
+      - name: ダッシュボードの Issue を書き換える
+        run: node scripts/progress/update.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
