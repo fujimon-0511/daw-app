@@ -17,7 +17,9 @@ import {
   type DragMode,
   type NoteDrag,
 } from "../lib/noteDrag";
-import { cellAt, pressCell, type CellView } from "../lib/noteInput";
+import { usePlayer } from "../audio/PlayerProvider";
+import { shouldPreviewAgain, type PreviewMark } from "../audio/preview";
+import { cellAt, keyAt, pressCell, type CellView } from "../lib/noteInput";
 import { contentSize, initialScrollTop, rowHeightOf, rowsOf } from "../lib/pianoRollLayout";
 import { useEditorStore, useEditorStoreApi } from "../store/EditorStoreProvider";
 import { PART_COLORS } from "./PartList";
@@ -65,6 +67,10 @@ export function PianoRoll() {
   }, []);
   /** マウスが音符のどこに乗っているか（カーソルの形を変えるため） */
   const [hover, setHover] = useState<DragMode | null>(null);
+  /** 置いた音・押した鍵盤を短く鳴らす（#32、08 の 2章） */
+  const { preview } = usePlayer();
+  /** ドラッグ中に前に鳴らした高さと時刻（鳴らしすぎないため） */
+  const previewMark = useRef<PreviewMark | null>(null);
 
   // ドラッグ中の枠は、離したときに置かれる形で描く（後ろの音符の手前までに縮むなど）
   const dragShown = useMemo(
@@ -162,17 +168,27 @@ export function PianoRoll() {
     const { el, x, y, view } = pointOf(e);
     // スクロールバーの上（中身の見える所より右・下）では何もしない
     if (x >= el.clientWidth || y >= el.clientHeight) return;
+    // 左の鍵盤を押したら、その高さを鳴らすだけ（置かない）
+    const key = button === "primary" ? keyAt(x, y, view) : null;
+    if (key !== null) {
+      preview(part, key);
+      return;
+    }
     const cell = cellAt(x, y, view);
     if (!cell) return;
+    const state = store.getState();
     if (button === "primary") {
-      const started = startDrag(store.getState(), cell, x, view.scrollLeft);
+      const started = startDrag(state, cell, x, view.scrollLeft);
       if (started) {
         e.preventDefault(); // 文字の選択が始まらないように
+        previewMark.current = { pitch: started.note.pitch, at: -Infinity };
         updateDrag(started);
         return;
       }
     }
-    pressCell(store.getState(), cell, button);
+    const result = pressCell(state, cell, button);
+    // 置けたら、その音を短く鳴らす（消したときは鳴らさない）
+    if (result?.ok && button === "primary" && state.tool === "draw") preview(part, cell.pitch);
   };
 
   // 音符の上ではカーソルの形を変える（右端は長さ、ほかは移動）
@@ -193,7 +209,14 @@ export function PianoRoll() {
       const current = dragRef.current;
       if (!current) return;
       const { x, y, view } = pointOf(e);
-      updateDrag(dragTo(current, dragCellAt(x, y, view), song.bars));
+      const next = dragTo(current, dragCellAt(x, y, view), song.bars);
+      updateDrag(next);
+      // 上下に動かして高さが変わったら鳴らす。続けて鳴らすときは間をあける（shouldPreviewAgain）
+      const now = performance.now();
+      if (next.mode === "move" && shouldPreviewAgain(previewMark.current, next.preview.pitch, now)) {
+        previewMark.current = { pitch: next.preview.pitch, at: now };
+        preview(part, next.preview.pitch, next.note.velocity);
+      }
     };
     const up = () => {
       const current = dragRef.current;
@@ -217,7 +240,7 @@ export function PianoRoll() {
     };
     // pointOf は rows・rowHeight・song.bars が変わると作り直されるので、それらを見張る
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dragging, rows, rowHeight, song.bars, store, updateDrag]);
+  }, [dragging, rows, rowHeight, song.bars, store, updateDrag, part, preview]);
 
   const mode = drag?.mode ?? hover;
   const cursor =
