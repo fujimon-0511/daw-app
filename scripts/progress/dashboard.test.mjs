@@ -240,7 +240,7 @@ describe("buildDashboard：本文を作る", () => {
   test("スプリント表：期間・やること・完了数/全数・状態", () => {
     assert.ok(body.includes("| S1 | 12/22〜12/28 | 打ち込み・再生 | 3/5 | ⚠️ 残り 2 |"));
     assert.ok(body.includes("| S2 | 12/29〜1/4 | ログイン・保存・CI/CD。MVP 完成 | 0/2 | ▶️ 進行中 |"));
-    assert.ok(body.includes("| プレゼン準備 | 1/26〜1/31 | 発表資料 | — | 予定 |"));
+    assert.ok(body.includes("| プレゼン準備 | 1/5〜1/31 | 発表資料 | — | 予定 |"));
   });
 
   test("ダッシュボード自身と PR はスプリントの数に入れない（「やらない」も除く）", () => {
