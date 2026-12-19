@@ -1,13 +1,16 @@
 "use client";
 
 // ツールバー（06 の 5.1 の ②）。高さ 44px。
-// 枠だけ先に並べ、動きはそれぞれの Issue でつなぐ（テンポ・キー・曲の設定 #13、元に戻す #14）。再生・停止・ループは #12 でつないだ。
-// 道具の切りかえは #9 でつないだ。グリッドは S1 では 1/16 固定で、表示だけ。
+// 枠だけ先に並べ、動きはそれぞれの Issue でつなぐ（元に戻す #14）。再生・停止・ループは #12、
+// テンポ・キー・曲の設定（D-04）は #13 でつないだ。道具の切りかえは #9 でつないだ。グリッドは S1 では 1/16 固定で、表示だけ。
 // AIメロディ生成（D-09）は S5 までは出さない
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { isValidTempo, TEMPO_RANGE } from "@/lib/song";
 import { usePlayer } from "../audio/PlayerProvider";
 import type { EditorTool } from "../store/editorStore";
 import { useEditorStore } from "../store/EditorStoreProvider";
+import { SongSettingsDialog } from "./SongSettingsDialog";
+import { KeySelects, parseTempo } from "./songSettingsFields";
 
 const button =
   "rounded border border-zinc-300 bg-white px-2.5 py-1 text-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50";
@@ -20,6 +23,39 @@ const TOOLS: { tool: EditorTool; label: string }[] = [
 
 function Separator() {
   return <span className="h-6 w-px bg-zinc-200" aria-hidden />;
+}
+
+const input = "rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-sm";
+
+/**
+ * テンポの入力欄。Enter・欄から離れたときに決める。範囲外（01 の 5章）・整数でないときは元の値に戻す。
+ * Esc で入力をやめて元に戻す
+ */
+function TempoInput({ tempo, onCommit }: { tempo: number; onCommit: (tempo: number) => void }) {
+  const [text, setText] = useState(String(tempo));
+  const commit = () => {
+    const value = parseTempo(text);
+    if (value !== null && isValidTempo(value) && value !== tempo) onCommit(value);
+    else setText(String(tempo));
+  };
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      aria-label="テンポ"
+      min={TEMPO_RANGE.min}
+      max={TEMPO_RANGE.max}
+      step={1}
+      value={text}
+      className={`${input} w-16`}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") commit();
+        if (e.key === "Escape") setText(String(tempo));
+      }}
+    />
+  );
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -41,6 +77,8 @@ export function EditorToolbar() {
   const loop = useEditorStore((s) => s.loop);
   const setLoop = useEditorStore((s) => s.setLoop);
   const player = usePlayer();
+  const updateSettings = useEditorStore((s) => s.updateSettings);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <div
@@ -59,14 +97,20 @@ export function EditorToolbar() {
         ⟲ ループ
       </button>
       <Separator />
-      <Field label="テンポ">{tempo}</Field>
-      <Field label="キー">
-        {key.tonic} {key.mode === "major" ? "メジャー" : "マイナー"}
-      </Field>
+      <label className="flex items-center gap-1 text-sm whitespace-nowrap">
+        テンポ
+        {/* 外から変わったとき（D-04 など）は入力欄を作り直して値を合わせる */}
+        <TempoInput key={tempo} tempo={tempo} onCommit={(t) => updateSettings({ tempo: t })} />
+      </label>
+      <span className="flex items-center gap-1 text-sm whitespace-nowrap">
+        キー
+        <KeySelects {...key} className={input} onChange={(k) => updateSettings({ key: k })} />
+      </span>
       <span className="text-xs whitespace-nowrap text-zinc-600">4/4・{bars}小節</span>
-      <button type="button" className={button} disabled>
+      <button type="button" className={button} onClick={() => setSettingsOpen(true)}>
         ⚙ 曲の設定
       </button>
+      {settingsOpen && <SongSettingsDialog onClose={() => setSettingsOpen(false)} />}
       <Separator />
       {TOOLS.map((t) => (
         <button

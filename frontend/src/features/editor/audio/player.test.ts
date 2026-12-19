@@ -72,3 +72,33 @@ describe("createPlayer（Tone は偽物）", () => {
     expect(player.positionTicks()).toBe(0);
   });
 });
+
+describe("再生中に小節数を減らしたとき（#13）", () => {
+  const shorter = () => ({ ...song(), bars: 1 });
+
+  it("ループしないなら、位置が新しい終わりより後ろになったら止めて頭に戻し、知らせる", () => {
+    const { T, transport } = createToneForTest();
+    const onEnd = vi.fn();
+    const player = createPlayer(T, { song: song(), soloPart: null, loop: false }, onEnd);
+    player.play();
+    transport.ticks = 2400;
+    player.update({ song: shorter(), soloPart: null, loop: false });
+    expect(transport.state).toBe("stopped");
+    expect(transport.ticks).toBe(0);
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
+  it("ループなら頭に戻して鳴らし続ける。新しい終わりより前なら何もしない", () => {
+    const { T, transport } = createToneForTest();
+    const onEnd = vi.fn();
+    const player = createPlayer(T, { song: song(), soloPart: null, loop: true }, onEnd);
+    player.play();
+    transport.ticks = 960;
+    player.update({ song: shorter(), soloPart: null, loop: true });
+    expect([transport.state, transport.ticks]).toEqual(["started", 960]);
+    transport.ticks = 2400;
+    player.update({ song: shorter(), soloPart: null, loop: true });
+    expect([transport.state, transport.ticks]).toEqual(["started", 0]);
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+});

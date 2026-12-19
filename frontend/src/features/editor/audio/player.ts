@@ -89,6 +89,16 @@ export function createPlayer(T: Tone, input: PlayerInput, onEnd: () => void): Pl
         }, time);
       }, `${range.endTick}i`);
     }
+    // 小節数を減らして、今の位置が新しい終わりより後ろになったとき（終わりの予定はもう来ない）。
+    // ループなら頭に戻し、ループしないなら終わりまで来たのと同じに止める
+    if (transport.state !== "stopped" && transport.ticks >= range.endTick) {
+      if (loop) {
+        transport.ticks = range.startTick;
+      } else {
+        stop();
+        onEnd();
+      }
+    }
   };
 
   update(input);

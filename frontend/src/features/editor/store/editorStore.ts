@@ -5,8 +5,13 @@ import {
   createInitialSong,
   createNoteId,
   DEFAULT_VELOCITY,
+  isValidBars,
+  isValidKey,
+  isValidTempo,
+  resizeSong,
   type Part,
   type Song,
+  type SongKey,
   type Track,
 } from "@/lib/song";
 import {
@@ -52,6 +57,11 @@ export type EditorState = {
   /** 再生の状態を変える。音を出すのは audio/PlayerProvider で、ここは表示のための値だけ */
   setPlayback: (playback: PlaybackState) => void;
   setLoop: (loop: boolean) => void;
+  /**
+   * テンポ・キー・小節数を変える（#13）。まとめて 1 回で変える（元に戻すも 1 回分）。
+   * 範囲外（01 の 5章）が 1 つでもあれば何も変えず false。小節数を減らすと、はみ出す音符を消す・切る（08 の 4章）
+   */
+  updateSettings: (change: { tempo?: number; key?: SongKey; bars?: number }) => boolean;
 
   /** 選んでいるパートに音符を足す。velocity を省くと 100 */
   addNote: (note: {
@@ -122,6 +132,17 @@ export function createEditorStore(options: EditorStoreOptions = {}) {
       setShowOtherParts: (showOtherParts) => set({ showOtherParts }),
       setPlayback: (playback) => set({ playback }),
       setLoop: (loop) => set({ loop }),
+      updateSettings: ({ tempo, key, bars }) => {
+        if (tempo !== undefined && !isValidTempo(tempo)) return false;
+        if (key !== undefined && !isValidKey(key)) return false;
+        if (bars !== undefined && !isValidBars(bars)) return false;
+        let song = get().song;
+        if (bars !== undefined && bars !== song.bars) song = resizeSong(song, bars);
+        if (tempo !== undefined) song = { ...song, tempo };
+        if (key !== undefined) song = { ...song, key: { tonic: key.tonic, mode: key.mode } };
+        set({ song });
+        return true;
+      },
 
       addNote: ({ velocity = DEFAULT_VELOCITY, ...rest }) => {
         // velocity などのチェックは noteEdit の addNote で行う

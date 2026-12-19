@@ -35,8 +35,9 @@ describe("EditorScreen", () => {
     expect(screen.getByRole("link", { name: "← マイページ" })).toBeInTheDocument();
 
     const toolbar = screen.getByRole("toolbar", { name: "編集の道具" });
-    expect(within(toolbar).getByText("120")).toBeInTheDocument();
-    expect(within(toolbar).getByText("C メジャー")).toBeInTheDocument();
+    expect(within(toolbar).getByRole("spinbutton", { name: "テンポ" })).toHaveValue(120);
+    expect(within(toolbar).getByRole("combobox", { name: "キーの主音" })).toHaveValue("C");
+    expect(within(toolbar).getByRole("combobox", { name: "メジャー・マイナー" })).toHaveValue("major");
     expect(within(toolbar).getByText("4/4・8小節")).toBeInTheDocument();
     expect(within(toolbar).getByRole("button", { name: "✎ 書く" })).toHaveAttribute(
       "aria-pressed",

@@ -58,7 +58,9 @@ export function createToneForTest() {
     },
   };
   const tone = {
-    start: async () => {},
+    /** Tone.start（音を出せる状態にする）を呼んだ回数 */
+    startCalls: 0,
+    start: async () => void tone.startCalls++,
     getTransport: () => transport,
     getDraw: () => ({ schedule: (fn: () => void) => fn() }),
     Gain: FakeNode,
