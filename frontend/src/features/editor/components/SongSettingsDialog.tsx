@@ -54,9 +54,11 @@ export function SongSettingsDialog({ onClose }: { onClose: () => void }) {
   };
 
   if (overflow) {
-    // 確認の「やめる」は何も変えずに D-04 に戻る
+    // 確認の「やめる」は何も変えずに D-04 に戻る。
+    // key を変えて Modal を作り直し、フォーカスを新しい中身に移す（#34）
     return (
       <Modal
+        key="confirm"
         title="小節数を減らします"
         size="small"
         onClose={() => setOverflow(null)}
@@ -80,6 +82,7 @@ export function SongSettingsDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
+      key="settings"
       title="曲の設定"
       onClose={onClose}
       footer={

@@ -20,6 +20,7 @@ import {
 import { usePlayer } from "../audio/PlayerProvider";
 import { shouldPreviewAgain, type PreviewMark } from "../audio/preview";
 import { cellAt, keyAt, pressCell, type CellView } from "../lib/noteInput";
+import { historyActionOf, isMacPlatform } from "../lib/shortcuts";
 import { contentSize, initialScrollTop, rowHeightOf, rowsOf } from "../lib/pianoRollLayout";
 import { useEditorStore, useEditorStoreApi } from "../store/EditorStoreProvider";
 import { PART_COLORS } from "./PartList";
@@ -205,6 +206,11 @@ export function PianoRoll() {
   const dragging = drag !== null;
   useEffect(() => {
     if (!dragging) return;
+    /** ドラッグ中の高さを鳴らし、鳴らした高さと時刻を覚える */
+    const sound = (d: NoteDrag, now: number) => {
+      previewMark.current = { pitch: d.preview.pitch, at: now };
+      preview(part, d.preview.pitch, d.note.velocity);
+    };
     const move = (e: globalThis.MouseEvent) => {
       const current = dragRef.current;
       if (!current) return;
@@ -214,28 +220,39 @@ export function PianoRoll() {
       // 上下に動かして高さが変わったら鳴らす。続けて鳴らすときは間をあける（shouldPreviewAgain）
       const now = performance.now();
       if (next.mode === "move" && shouldPreviewAgain(previewMark.current, next.preview.pitch, now)) {
-        previewMark.current = { pitch: next.preview.pitch, at: now };
-        preview(part, next.preview.pitch, next.note.velocity);
+        sound(next, now);
       }
     };
     const up = () => {
       const current = dragRef.current;
-      if (current) finishDrag(store.getState(), current);
+      if (current) {
+        // 速く動かして、最後の高さを鳴らしそびれていたら、離したときに鳴らす（#34）
+        if (current.mode === "move" && current.preview.pitch !== previewMark.current?.pitch) {
+          sound(current, performance.now());
+        }
+        finishDrag(store.getState(), current);
+      }
       updateDrag(null);
     };
     // Esc キー・ほかの画面への切りかえ（blur）では、曲データを変えずにドラッグを取り消す
     const cancel = () => updateDrag(null);
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") cancel();
+      if (e.key === "Escape") {
+        cancel();
+        return;
+      }
+      // ドラッグ中は元に戻す・やり直しを無視する（#34）。useUndoShortcuts より先に受け取るため
+      // capture で登録し、preventDefault で「もう扱った」と知らせる（useUndoShortcuts は見て何もしない）
+      if (historyActionOf(e, isMacPlatform())) e.preventDefault();
     };
     window.addEventListener("mousemove", move);
     window.addEventListener("mouseup", up);
-    window.addEventListener("keydown", key);
+    window.addEventListener("keydown", key, true);
     window.addEventListener("blur", cancel);
     return () => {
       window.removeEventListener("mousemove", move);
       window.removeEventListener("mouseup", up);
-      window.removeEventListener("keydown", key);
+      window.removeEventListener("keydown", key, true);
       window.removeEventListener("blur", cancel);
     };
     // pointOf は rows・rowHeight・song.bars が変わると作り直されるので、それらを見張る

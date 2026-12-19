@@ -152,3 +152,80 @@ describe("D-04 曲の設定（#13）", () => {
     expect(screen.getByRole("button", { name: "▶ 再生" })).toBeInTheDocument();
   });
 });
+
+describe("ダイアログのフォーカス（#34）", () => {
+  const settingsButton = () => screen.getByRole("button", { name: "⚙ 曲の設定" });
+  /** 利用者がボタンを押したときのように、フォーカスを移してから押す */
+  const openFromButton = () => {
+    settingsButton().focus();
+    fireEvent.click(settingsButton());
+  };
+  const toConfirm = () => {
+    fireEvent.change(screen.getByLabelText("小節数"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "決定" }));
+    return screen.getByRole("dialog", { name: "小節数を減らします" });
+  };
+
+  it("曲の設定 → 確認 → やめる と切りかわっても、フォーカスはダイアログの中にある", () => {
+    render(<EditorScreen title="t" song={song()} />);
+    openFromButton();
+    const confirm = toConfirm();
+    expect(confirm).toContainElement(document.activeElement as HTMLElement);
+
+    fireEvent.click(within(confirm).getByRole("button", { name: "やめる" }));
+    expect(screen.getByRole("dialog", { name: "曲の設定" })).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+  });
+
+  it("Tab・Shift+Tab でダイアログの外に出ない（最後の次は最初、最初の前は最後）", () => {
+    render(<EditorScreen title="t" song={song()} />);
+    openFromButton();
+    const dialog = screen.getByRole("dialog", { name: "曲の設定" });
+    const close = within(dialog).getByRole("button", { name: "閉じる" });
+    const decide = within(dialog).getByRole("button", { name: "決定" });
+
+    decide.focus();
+    fireEvent.keyDown(decide, { key: "Tab" });
+    expect(close).toHaveFocus();
+
+    fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
+    expect(decide).toHaveFocus();
+
+    // 何かの拍子にフォーカスが外に出ていても、Tab で中に戻す
+    settingsButton().focus();
+    fireEvent.keyDown(settingsButton(), { key: "Tab" });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it("テンポが範囲外で「決定」が押せないときは、飛ばして最初に戻る", () => {
+    render(<EditorScreen title="t" song={song()} />);
+    openFromButton();
+    const dialog = screen.getByRole("dialog", { name: "曲の設定" });
+    fireEvent.change(within(dialog).getByLabelText("テンポ"), { target: { value: "300" } });
+    const cancel = within(dialog).getByRole("button", { name: "やめる" });
+    cancel.focus();
+    fireEvent.keyDown(cancel, { key: "Tab" });
+    expect(within(dialog).getByRole("button", { name: "閉じる" })).toHaveFocus();
+  });
+
+  it("Esc・やめる・決定・確認の OK で閉じたら、⚙ 曲の設定 にフォーカスを戻す", () => {
+    render(<EditorScreen title="t" song={song()} />);
+    openFromButton();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(settingsButton()).toHaveFocus();
+
+    openFromButton();
+    fireEvent.click(screen.getByRole("button", { name: "やめる" }));
+    expect(settingsButton()).toHaveFocus();
+
+    openFromButton();
+    fireEvent.click(screen.getByRole("button", { name: "決定" }));
+    expect(settingsButton()).toHaveFocus();
+
+    openFromButton();
+    fireEvent.click(within(toConfirm()).getByRole("button", { name: "OK" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(settingsButton()).toHaveFocus();
+  });
+});

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { createToneForTest } from "../audio/toneForTest";
+import { KEYBOARD_WIDTH, ROW_HEIGHT, RULER_HEIGHT } from "../lib/pianoRollLayout";
 import { EditorScreen } from "./EditorScreen";
 
 // 本物の Tone はブラウザの音声を使うので、偽物に差しかえる（中身は audio/toneForTest.ts）
@@ -70,5 +71,43 @@ describe("元に戻す・やり直しのボタンとキー（#14）", () => {
     expect(event).toBe(true); // preventDefault していない
     expect(tempoInput()).toHaveValue(90);
     expect(undoButton()).toBeEnabled();
+  });
+
+  it("ダイアログを開いている間は、フォーカスがダイアログの外にあっても曲を戻さない（#34）", () => {
+    render(<EditorScreen title="t" />);
+    changeTempo("90");
+    fireEvent.click(screen.getByRole("button", { name: "⚙ 曲の設定" }));
+    expect(screen.getByRole("dialog", { name: "曲の設定" })).toBeInTheDocument();
+
+    const event = fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+    expect(event).toBe(true); // preventDefault もしない（曲には何もしない）
+    expect(undoButton()).toBeEnabled();
+    expect(redoButton()).toBeDisabled();
+  });
+
+  it("音符をドラッグしている間は Ctrl+Z・Ctrl+Y を無視する（#34）", () => {
+    render(<EditorScreen title="t" />);
+    const scroller = screen.getByTestId("piano-roll-scroll");
+    Object.defineProperty(scroller, "clientWidth", { value: 800, configurable: true });
+    Object.defineProperty(scroller, "clientHeight", { value: 600, configurable: true });
+    const x = KEYBOARD_WIDTH + 2;
+    const y = RULER_HEIGHT + ROW_HEIGHT * 3 + 5;
+    // 音符を置いて（元に戻せる状態にして）から、その音符をつかむ
+    fireEvent.mouseDown(scroller, { clientX: x, clientY: y, button: 0 });
+    fireEvent.mouseUp(window);
+    expect(undoButton()).toBeEnabled();
+
+    fireEvent.mouseDown(scroller, { clientX: x, clientY: y, button: 0 });
+    fireEvent.mouseMove(window, { clientX: x, clientY: y - ROW_HEIGHT });
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+    expect(redoButton()).toBeDisabled(); // 置いたことは戻っていない
+    fireEvent.keyDown(document.body, { key: "y", ctrlKey: true });
+    fireEvent.mouseUp(window);
+
+    // ドラッグは最後まで効き、置く・動かすの 2 つを順に戻せる
+    fireEvent.click(undoButton());
+    expect(undoButton()).toBeEnabled();
+    fireEvent.click(undoButton());
+    expect(undoButton()).toBeDisabled();
   });
 });
