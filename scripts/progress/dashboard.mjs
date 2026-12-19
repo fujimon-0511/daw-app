@@ -91,12 +91,12 @@ export function findCurrentSprint(sprints, today) {
   return sprint ? { sprint, phase: "during" } : { sprint: null, phase: "after" };
 }
 
-function sprintRow(sprint, issues, today, current) {
+function sprintRow(sprint, issues, today, current, phase) {
   const list = issues.filter((i) => i.milestone?.title === sprint.title);
   const closed = list.filter((i) => i.state === "closed").length;
   const left = list.length - closed;
   let state;
-  if (sprint === current) state = "▶️ 進行中";
+  if (sprint === current) state = phase === "before" ? "▶️ 前倒し中" : "▶️ 進行中";
   else if (sprint.end < today) state = left === 0 ? "✅ 完了" : `⚠️ 残り ${left}`;
   else state = "予定";
   const done = list.length === 0 ? "—" : `${closed}/${list.length}`;
@@ -151,7 +151,7 @@ export function buildDashboard({ issues, milestones, labels, now }) {
     "",
     "| スプリント | 期間 | やること | 完了 | 状態 |",
     "|---|---|---|---|---|",
-    ...sprints.map((s) => sprintRow(s, realIssues, today, phase === "during" ? current : null)),
+    ...sprints.map((s) => sprintRow(s, realIssues, today, current, phase)),
     "",
     "### Must の機能",
     "",
