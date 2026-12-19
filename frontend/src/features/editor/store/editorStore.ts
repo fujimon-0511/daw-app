@@ -133,6 +133,15 @@ export function createEditorStore(options: EditorStoreOptions = {}) {
       set({ song, history: record(history, before) });
     };
 
+    /** 履歴をたどって曲データを入れ替える（undo・redo で共通）。たどれなければ false */
+    const travel = (step: typeof undo | typeof redo): boolean => {
+      const { history, song } = get();
+      const result = step(history, song);
+      if (!result) return false;
+      set({ history: result.history, song: keepMixer(result.song, song) });
+      return true;
+    };
+
     /** 成功したときだけ曲データを入れ替える */
     const apply = (result: EditResult, id: string): ActionResult => {
       if (!result.ok) return result;
@@ -197,20 +206,8 @@ export function createEditorStore(options: EditorStoreOptions = {}) {
         const { song, selectedPart } = get();
         return apply(deleteNote(song, selectedPart, id), id);
       },
-      undo: () => {
-        const { history, song } = get();
-        const result = undo(history, song);
-        if (!result) return false;
-        set({ history: result.history, song: keepMixer(result.song, song) });
-        return true;
-      },
-      redo: () => {
-        const { history, song } = get();
-        const result = redo(history, song);
-        if (!result) return false;
-        set({ history: result.history, song: keepMixer(result.song, song) });
-        return true;
-      },
+      undo: () => travel(undo),
+      redo: () => travel(redo),
     };
   });
 }
