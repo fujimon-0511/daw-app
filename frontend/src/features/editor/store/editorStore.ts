@@ -17,6 +17,7 @@ import {
   type EditError,
   type EditResult,
 } from "../lib/noteEdit";
+import type { PlaybackState } from "../audio/player";
 
 /** 道具：書く・選ぶ・消す（06 の編集画面のツールバー） */
 export type EditorTool = "draw" | "select" | "erase";
@@ -32,6 +33,10 @@ export type EditorState = {
   soloPart: Part | null;
   /** 他のパートの音符を薄く重ねて見せるか（06 の 5.1 の ③ のチェック） */
   showOtherParts: boolean;
+  /** 再生の状態（10 の 2章）。曲データには保存しない */
+  playback: PlaybackState;
+  /** ループするか（曲の頭から終わりまでをくり返す） */
+  loop: boolean;
 
   /** 読み込んだ曲（または初期データ）に入れ替える */
   loadSong: (song: Song) => void;
@@ -44,6 +49,9 @@ export type EditorState = {
   /** S を押す。同じパートでもう一度押すと解除する */
   toggleSolo: (part: Part) => void;
   setShowOtherParts: (show: boolean) => void;
+  /** 再生の状態を変える。音を出すのは audio/PlayerProvider で、ここは表示のための値だけ */
+  setPlayback: (playback: PlaybackState) => void;
+  setLoop: (loop: boolean) => void;
 
   /** 選んでいるパートに音符を足す。velocity を省くと 100 */
   addNote: (note: {
@@ -70,7 +78,7 @@ function updateTrack(song: Song, part: Part, change: Partial<Track>): Song {
 }
 
 /**
- * そのパートを鳴らすか（再生 #12 で使う）。M（消音）のパートは鳴らさない（01 の 4.3。S より優先）。
+ * そのパートを鳴らすか（再生で使う。10 の 2章）。M（消音）のパートは鳴らさない（01 の 4.3。S より優先）。
  * M でなければ、S を押しているときはそのパートだけ、押していないときはすべて鳴らす
  */
 export function isAudible(track: Track, soloPart: Part | null): boolean {
@@ -98,6 +106,8 @@ export function createEditorStore(options: EditorStoreOptions = {}) {
       tool: "draw",
       soloPart: null,
       showOtherParts: true,
+      playback: "stopped",
+      loop: false,
 
       loadSong: (song) => set({ song }),
       selectPart: (selectedPart) => set({ selectedPart }),
@@ -110,6 +120,8 @@ export function createEditorStore(options: EditorStoreOptions = {}) {
       },
       toggleSolo: (part) => set({ soloPart: get().soloPart === part ? null : part }),
       setShowOtherParts: (showOtherParts) => set({ showOtherParts }),
+      setPlayback: (playback) => set({ playback }),
+      setLoop: (loop) => set({ loop }),
 
       addNote: ({ velocity = DEFAULT_VELOCITY, ...rest }) => {
         // velocity などのチェックは noteEdit の addNote で行う
