@@ -144,4 +144,19 @@ describe("元に戻す・やり直し（#14）", () => {
     s().selectPart("drums");
     expect(s().history.past).toHaveLength(0);
   });
+
+  it("戻しても・やり直しても、今の M・音量はそのまま（巻き戻さない）", () => {
+    const { s } = setup();
+    s().updateSettings({ tempo: 100 });
+    s().setMuted("bass", true);
+    s().setVolume("drums", 0.3);
+    s().undo();
+    expect(s().song.tempo).toBe(120);
+    expect(s().song.tracks[2]).toMatchObject({ part: "bass", muted: true });
+    expect(s().song.tracks[3]).toMatchObject({ part: "drums", volume: 0.3 });
+    s().setMuted("bass", false);
+    s().redo();
+    expect(s().song.tempo).toBe(100);
+    expect(s().song.tracks[2].muted).toBe(false);
+  });
 });
