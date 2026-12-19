@@ -14,8 +14,9 @@ export function useUndoShortcuts() {
       if (e.defaultPrevented) return;
       // テンポなどの入力欄では、ブラウザ標準の「入力の取り消し」にまかせる
       if (isTextField(e.target)) return;
-      // ダイアログ（D-04 など）を開いている間は、裏の曲を変えない
-      if (e.target instanceof Element && e.target.closest('[aria-modal="true"]')) return;
+      // ダイアログ（D-04 など）を開いている間は、裏の曲を変えない。
+      // フォーカスがダイアログの外にあっても止めるため、キーの対象ではなく「開いているか」で見る（#34）
+      if (document.querySelector('[aria-modal="true"]')) return;
       const action = historyActionOf(e, isMac);
       if (!action) return;
       e.preventDefault();
