@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createInitialSong, type Song } from "@/lib/song";
 import { createEditorStore } from "../store/editorStore";
-import { cellAt, noteAt, pressCell, snapToGrid, type CellView } from "./noteInput";
+import { cellAt, keyAt, noteAt, pressCell, snapToGrid, type CellView } from "./noteInput";
 import { KEYBOARD_WIDTH, ROW_HEIGHT, rowsOf, RULER_HEIGHT } from "./pianoRollLayout";
 
 const melodyRows = rowsOf("melody");
@@ -33,6 +33,22 @@ describe("cellAt", () => {
     expect(cellAt(100, RULER_HEIGHT - 1, view)).toBeNull();
     expect(cellAt(100, RULER_HEIGHT + melodyRows.length * ROW_HEIGHT, view)).toBeNull();
     expect(cellAt(KEYBOARD_WIDTH + 8 * 170, 100, view)).toBeNull();
+  });
+});
+
+describe("keyAt（左の鍵盤を押したときの音の高さ）", () => {
+  it("鍵盤の上なら、その行の高さを返す。縦のスクロール分もずらす", () => {
+    expect(keyAt(0, RULER_HEIGHT, view)).toBe(melodyRows[0].pitch);
+    expect(keyAt(KEYBOARD_WIDTH - 1, RULER_HEIGHT + 26 * 2 + 1, view)).toBe(melodyRows[2].pitch);
+    expect(keyAt(10, RULER_HEIGHT, { ...view, scrollTop: 26, scrollLeft: 500 })).toBe(
+      melodyRows[1].pitch,
+    );
+  });
+
+  it("鍵盤の外（マス目の上）、小節番号の上、行の外は null", () => {
+    expect(keyAt(KEYBOARD_WIDTH, 100, view)).toBeNull();
+    expect(keyAt(10, RULER_HEIGHT - 1, view)).toBeNull();
+    expect(keyAt(10, RULER_HEIGHT + melodyRows.length * ROW_HEIGHT, view)).toBeNull();
   });
 });
 

@@ -28,6 +28,15 @@ export function cellAt(x: number, y: number, v: CellView): Cell | null {
   return { pitch: v.rows[index].pitch, tick };
 }
 
+/**
+ * 左の鍵盤（横にスクロールしても動かない）の上なら、その行の高さ。鍵盤の外・小節番号の上・行の外なら null
+ */
+export function keyAt(x: number, y: number, v: CellView): number | null {
+  if (x < 0 || x >= KEYBOARD_WIDTH || y < RULER_HEIGHT) return null;
+  const index = Math.floor((y - RULER_HEIGHT + v.scrollTop) / v.rowHeight);
+  return index >= 0 && index < v.rows.length ? v.rows[index].pitch : null;
+}
+
 /** tick をグリッドの左端に合わせる（S1 は 1/16 固定） */
 export const snapToGrid = (tick: number) => Math.floor(tick / GRID_TICKS) * GRID_TICKS;
 

@@ -6,8 +6,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import type { EditorState } from "../store/editorStore";
 import { useEditorStoreApi } from "../store/EditorStoreProvider";
+import type { Part } from "@/lib/song";
 import type { Tone } from "./instruments";
 import { createPlayer, type Player, type PlayerInput } from "./player";
+import { previewNoteOf } from "./preview";
+import { createPreviewer, type Previewer } from "./previewer";
 
 export type PlayerControls = {
   /** 止まっている・一時停止なら鳴らし、鳴っていれば一時停止する */
@@ -16,6 +19,11 @@ export type PlayerControls = {
   stop: () => void;
   /** 今の再生位置（tick）。再生の部品がまだ無ければ 0 */
   positionTicks: () => number;
+  /**
+   * part の pitch を短く鳴らす（置いた音・押した鍵盤の試聴）。利用者の操作の中で呼ぶ。
+   * 鳴らさないパート（M・ほかのパートの S）や、Tone がまだ読み込めていないときは何もしない
+   */
+  preview: (part: Part, pitch: number, velocity?: number) => void;
 };
 
 /** 再生の部品が無いとき（ピアノロールだけを描くテストなど）の代わり */
@@ -23,6 +31,7 @@ const NO_PLAYER: PlayerControls = {
   togglePlay: async () => {},
   stop: () => {},
   positionTicks: () => 0,
+  preview: () => {},
 };
 
 const PlayerContext = createContext<PlayerControls>(NO_PLAYER);
@@ -37,6 +46,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const store = useEditorStoreApi();
   const toneRef = useRef<Tone | null>(null);
   const playerRef = useRef<Player | null>(null);
+  /** 試聴の部品。再生の部品とは音色を分ける（再生中に置いてもぶつからないように） */
+  const previewerRef = useRef<Previewer | null>(null);
   const mounted = useRef(false);
   /** 「再生」を押して、鳴り始めるまでの間か（その間にもう一度押されても無視する） */
   const starting = useRef(false);
@@ -61,6 +72,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       unsubscribe();
       playerRef.current?.dispose();
       playerRef.current = null;
+      previewerRef.current?.dispose();
+      previewerRef.current = null;
       store.getState().setPlayback("stopped");
     };
   }, [store]);
@@ -101,9 +114,28 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     store.getState().setPlayback("stopped");
   }, [store]);
 
+  const preview = useCallback(
+    (part: Part, pitch: number, velocity?: number) => {
+      // 先読みが終わっていなければ鳴らさない（クリックの中で await すると Safari で鳴らないため、待たない）
+      const tone = toneRef.current;
+      if (!tone || !mounted.current) return;
+      const { song, soloPart } = store.getState();
+      const note = previewNoteOf(song, part, pitch, soloPart, velocity);
+      if (!note) return;
+      previewerRef.current ??= createPreviewer(tone);
+      previewerRef.current.play(note);
+    },
+    [store],
+  );
+
   const controls = useMemo<PlayerControls>(
-    () => ({ togglePlay, stop, positionTicks: () => playerRef.current?.positionTicks() ?? 0 }),
-    [togglePlay, stop],
+    () => ({
+      togglePlay,
+      stop,
+      positionTicks: () => playerRef.current?.positionTicks() ?? 0,
+      preview,
+    }),
+    [togglePlay, stop, preview],
   );
 
   return <PlayerContext.Provider value={controls}>{children}</PlayerContext.Provider>;
