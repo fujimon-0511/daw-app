@@ -1,10 +1,11 @@
 "use client";
 
 // ツールバー（06 の 5.1 の ②）。高さ 44px。
-// 枠だけ先に並べ、動きはそれぞれの Issue でつなぐ（再生 #12、テンポ・キー・曲の設定 #13、元に戻す #14）。
+// 枠だけ先に並べ、動きはそれぞれの Issue でつなぐ（テンポ・キー・曲の設定 #13、元に戻す #14）。再生・停止・ループは #12 でつないだ。
 // 道具の切りかえは #9 でつないだ。グリッドは S1 では 1/16 固定で、表示だけ。
 // AIメロディ生成（D-09）は S5 までは出さない
 import type { ReactNode } from "react";
+import { usePlayer } from "../audio/PlayerProvider";
 import type { EditorTool } from "../store/editorStore";
 import { useEditorStore } from "../store/EditorStoreProvider";
 
@@ -36,6 +37,10 @@ export function EditorToolbar() {
   const bars = useEditorStore((s) => s.song.bars);
   const tool = useEditorStore((s) => s.tool);
   const setTool = useEditorStore((s) => s.setTool);
+  const playback = useEditorStore((s) => s.playback);
+  const loop = useEditorStore((s) => s.loop);
+  const setLoop = useEditorStore((s) => s.setLoop);
+  const player = usePlayer();
 
   return (
     <div
@@ -43,13 +48,14 @@ export function EditorToolbar() {
       aria-label="編集の道具"
       className="flex h-11 shrink-0 items-center gap-2 overflow-x-auto border-b border-zinc-200 bg-zinc-50 px-2.5"
     >
-      <button type="button" className={button} disabled>
-        ▶ 再生
+      {/* 再生中は「一時停止」に変わる（06 の 5.1） */}
+      <button type="button" className={button} onClick={() => void player.togglePlay()}>
+        {playback === "playing" ? "❚❚ 一時停止" : "▶ 再生"}
       </button>
-      <button type="button" className={button} disabled>
+      <button type="button" className={button} onClick={player.stop}>
         ■ 停止
       </button>
-      <button type="button" className={button} disabled>
+      <button type="button" className={button} aria-pressed={loop} onClick={() => setLoop(!loop)}>
         ⟲ ループ
       </button>
       <Separator />
