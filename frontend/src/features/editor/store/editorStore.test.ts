@@ -122,6 +122,25 @@ describe("createEditorStore", () => {
     s().setShowOtherParts(false);
     expect(s().showOtherParts).toBe(false);
   });
+
+  it("テンポ・キー・小節数を変える。範囲外が 1 つでもあれば何も変えない（#13）", () => {
+    const store = createEditorStore();
+    const s = () => store.getState();
+    s().addNote({ pitch: 72, start: 1920 * 7, duration: 480 });
+
+    expect(s().updateSettings({ tempo: 241, bars: 4 })).toBe(false);
+    expect(s().updateSettings({ bars: 0 })).toBe(false);
+    expect(s().updateSettings({ tempo: 90.5 })).toBe(false);
+    expect([s().song.tempo, s().song.bars]).toEqual([120, 8]);
+
+    expect(s().updateSettings({ tempo: 90, key: { tonic: "A", mode: "minor" }, bars: 4 })).toBe(true);
+    expect(s().song.tempo).toBe(90);
+    expect(s().song.key).toEqual({ tonic: "A", mode: "minor" });
+    expect(s().song.bars).toBe(4);
+    // 8 小節目の音符ははみ出すので消える
+    expect(s().song.tracks[0].notes).toEqual([]);
+    expect(validate(s().song)).toBe(true);
+  });
 });
 
 describe("isAudible（再生 #12 で使う）", () => {

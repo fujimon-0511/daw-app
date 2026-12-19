@@ -45,6 +45,33 @@ describe("再生・停止・ループ（#12）", () => {
     expect(screen.queryByTestId("playhead")).not.toBeInTheDocument();
   });
 
+  it("Tone は画面を開いたときに読み込み、再生を押したらその場で（await の前に）Tone.start を呼ぶ", async () => {
+    render(<EditorScreen title="はじめての曲" />);
+    // 先読みが終わるまで待つ
+    await act(async () => {
+      await import("tone");
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    const before = fake.tone.tone.startCalls;
+    fireEvent.click(screen.getByRole("button", { name: "▶ 再生" }));
+    expect(fake.tone.tone.startCalls).toBe(before + 1);
+    await screen.findByRole("button", { name: "❚❚ 一時停止" });
+  });
+
+  it("鳴り始める前にもう一度押しても、2 回目は無視する", async () => {
+    await import("tone");
+    const play = vi.spyOn(fake.tone.transport, "start");
+    render(<EditorScreen title="はじめての曲" />);
+    const button = screen.getByRole("button", { name: "▶ 再生" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await screen.findByRole("button", { name: "❚❚ 一時停止" });
+    await act(async () => {});
+    expect(play).toHaveBeenCalledOnce();
+    expect(fake.tone.transport.state).toBe("started");
+    play.mockRestore();
+  });
+
   it("ループを押すと切りかわり、再生中の Transport にも反映する", async () => {
     render(<EditorScreen title="はじめての曲" />);
     const loop = screen.getByRole("button", { name: "⟲ ループ" });
