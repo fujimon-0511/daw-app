@@ -24,6 +24,24 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # DB を使うテスト（マイグレーションなど）のための PostgreSQL 17。手元の docker-compose.yml と同じ版にする
+    services:
+      postgres:
+        image: postgres:17.12-alpine3.25
+        env:
+          POSTGRES_USER: app
+          POSTGRES_DB: daw_test
+          # CI の中だけで使う使い捨ての値（秘密ではない）
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d daw_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://app:ci-only-password@localhost:5432/daw_test?sslmode=disable
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

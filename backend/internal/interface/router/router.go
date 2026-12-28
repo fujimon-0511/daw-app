@@ -10,10 +10,16 @@ import (
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/handler"
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/httperr"
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/middleware"
+	"github.com/fujimon-0511/daw-app/backend/internal/usecase/port"
 )
 
+// Deps は、ハンドラーが使う部品。cmd/api で本物を、テストでは偽物を入れる。
+type Deps struct {
+	DB port.HealthChecker // health で DB につながるかを確かめる
+}
+
 // New は API の Echo を作る。
-func New(logger *slog.Logger) *echo.Echo {
+func New(logger *slog.Logger, deps Deps) *echo.Echo {
 	e := echo.New()
 	e.Logger = logger
 	e.HTTPErrorHandler = httperr.NewErrorHandler(logger)
@@ -25,7 +31,7 @@ func New(logger *slog.Logger) *echo.Echo {
 	e.Use(middleware.AccessLog(logger))                         // 3. アクセスログ
 
 	v1 := e.Group("/api/v1")
-	v1.GET("/health", handler.Health)
+	v1.GET("/health", handler.Health(deps.DB))
 
 	return e
 }
