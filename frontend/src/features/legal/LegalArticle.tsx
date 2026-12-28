@@ -32,8 +32,8 @@ export function LegalArticle({ doc }: { doc: LegalDocument }) {
               </p>
             ) : (
               <ul key={i} className="mt-2 list-disc space-y-1 pl-6">
-                {part.map((item) => (
-                  <li key={item}>{item}</li>
+                {part.map((item, j) => (
+                  <li key={j}>{item}</li>
                 ))}
               </ul>
             ),
