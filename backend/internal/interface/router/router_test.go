@@ -2,7 +2,9 @@ package router
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -16,11 +18,21 @@ import (
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/httperr"
 )
 
+// fakeDB は DB の代わり（port.HealthChecker の偽物）。err を入れると「つながらない」ふりをする。
+type fakeDB struct{ err error }
+
+func (f *fakeDB) Ping(ctx context.Context) error { return f.err }
+
 func newTestServer(t *testing.T) (*echo.Echo, *bytes.Buffer) {
+	t.Helper()
+	return newTestServerWithDB(t, &fakeDB{})
+}
+
+func newTestServerWithDB(t *testing.T, db *fakeDB) (*echo.Echo, *bytes.Buffer) {
 	t.Helper()
 	logs := &bytes.Buffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
-	return New(logger), logs
+	return New(logger, Deps{DB: db}), logs
 }
 
 func serve(e *echo.Echo, method, path string, header http.Header) *httptest.ResponseRecorder {
@@ -48,6 +60,21 @@ func TestHealth_ReturnsOK(t *testing.T) {
 	assert.Equal(t, "request done", line["msg"])
 	assert.Equal(t, "/api/v1/health", line["route"])
 	assert.EqualValues(t, http.StatusOK, line["status"])
+}
+
+// DB につながらないときは 503 SERVICE_UNAVAILABLE を返し、理由はログにだけ出す（11 の A-35、13 の 5.3）
+func TestHealth_DBDown_ReturnsServiceUnavailable(t *testing.T) {
+	e, logs := newTestServerWithDB(t, &fakeDB{err: errors.New("dial tcp: connection refused")})
+
+	rec := serve(e, http.MethodGet, "/api/v1/health", nil)
+
+	assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
+	assert.NotContains(t, rec.Body.String(), "connection refused")
+	var body httperr.Body
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, apperror.CodeServiceUnavailable, body.Error.Code)
+	assert.Contains(t, logs.String(), `"level":"ERROR"`)
+	assert.Contains(t, logs.String(), "connection refused")
 }
 
 // Next.js から来たリクエストID は、そのまま使う
