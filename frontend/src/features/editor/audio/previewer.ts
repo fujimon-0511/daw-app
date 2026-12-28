@@ -4,6 +4,7 @@ import type * as ToneModule from "tone";
 import type { Part } from "@/lib/song";
 import { createVoice, type Tone, type Voice } from "./instruments";
 import type { PreviewNote } from "./preview";
+import { unlockTone } from "./unlock";
 
 export type Previewer = {
   /** 今すぐ鳴らす。利用者の操作（クリックなど）の中で呼ぶ */
@@ -37,9 +38,9 @@ export function createPreviewer(T: Tone): Previewer {
   return {
     play: (note) => {
       try {
-        // まだ音を出せない状態なら、操作の中ですぐ（await をはさまずに）始める（Safari 対策。10 の 2章）。
+        // まだ音を出せない状態なら、操作の中ですぐ（await をはさまずに）始める（Safari 対策。10 の 2章、#73）。
         // 許されなかったときは鳴らないだけにする
-        if (T.getContext().state !== "running") T.start().catch(() => {});
+        unlockTone(T);
         const { voice, gain } = channelOf(note.part, note.instrument);
         gain.gain.value = note.gain;
         voice.play(note.pitch, note.seconds, T.now(), note.velocity);
