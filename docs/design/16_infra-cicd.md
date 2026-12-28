@@ -296,8 +296,10 @@ flowchart TD
 | Go | `go vet`、golangci-lint（書き方のチェック）、`go test -race`（単体テスト）、カバレッジ集計 | テスト・lint の失敗で止める |
 | Next.js | ESLint、TypeScript の型チェック、Vitest（部品のテスト）、カバレッジ集計、`next build` | 同上 |
 | OpenAPI | `openapi.yaml` から Go と TypeScript の型を作り直し、コミットされているものと同じか確かめる（00 の 8章） | 違えば止める（作り直し忘れを防ぐ） |
-| E2E | （#50 で作成。今は Next.js だけ起動して `npm run e2e`。17 の 2章）PostgreSQL 17 と Mailpit を Actions の中で起動 → マイグレーション → テストデータ（03 の 9章）→ Go と Next.js を起動 → Playwright（Chromium）で「ログイン → 打ち込み → 保存」などを通す（N-10） | 止める。失敗時は画面の写真と記録を Actions に残す |
+| E2E | PostgreSQL 17 と Mailpit を Actions の中で起動 → マイグレーション → テストデータ（03 の 9章）→ Go と Next.js を起動 → Playwright（Chromium）で「ログイン → 打ち込み → 保存」などを通す（N-10） | 止める。失敗時は画面の写真と記録を Actions に残す |
 | 脆弱性検査 | 6.3 | 6.3 |
+
+- E2E は #50 で作成した。今は Next.js だけを起動して `npm run e2e` を流す（Go・DB が要るテストを足すときに PostgreSQL などを起動する。17 の 2章）
 
 **カバレッジ（N-11）**：目標 80%。**下回っても CI は止めず、警告だけ出す**（PR の画面に警告と数字を表示する）。何をカバレッジの対象にするか（生成したコードを除くなど）は 17 テスト設計で決める。
 

@@ -134,6 +134,10 @@ jobs:
       - name: Chromium を入れる
         run: npx playwright install --with-deps chromium
 
+      # ビルドを別の手順にして、ビルドの失敗とテストの失敗を見分けやすくする
+      - name: ビルド（next build）
+        run: npm run build
+
       - name: 通しテスト（Playwright）
         run: npm run e2e
 

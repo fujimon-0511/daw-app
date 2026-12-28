@@ -31,10 +31,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // CI はビルドした本番の形で、手元は開発モードで動かす
-    command: isCI ? `npm run build && npm run start -- -p ${PORT}` : `npm run dev -- -p ${PORT}`,
+    // CI はビルドした本番の形（ビルドは ci.yml の前の手順で済ませる）、手元は開発モードで動かす
+    command: isCI ? `npm run start -- -p ${PORT}` : `npm run dev -- -p ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !isCI,
-    timeout: 180_000,
+    timeout: isCI ? 60_000 : 180_000,
   },
 });
