@@ -14,6 +14,8 @@ async function resizeZone(page: Page, from: number, to: number): Promise<number[
   const xs: number[] = [];
   for (let x = from; x <= to; x++) {
     await page.mouse.move(box.x + x, box.y + ROW_Y);
+    // カーソルの形は React が描き直してから変わるので、次の描画まで待ってから読む
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const cls = (await roll.getAttribute("class")) ?? "";
     if (cls.includes("cursor-ew-resize")) xs.push(x);
   }
@@ -32,6 +34,7 @@ test("音符の右端にカーソルを乗せると ↔ になり、つかんで
   // 右端に ↔ の所がある（外側の少しも含めて、数 px はつかめる）
   const before = await resizeZone(page, KEYBOARD_WIDTH, KEYBOARD_WIDTH + 80);
   expect(before.length).toBeGreaterThanOrEqual(5);
+  expect(before.length).toBeLessThanOrEqual(8);
 
   // ↔ の所の真ん中をつかんで、右へ 100px 動かして離す
   const grabX = before[Math.floor(before.length / 2)];

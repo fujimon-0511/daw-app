@@ -37,7 +37,7 @@ describe("grabAt", () => {
   });
 
   // #74：端の線をねらうと、少し右（音符の外）を押しやすい。外側の少しも「長さ」のつかみ所にする
-  it("右端のすぐ外側（4px まで）も長さのつかみ所になり、つかんだ音符を返す", () => {
+  it("右端のすぐ外側（3px まで）も長さのつかみ所になり、つかんだ音符を返す", () => {
     const { store, id } = setup();
     const notes = melodyNotes(store.getState().song);
     const grab = grabAt(notes, { pitch, tick: 1000 }, NOTE_RIGHT + 3, 0);
@@ -60,8 +60,10 @@ describe("grabAt", () => {
     const note = { id: "n_a", pitch, start: 0, duration: 120, velocity: 100 }; // 幅 10.6px
     expect(grabAt([note], { pitch, tick: 60 }, KEYBOARD_WIDTH + 5, 0)?.mode).toBe("move");
     expect(grabAt([note], { pitch, tick: 110 }, KEYBOARD_WIDTH + 9, 0)?.mode).toBe("resize");
-    // 外側の 4px も使えるので、16 分音符でも合わせて 7px ほどつかめる
+    // 外側の 3px も使えるので、16 分音符でも合わせて 6px ほどつかめる
     expect(grabAt([note], { pitch, tick: 150 }, KEYBOARD_WIDTH + 13, 0)?.mode).toBe("resize");
+    // それより右（すぐ右のマスの残り）は null ＝ 続けて音符を置ける
+    expect(grabAt([note], { pitch, tick: 170 }, KEYBOARD_WIDTH + 15, 0)).toBeNull();
   });
 });
 

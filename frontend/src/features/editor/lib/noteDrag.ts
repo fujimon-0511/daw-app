@@ -24,9 +24,10 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
 
 /**
  * 右端の外側の何 px までを「長さを変える」つかみ所にするか（#74）。
- * 端の線をねらうと少し右（音符の外）を押しやすく、16 分音符では内側のつかみ所が 3.5px しかないため
+ * 端の線をねらうと少し右（音符の外）を押しやすく、16 分音符では内側のつかみ所が 3.5px しかないため。
+ * 広くしすぎると、すぐ右のマスに音符を続けて置きにくくなるので 3px にとどめる
  */
-export const RESIZE_OUTSIDE_PX = 4;
+export const RESIZE_OUTSIDE_PX = 3;
 
 /** 音符の右端の x（見えている所の座標） */
 const rightOf = (note: Note, scrollLeft: number) =>

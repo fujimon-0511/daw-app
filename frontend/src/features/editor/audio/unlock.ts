@@ -39,5 +39,6 @@ export function unlockTone(T: ToneLike): void {
   if (context.state === "running") return;
   const raw = context.rawContext as UnlockableContext | undefined;
   if (raw) unlockAudio(raw);
+  // Tone.start も resume などをするので重なるが、無害。Tone の中の状態をそろえるために呼ぶ
   T.start().catch(() => {});
 }
