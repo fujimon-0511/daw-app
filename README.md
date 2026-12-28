@@ -92,9 +92,10 @@ docker compose down -v   # DB の中身とコンテナ用の node_modules も消
 ```bash
 cd backend
 DATABASE_URL='postgres://app:<.env のパスワード>@localhost:5432/daw?sslmode=disable' go run ./cmd/migrate up
-DATABASE_URL='postgres://app:<.env のパスワード>@localhost:5432/daw?sslmode=disable' go run ./cmd/migrate down
+APP_ENV=local DATABASE_URL='postgres://app:<.env のパスワード>@localhost:5432/daw?sslmode=disable' go run ./cmd/migrate down
 ```
 
+- 途中で失敗すると、DB の `schema_migrations` が「dirty（途中で止まった）」になり、次から流せなくなります。手元なら `docker compose down -v` で DB ごと作り直すのがかんたんです
 - DB を使う Go のテストは、環境変数 `TEST_DATABASE_URL` があるときだけ動きます（CI では毎回動きます）。テーブルを消して作り直すので、ふだん使う `daw` とは別の DB を作って指定します
 
 ```bash

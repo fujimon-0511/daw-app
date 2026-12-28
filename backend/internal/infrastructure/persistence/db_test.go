@@ -20,6 +20,10 @@ func testDatabaseURL(t *testing.T) string {
 	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
+		// CI では飛ばさずに失敗させる（DB の用意が壊れても緑のまま通るのを防ぐ）
+		if os.Getenv("CI") != "" {
+			t.Fatal("CI なのに TEST_DATABASE_URL がありません（ci.yml の services・env を確認）")
+		}
 		t.Skip("TEST_DATABASE_URL が無いので、DB を使うテストは飛ばす")
 	}
 	return dsn
@@ -115,6 +119,22 @@ func TestMigrate_Constraints(t *testing.T) {
 	// 決められていない種類のバージョンは入らない
 	err = db.Exec(`INSERT INTO song_versions (id, song_id, kind, label, data)
 		VALUES ('0193f6a2-0000-7000-8000-000000000003', ?, 'unknown', 'ラベル', '{}')`, songID).Error
+	assert.Error(t, err)
+
+	// メールのトークンの種類は決まったものだけ
+	err = db.Exec(`INSERT INTO email_tokens (id, user_id, purpose, token_hash, expires_at)
+		VALUES ('0193f6a2-0000-7000-8000-000000000004', ?, 'unknown', repeat('a', 64), now())`, userID).Error
+	assert.Error(t, err)
+
+	// 更新用トークンのハッシュは重ならない（同じものは 2 回入らない）
+	require.NoError(t, db.Exec(`INSERT INTO refresh_tokens (id, user_id, token_hash, family_id, expires_at)
+		VALUES ('0193f6a2-0000-7000-8000-000000000005', ?, repeat('b', 64), '0193f6a2-0000-7000-8000-000000000006', now())`, userID).Error)
+	err = db.Exec(`INSERT INTO refresh_tokens (id, user_id, token_hash, family_id, expires_at)
+		VALUES ('0193f6a2-0000-7000-8000-000000000007', ?, repeat('b', 64), '0193f6a2-0000-7000-8000-000000000006', now())`, userID).Error
+	assert.Error(t, err)
+
+	// レート制限の回数は 1 以上
+	err = db.Exec(`INSERT INTO rate_limits (key, window_start, count) VALUES ('login:ip:test', now(), 0)`).Error
 	assert.Error(t, err)
 
 	// ユーザーを消すと（退会）、その人の曲も消える

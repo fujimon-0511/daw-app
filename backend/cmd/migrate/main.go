@@ -1,7 +1,7 @@
 // Command migrate は DB のマイグレーションを流す（03 の 8章）。
 //
 //	go run ./cmd/migrate up    まだ流していないものをすべて流す（本番はデプロイの前に Actions から。16 の 6.1）
-//	go run ./cmd/migrate down  すべて戻す（テーブルが消える）。APP_ENV=production では断る
+//	go run ./cmd/migrate down  すべて戻す（テーブルが消える）。APP_ENV=local のときだけ使える
 //
 // 接続先は環境変数 DATABASE_URL から読む。
 package main
@@ -35,9 +35,10 @@ func run(args []string, getenv func(string) string) error {
 			return err
 		}
 	case "down":
-		// 本番のデータを消さないように断る（本番は直す SQL を足して前に進める。16 の 8章）
-		if getenv("APP_ENV") == "production" {
-			return fmt.Errorf("本番（APP_ENV=production）では down を使えません")
+		// 本番のデータを消さないように、APP_ENV=local と明示したときだけ許す
+		// （入れ忘れでも本番で通らないように。本番は直す SQL を足して前に進める。16 の 8章）
+		if getenv("APP_ENV") != "local" {
+			return fmt.Errorf("down は手元（APP_ENV=local）でだけ使えます。本番では使えません")
 		}
 		if err := persistence.MigrateDown(dsn); err != nil {
 			return err
