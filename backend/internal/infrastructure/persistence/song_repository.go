@@ -82,9 +82,18 @@ func (r *SongRepository) Create(ctx context.Context, s *song.Song) error {
 
 // Find は曲を 1 つ読む。持ち主が違う・無いときは (nil, nil)。
 func (r *SongRepository) Find(ctx context.Context, id, userID string) (*song.Song, error) {
+	return r.find(ctx, id, userID, "")
+}
+
+// FindForUpdate は Find と同じだが、行をロックする（SELECT ... FOR UPDATE。トランザクションの中で呼ぶ）。
+func (r *SongRepository) FindForUpdate(ctx context.Context, id, userID string) (*song.Song, error) {
+	return r.find(ctx, id, userID, " FOR UPDATE")
+}
+
+func (r *SongRepository) find(ctx context.Context, id, userID, lock string) (*song.Song, error) {
 	var rows []songRow
 	err := r.db.conn(ctx).Raw(`SELECT id, user_id, title, description, data::text AS data, revision, is_public, published_at, created_at, updated_at
-		FROM songs WHERE id = ? AND user_id = ?`, id, userID).Scan(&rows).Error
+		FROM songs WHERE id = ? AND user_id = ?` + lock, id, userID).Scan(&rows).Error
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}

@@ -200,34 +200,46 @@ func (s *Service) UpdateMeta(ctx context.Context, userID, id string, in MetaInpu
 		}
 	}
 
-	got, err := s.find(ctx, userID, id)
+	var got *song.Song
+	err = s.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		// 行をロックして読み、書き戻すまで 1 つのトランザクションにする（同時の PATCH で片方の変更が消えないように）
+		cur, err := s.d.Songs.FindForUpdate(ctx, id, userID)
+		if err != nil {
+			return fmt.Errorf("曲の読み込み: %w", err)
+		}
+		if cur == nil {
+			return apperror.NotFound(song.CodeNotFound)
+		}
+		if in.Title != nil {
+			cur.Title = *in.Title
+		}
+		if in.Description != nil {
+			cur.Description = *in.Description
+		}
+		if in.IsPublic != nil {
+			switch {
+			case *in.IsPublic && !cur.IsPublic:
+				if !u.IsVerified() {
+					return apperror.Forbidden(user.CodeEmailNotVerified)
+				}
+				now := s.d.Now().UTC()
+				cur.IsPublic, cur.PublishedAt = true, &now
+			case !*in.IsPublic:
+				cur.IsPublic, cur.PublishedAt = false, nil
+			}
+		}
+		ok, err := s.d.Songs.UpdateMeta(ctx, cur)
+		if err != nil {
+			return fmt.Errorf("曲の変更: %w", err)
+		}
+		if !ok {
+			return apperror.NotFound(song.CodeNotFound)
+		}
+		got = cur
+		return nil
+	})
 	if err != nil {
 		return nil, err
-	}
-	if in.Title != nil {
-		got.Title = *in.Title
-	}
-	if in.Description != nil {
-		got.Description = *in.Description
-	}
-	if in.IsPublic != nil {
-		switch {
-		case *in.IsPublic && !got.IsPublic:
-			if !u.IsVerified() {
-				return nil, apperror.Forbidden(user.CodeEmailNotVerified)
-			}
-			now := s.d.Now().UTC()
-			got.IsPublic, got.PublishedAt = true, &now
-		case !*in.IsPublic:
-			got.IsPublic, got.PublishedAt = false, nil
-		}
-	}
-	ok, err := s.d.Songs.UpdateMeta(ctx, got)
-	if err != nil {
-		return nil, fmt.Errorf("曲の変更: %w", err)
-	}
-	if !ok {
-		return nil, apperror.NotFound(song.CodeNotFound)
 	}
 	return got, nil
 }

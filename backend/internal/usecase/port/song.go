@@ -25,6 +25,8 @@ type SongRepository interface {
 	Create(ctx context.Context, s *song.Song) error
 	// Find は曲を 1 つ読む。持ち主が違う・無いときは (nil, nil)。
 	Find(ctx context.Context, id, userID string) (*song.Song, error)
+	// FindForUpdate は Find と同じだが、行をロックする（トランザクションの中で呼ぶ。同時の変更で片方が消えないように）。
+	FindForUpdate(ctx context.Context, id, userID string) (*song.Song, error)
 	// SaveData は、更新番号が合うときだけ曲データを置き換えて番号を 1 増やす。合わなければ ok=false。
 	SaveData(ctx context.Context, id, userID string, data []byte, revision int) (newRevision int, updatedAt time.Time, ok bool, err error)
 	// UpdateMeta は曲名・説明・公開設定を変える（更新番号は増やさない）。ok=false なら見つからない。

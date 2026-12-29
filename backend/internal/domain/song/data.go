@@ -121,9 +121,9 @@ func ValidateData(raw []byte) ([]byte, error) {
 			return nil, fail("V-07")
 		}
 	}
-	// V-02：4 つのパートが、決まった順に 1 つずつ
+	// V-02：4 つのパートが、決まった順に 1 つずつ（01 の 5章。数が違うのも V-02）
 	if len(d.Tracks) != len(partOrder) {
-		return nil, fail("V-01")
+		return nil, fail("V-02")
 	}
 	for i, t := range d.Tracks {
 		if *t.Part != partOrder[i] {
