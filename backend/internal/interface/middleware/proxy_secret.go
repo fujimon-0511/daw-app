@@ -102,5 +102,5 @@ func parseIP(s string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	return addr.Unmap().String(), true
+	return addr.Unmap().WithZone("").String(), true
 }

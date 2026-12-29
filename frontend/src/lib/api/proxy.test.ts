@@ -116,6 +116,29 @@ describe("forwardToGo", () => {
     ]);
   });
 
+  it("圧縮の印（content-encoding・content-length）は返さない（fetch が本文をほどいているため）", async () => {
+    const { options } = setup(
+      new Response("{}", { status: 200, headers: { "content-encoding": "gzip", "content-length": "99", "x-request-id": "abc" } }),
+    );
+
+    const res = await forwardToGo(browserRequest("/api/v1/health"), options);
+
+    expect(res.headers.has("content-encoding")).toBe(false);
+    expect(res.headers.has("content-length")).toBe(false);
+    expect(res.headers.get("x-request-id")).toBe("abc");
+  });
+
+  it("x-real-ip が空なら x-forwarded-for を使う", async () => {
+    const { calls, options } = setup(new Response(null, { status: 204 }));
+
+    await forwardToGo(
+      browserRequest("/api/v1/health", { headers: { "x-real-ip": " ", "x-forwarded-for": "203.0.113.7" } }),
+      options,
+    );
+
+    expect(calls[0].init.headers.get("x-client-ip")).toBe("203.0.113.7");
+  });
+
   it("Go に時間内につながらなければ 504 UPSTREAM_TIMEOUT（13 の 4.2）", async () => {
     const timeout = Object.assign(new Error("timeout"), { name: "TimeoutError" });
     const { options, logs } = setup(() => Promise.reject(timeout));

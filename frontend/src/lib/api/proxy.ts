@@ -6,8 +6,8 @@
 // - Go の返事（番号・Set-Cookie・Location・本文）はそのまま返す。リダイレクトは追いかけない
 // - Go が時間内に返事をしなければ 504 UPSTREAM_TIMEOUT、つながらなければ 503 SERVICE_UNAVAILABLE
 
-/** 転送の待ち時間の上限（Cloud Run・Vercel のタイムアウトに合わせる。13 の 4.2） */
-export const PROXY_TIMEOUT_MS = 60_000;
+/** 転送の待ち時間の上限。Vercel の maxDuration（60 秒）より少し短くし、Vercel に切られる前に 504 を返す（13 の 4.2） */
+export const PROXY_TIMEOUT_MS = 55_000;
 
 export type ProxyOptions = {
   /** Go の URL（環境変数 GO_API_URL） */
@@ -96,7 +96,7 @@ export async function forwardToGo(request: Request, options: ProxyOptions): Prom
     });
   } catch (err) {
     if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
-      return finish(errorResponse(504, "UPSTREAM_TIMEOUT", "Go の返事が来ません", requestId));
+      return finish(errorResponse(504, "UPSTREAM_TIMEOUT", "時間内に返事がありませんでした", requestId));
     }
     console.error(`proxy: Go につながりません requestId=${requestId}`);
     return finish(errorResponse(503, "SERVICE_UNAVAILABLE", "一時的に使えません", requestId));
