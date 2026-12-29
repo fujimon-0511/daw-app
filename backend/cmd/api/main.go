@@ -14,6 +14,7 @@ import (
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/config"
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/logging"
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/persistence"
+	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/ratelimit"
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/router"
 )
 
@@ -52,9 +53,10 @@ func run() error {
 	defer func() { _ = db.Close() }()
 
 	e := router.New(logger, router.Deps{
-		DB:           db,
-		ProxySecrets: cfg.ProxySecrets,
-		AppOrigin:    cfg.AppOrigin,
+		DB:             db,
+		GeneralLimiter: ratelimit.NewMemory(cfg.RateLimits.GeneralPerMin, time.Now),
+		ProxySecrets:   cfg.ProxySecrets,
+		AppOrigin:      cfg.AppOrigin,
 	})
 
 	logger.Info("server starting", slog.String("app_env", cfg.AppEnv), slog.String("port", cfg.Port))

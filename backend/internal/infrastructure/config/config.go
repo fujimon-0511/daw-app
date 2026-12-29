@@ -33,6 +33,18 @@ type Config struct {
 	ProxySecrets []string
 	// APP_ORIGIN：画面の URL（例：https://xxx.vercel.app）。Origin の確認やメールのリンクに使う
 	AppOrigin string
+	// RL_*：レート制限の上限（13 の 7.1・7.2）
+	RateLimits RateLimits
+}
+
+// RateLimits はレート制限の上限の回数。枠の長さは名前のとおりで、変えられない（13 の 7.1・7.2）。
+type RateLimits struct {
+	LoginIPPerMin      int // RL_LOGIN_IP_PER_MIN：ログイン・同じ IP から（1 分）
+	LoginEmailPer15Min int // RL_LOGIN_EMAIL_PER_15MIN：ログイン・同じメールアドレスへ（15 分）
+	RegisterIPPerHour  int // RL_REGISTER_IP_PER_HOUR：新規登録・同じ IP から（1 時間）
+	MailPerHour        int // RL_MAIL_PER_HOUR：メール送信・同じメールアドレスへ（1 時間）
+	ReauthPer15Min     int // RL_REAUTH_PER_15MIN：本人確認のやり直し・同じユーザー（15 分）
+	GeneralPerMin      int // RL_GENERAL_PER_MIN：すべての API（1 分。メモリで数える）
 }
 
 // Load は環境変数から設定を読む。getenv には os.Getenv を渡す（テストでは偽物を渡す）。
@@ -76,7 +88,40 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 	cfg.AppOrigin = origin
 
+	if err := loadRateLimits(getenv, &cfg.RateLimits); err != nil {
+		return nil, err
+	}
+
 	return cfg, nil
+}
+
+// loadRateLimits はレート制限の上限を読む。入れなければ 13 の 7.1・7.2 の初期値。
+func loadRateLimits(getenv func(string) string, rl *RateLimits) error {
+	items := []struct {
+		name     string
+		dst      *int
+		fallback int
+	}{
+		{"RL_LOGIN_IP_PER_MIN", &rl.LoginIPPerMin, 10},
+		{"RL_LOGIN_EMAIL_PER_15MIN", &rl.LoginEmailPer15Min, 5},
+		{"RL_REGISTER_IP_PER_HOUR", &rl.RegisterIPPerHour, 5},
+		{"RL_MAIL_PER_HOUR", &rl.MailPerHour, 3},
+		{"RL_REAUTH_PER_15MIN", &rl.ReauthPer15Min, 5},
+		{"RL_GENERAL_PER_MIN", &rl.GeneralPerMin, 120},
+	}
+	for _, it := range items {
+		v := getenv(it.name)
+		if v == "" {
+			*it.dst = it.fallback
+			continue
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			return fmt.Errorf("%s は 1 以上の数にしてください", it.name)
+		}
+		*it.dst = n
+	}
+	return nil
 }
 
 // loadProxySecrets は合言葉を読む。今の合言葉は必須、古い合言葉は取り替えの間だけ（ふだんは空）。
