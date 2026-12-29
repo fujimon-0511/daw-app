@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -37,6 +38,7 @@ type Limits struct {
 type Config struct {
 	TermsVersion string // 今の利用規約の版（TERMS_VERSION）
 	Limits       Limits
+	AdminEmails  []string // 管理者のメールアドレス（小文字にそろえたもの。ADMIN_EMAILS）
 }
 
 // Deps は auth の usecase が使う部品（cmd/api で本物を、テストでは偽物を入れる）。
@@ -49,6 +51,7 @@ type Deps struct {
 	Limiter port.RateLimiter
 	Now     func() time.Time // 無ければ time.Now
 	NewID   func() string    // 無ければ UUIDv7（03 の 1章）
+	Logger  *slog.Logger     // セキュリティに関わること（盗まれた疑い）を WARN で出す。無ければ出さない
 }
 
 // Service は、登録・ログイン・ログアウト・更新など、ログインまわりの流れ（14 の 3章・4章・6章）。

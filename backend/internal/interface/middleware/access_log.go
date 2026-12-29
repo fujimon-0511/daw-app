@@ -43,8 +43,7 @@ func AccessLog(logger *slog.Logger) echo.MiddlewareFunc {
 				slog.String("route", c.Path()),
 				slog.Int("status", status),
 				slog.Int64("latency_ms", time.Since(start).Milliseconds()),
-				// user_id はログインの仕組み（S2）ができてから入れる
-				slog.String("user_id", ""),
+				slog.String("user_id", UserID(c)),
 				// 合言葉で確かめた X-Client-IP（無ければつないできた相手の IP。13 の 4.1）
 				slog.String("client_ip", ClientIP(c)),
 				slog.String("error_code", errorCode),

@@ -477,6 +477,10 @@ flowchart TD
 | 登録・ログイン・ログアウトの流れ（2.3・3.4・4.1・4.5・6.1） | `backend/internal/usecase/auth/service.go` |
 | JWT（HS256）・bcrypt（強さ 12、アカウントが無いときのダミー計算） | `backend/internal/infrastructure/auth` |
 | Cookie の名前と付け方（3.2） | `backend/internal/interface/handler/cookie.go` |
+| トークンの更新・使い回しの検知・自分の情報（3.3・3.5） | `usecase/auth/refresh.go`、`interface/handler/me.go` |
+| アクセストークンの確認・ログインが要る API の守り | `interface/middleware/authenticate.go` |
+| 画面の API 呼び出し（401 なら 1 回だけ更新してやり直す） | `frontend/src/lib/api/client.ts`（型は `npm run api:types` で作る `schema.d.ts`） |
+| ログインが要るページの守り（未ログインは `/login?next=`、規約未同意は `/terms/agree?next=`） | `frontend/src/lib/guards/RequireLogin.tsx`、`src/app/(app)/layout.tsx` |
 
 - 登録・ログインのレート制限の key は 13 の 7.1 のとおり（`register:ip:`・`login:ip:`・`login:email:{SHA-256}`）。IPv6 は /64 にそろえる（13 の 7.3）
 - 登録の確認メールを送るのは #61（メール確認）で足す。#57 では users と Cookie だけを作る

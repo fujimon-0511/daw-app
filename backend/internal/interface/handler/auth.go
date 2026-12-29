@@ -19,6 +19,9 @@ type AuthService interface {
 	Register(ctx context.Context, in auth.RegisterInput) (*auth.Result, error)
 	Login(ctx context.Context, in auth.LoginInput) (*auth.Result, error)
 	Logout(ctx context.Context, accessToken string) error
+	Refresh(ctx context.Context, refreshToken string) (*auth.RefreshResult, error)
+	GetMe(ctx context.Context, userID string) (*auth.Me, error)
+	UpdateDisplayName(ctx context.Context, userID, displayName string) (*auth.Me, error)
 }
 
 // Auth は登録・ログイン・ログアウトのハンドラー（A-01・A-02・A-04）。

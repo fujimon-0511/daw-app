@@ -1,0 +1,131 @@
+package auth
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"slices"
+	"time"
+
+	"github.com/fujimon-0511/daw-app/backend/internal/domain/apperror"
+	"github.com/fujimon-0511/daw-app/backend/internal/domain/user"
+)
+
+// ReuseGracePeriod の間に来た使用済みの更新用トークンは、2 つのタブがほぼ同時に更新しただけとみなす（14 の 3.3）。
+const ReuseGracePeriod = 10 * time.Second
+
+// RefreshResult は A-03 の結果。
+type RefreshResult struct {
+	// Refreshed が false のときは、ほかのタブが少し前に更新済み。Session は空で、Cookie は変えない
+	Refreshed bool
+	Session   Session
+}
+
+// Refresh は更新用トークンを取り替え、新しいアクセストークンを出す（A-03、14 の 3.3、03 の 4.4）。
+func (s *Service) Refresh(ctx context.Context, refreshToken string) (*RefreshResult, error) {
+	invalid := apperror.Unauthenticated(user.CodeRefreshInvalid)
+	if refreshToken == "" {
+		return nil, invalid
+	}
+	now := s.d.Now().UTC()
+
+	row, err := s.d.Tokens.FindByHash(ctx, sha256Hex(refreshToken))
+	if err != nil {
+		return nil, fmt.Errorf("更新用トークンの読み込み: %w", err)
+	}
+	if row == nil || !now.Before(row.ExpiresAt) {
+		return nil, invalid
+	}
+
+	if row.UsedAt != nil {
+		return s.reused(ctx, row.UserID, row.FamilyID, *row.UsedAt, now)
+	}
+	won, err := s.d.Tokens.MarkUsed(ctx, row.ID, now)
+	if err != nil {
+		return nil, fmt.Errorf("更新用トークンを使用済みにする: %w", err)
+	}
+	if !won {
+		// ほぼ同時に来たほかの呼び出しが先に使った（今使ったばかりなので猶予の中）
+		return &RefreshResult{Refreshed: false}, nil
+	}
+
+	// その人の期限切れの行も消す（03 の 4.4）。失敗しても更新はできるので続ける
+	_ = s.d.Tokens.DeleteExpired(ctx, row.UserID, now)
+
+	session, err := s.issueInFamily(ctx, row.UserID, row.FamilyID, now)
+	if err != nil {
+		return nil, err
+	}
+	return &RefreshResult{Refreshed: true, Session: session}, nil
+}
+
+// reused は、使用済みのトークンがまた来たときの扱い。10 秒以内なら「更新済み」、それより後は盗まれた疑い。
+func (s *Service) reused(ctx context.Context, userID, familyID string, usedAt, now time.Time) (*RefreshResult, error) {
+	if now.Sub(usedAt) <= ReuseGracePeriod {
+		return &RefreshResult{Refreshed: false}, nil
+	}
+	if err := s.d.Tokens.DeleteFamily(ctx, userID, familyID); err != nil {
+		return nil, fmt.Errorf("盗まれた疑いの家族の削除: %w", err)
+	}
+	// セキュリティに関わるので WARN（13 の 5.5）。トークンは出さない
+	s.logger().WarnContext(ctx, "refresh token reused", slog.String("user_id", userID))
+	return nil, apperror.Unauthenticated(user.CodeRefreshInvalid)
+}
+
+// Me は A-12 の中身（11 の 3.2）。
+type Me struct {
+	User                *user.User
+	TermsAgreed         bool
+	CurrentTermsVersion string
+	IsAdmin             bool
+}
+
+// GetMe は自分の情報を返す（A-12）。ユーザーがもういなければ 401 UNAUTHENTICATED。
+// 規約・メール確認・管理者は JWT に入れず、その都度 DB を読む（14 の 3.1）。
+func (s *Service) GetMe(ctx context.Context, userID string) (*Me, error) {
+	u, err := s.d.Users.FindByID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("ユーザーの読み込み: %w", err)
+	}
+	if u == nil {
+		return nil, apperror.Unauthenticated(apperror.CodeUnauthenticated)
+	}
+	return s.toMe(u), nil
+}
+
+// UpdateDisplayName は表示名を変える（A-13）。規約の今の版に同意していなければ 403 TERMS_NOT_AGREED（14 の 8.1）。
+func (s *Service) UpdateDisplayName(ctx context.Context, userID, displayName string) (*Me, error) {
+	me, err := s.GetMe(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !me.TermsAgreed {
+		return nil, apperror.Forbidden(user.CodeTermsNotAgreed)
+	}
+	name := user.NormalizeDisplayName(displayName)
+	if err := user.ValidateDisplayName(name); err != nil {
+		return nil, err
+	}
+	if err := s.d.Users.UpdateDisplayName(ctx, userID, name); err != nil {
+		return nil, fmt.Errorf("表示名の変更: %w", err)
+	}
+	me.User.DisplayName = name
+	return me, nil
+}
+
+func (s *Service) toMe(u *user.User) *Me {
+	return &Me{
+		User:                u,
+		TermsAgreed:         u.AgreedTo(s.cfg.TermsVersion),
+		CurrentTermsVersion: s.cfg.TermsVersion,
+		// 管理者は「メール確認済み かつ ADMIN_EMAILS に入っている人」（14 の 8.3）
+		IsAdmin: u.IsVerified() && slices.Contains(s.cfg.AdminEmails, u.Email),
+	}
+}
+
+func (s *Service) logger() *slog.Logger {
+	if s.d.Logger != nil {
+		return s.d.Logger
+	}
+	return slog.New(slog.DiscardHandler)
+}

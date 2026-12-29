@@ -1,0 +1,63 @@
+package handler
+
+import (
+	"net/http"
+
+	"github.com/google/uuid"
+	"github.com/labstack/echo/v5"
+
+	"github.com/fujimon-0511/daw-app/backend/internal/interface/middleware"
+	"github.com/fujimon-0511/daw-app/backend/internal/interface/openapi"
+	"github.com/fujimon-0511/daw-app/backend/internal/usecase/auth"
+)
+
+// Refresh は A-03：更新用トークンを取り替える（14 の 3.3）。
+// 更新できなければ 401 REFRESH_INVALID と一緒に Cookie を消す。
+func (h *Auth) Refresh(c *echo.Context) error {
+	res, err := h.svc.Refresh(c.Request().Context(), h.cookies.RefreshToken(c))
+	if err != nil {
+		h.cookies.ClearSession(c)
+		return err
+	}
+	if res.Refreshed {
+		h.cookies.SetSession(c, res.Session)
+	}
+	return c.JSON(http.StatusOK, openapi.RefreshResponse{Refreshed: res.Refreshed})
+}
+
+// GetMe は A-12：自分の情報。
+func (h *Auth) GetMe(c *echo.Context) error {
+	me, err := h.svc.GetMe(c.Request().Context(), middleware.UserID(c))
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, toMe(me))
+}
+
+// UpdateMe は A-13：表示名を変える。
+func (h *Auth) UpdateMe(c *echo.Context) error {
+	var req openapi.UpdateMeRequest
+	if err := bindJSON(c, &req); err != nil {
+		return err
+	}
+	me, err := h.svc.UpdateDisplayName(c.Request().Context(), middleware.UserID(c), req.DisplayName)
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, toMe(me))
+}
+
+func toMe(me *auth.Me) openapi.Me {
+	return openapi.Me{
+		Id:                  uuid.MustParse(me.User.ID),
+		Email:               me.User.Email,
+		DisplayName:         me.User.DisplayName,
+		LoginMethod:         openapi.MeLoginMethod(me.User.LoginMethod()),
+		EmailVerified:       me.User.IsVerified(),
+		TermsAgreed:         me.TermsAgreed,
+		CurrentTermsVersion: me.CurrentTermsVersion,
+		IsAdmin:             me.IsAdmin,
+		// 本人確認のやり直しの印（__Host-reauth）は S2〜S3 の退会で作る。それまではいつも null
+		ReauthValidUntil: nil,
+	}
+}

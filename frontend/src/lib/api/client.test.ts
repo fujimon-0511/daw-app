@@ -7,6 +7,16 @@ function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
+/** 失敗するはずの呼び出しから ApiError を取り出す */
+async function fail(p: Promise<unknown>): Promise<ApiError> {
+  try {
+    await p;
+  } catch (e) {
+    return e as ApiError;
+  }
+  throw new Error("成功してしまった");
+}
+
 const unauthenticated = () => json(401, { error: { code: "UNAUTHENTICATED", message: "", requestId: "r1" } });
 
 /** URL ごとに、返す返事を順番に決めた偽の fetch */
@@ -57,7 +67,7 @@ describe("api.request", () => {
       "/api/v1/auth/refresh": [() => json(401, { error: { code: "REFRESH_INVALID", message: "", requestId: "r2" } })],
     });
 
-    const err = await createApiClient(f.impl).request("/me").catch((e) => e);
+    const err = await fail(createApiClient(f.impl).request("/me"));
 
     expect(err).toBeInstanceOf(ApiError);
     expect(err.code).toBe(REFRESH_INVALID);
@@ -70,7 +80,7 @@ describe("api.request", () => {
       "/api/v1/auth/refresh": [() => json(200, { refreshed: true })],
     });
 
-    const err = await createApiClient(f.impl).request("/me").catch((e) => e);
+    const err = await fail(createApiClient(f.impl).request("/me"));
 
     expect(err.code).toBe("UNAUTHENTICATED");
     expect(f.calls.filter((c) => c.includes("refresh"))).toHaveLength(1);
@@ -81,9 +91,8 @@ describe("api.request", () => {
       "/api/v1/auth/login": [() => json(401, { error: { code: "INVALID_CREDENTIALS", message: "", requestId: "r3" } })],
     });
 
-    const err = await createApiClient(f.impl)
-      .request("/auth/login", { method: "POST", body: { email: "user@example.com", password: "x" } })
-      .catch((e) => e);
+    const err = await fail(createApiClient(f.impl)
+      .request("/auth/login", { method: "POST", body: { email: "user@example.com", password: "x" } }));
 
     expect(err.code).toBe("INVALID_CREDENTIALS");
     expect(f.calls).toEqual(["POST /api/v1/auth/login"]);
@@ -109,7 +118,7 @@ describe("api.request", () => {
   it("エラーの形でない返事（Go まで届かない等）も ApiError にする", async () => {
     const f = fakeFetch({ "/api/v1/me": [() => new Response("<html>", { status: 502 })] });
 
-    const err = await createApiClient(f.impl).request("/me").catch((e) => e);
+    const err = await fail(createApiClient(f.impl).request("/me"));
 
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(502);

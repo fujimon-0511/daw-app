@@ -54,15 +54,18 @@ func run() error {
 	}
 	defer func() { _ = db.Close() }()
 
+	jwt := authinfra.NewJWT(cfg.JWTSigningKey, authuc.AccessTokenTTL)
 	authSvc := authuc.NewService(authuc.Deps{
 		Users:   persistence.NewUserRepository(db),
 		Tokens:  persistence.NewRefreshTokenRepository(db),
 		Tx:      persistence.NewTransactor(db),
 		Hasher:  authinfra.NewBcrypt(authinfra.DefaultBcryptCost),
-		Issuer:  authinfra.NewJWT(cfg.JWTSigningKey, authuc.AccessTokenTTL),
+		Issuer:  jwt,
 		Limiter: ratelimit.NewDB(db.Gorm(), time.Now),
+		Logger:  logger,
 	}, authuc.Config{
 		TermsVersion: cfg.TermsVersion,
+		AdminEmails:  cfg.AdminEmails,
 		Limits: authuc.Limits{
 			LoginIPPerMin:      cfg.RateLimits.LoginIPPerMin,
 			LoginEmailPer15Min: cfg.RateLimits.LoginEmailPer15Min,
@@ -73,6 +76,7 @@ func run() error {
 	e := router.New(logger, router.Deps{
 		DB:             db,
 		Auth:           authSvc,
+		AccessVerifier: jwt,
 		CookieSecure:   cfg.AppEnv == config.EnvProduction,
 		GeneralLimiter: ratelimit.NewMemory(cfg.RateLimits.GeneralPerMin, time.Now),
 		ProxySecrets:   cfg.ProxySecrets,
