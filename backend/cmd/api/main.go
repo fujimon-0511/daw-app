@@ -13,6 +13,7 @@ import (
 
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/config"
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/logging"
+	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/persistence"
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/router"
 )
 
@@ -34,7 +35,23 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	e := router.New(logger)
+	// 手元では起動のたびにマイグレーションを流す（16 の 10章）。本番はデプロイの前に Actions から流す（16 の 6.1）
+	if cfg.AppEnv == config.EnvLocal {
+		if err := persistence.MigrateUp(cfg.DatabaseURL); err != nil {
+			logger.Error("migration failed", slog.String("error", err.Error()))
+			return err
+		}
+		logger.Info("migration done")
+	}
+
+	db, err := persistence.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		logger.Error("db open failed", slog.String("error", err.Error()))
+		return err
+	}
+	defer func() { _ = db.Close() }()
+
+	e := router.New(logger, router.Deps{DB: db})
 
 	logger.Info("server starting", slog.String("app_env", cfg.AppEnv), slog.String("port", cfg.Port))
 	sc := echo.StartConfig{

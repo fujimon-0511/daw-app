@@ -426,6 +426,8 @@ Neon の無料プランの容量は **1プロジェクトあたり 1GB**（2026-
 
 `backend/migrations/` に、golang-migrate の決まりの名前で置く（`番号_内容.up.sql` で作る、`.down.sql` で戻す）。S2 までに必要な T-01〜T-06 を最初のファイルで作り、T-07 は S3 で別のファイルとして足す。
 
+**実装（2026-12-29、#54）**：`backend/migrations/000001_init.{up,down}.sql` に下の SQL をそのまま置き、Go のプログラムに埋め込んだ。流し方は `go run ./cmd/migrate up`（全部戻すのは `down`。本番では断る）。手元は Go の起動のたびに自動で流れ、本番はデプロイの前に Actions から流す（16 の 6.1）。CI では毎回、postgres:17 で「流す → 全部戻す → もう一度流す」と制約（大文字のメール・ログイン方法の無いユーザー・規約の片方だけ・決められていない kind の拒否、`updated_at` の自動更新、退会で曲が消える）を確かめる（`internal/infrastructure/persistence/db_test.go`）。
+
 ```sql
 -- 000001_init.up.sql
 

@@ -12,21 +12,34 @@ func fakeEnv(values map[string]string) func(string) string {
 	return func(key string) string { return values[key] }
 }
 
-// 何も入れないときは手元用の値になる
+// テスト用の接続先（本物のパスワードではない）
+const testDatabaseURL = "postgres://app:pass@localhost:5432/daw?sslmode=disable"
+
+// DATABASE_URL のほかに何も入れないときは手元用の値になる
 func TestLoad_Defaults(t *testing.T) {
-	cfg, err := Load(fakeEnv(nil))
+	cfg, err := Load(fakeEnv(map[string]string{"DATABASE_URL": testDatabaseURL}))
 
 	require.NoError(t, err)
 	assert.Equal(t, EnvLocal, cfg.AppEnv)
 	assert.Equal(t, "8080", cfg.Port)
 	assert.Equal(t, slog.LevelInfo, cfg.LogLevel)
+	assert.Equal(t, testDatabaseURL, cfg.DatabaseURL)
+}
+
+// DATABASE_URL が無いと起動できない（どの環境変数かがわかるエラー）
+func TestLoad_MissingDatabaseURL(t *testing.T) {
+	_, err := Load(fakeEnv(nil))
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "DATABASE_URL")
 }
 
 func TestLoad_Values(t *testing.T) {
 	cfg, err := Load(fakeEnv(map[string]string{
-		"APP_ENV":   "production",
-		"PORT":      "9000",
-		"LOG_LEVEL": "debug",
+		"APP_ENV":      "production",
+		"PORT":         "9000",
+		"LOG_LEVEL":    "debug",
+		"DATABASE_URL": testDatabaseURL,
 	}))
 
 	require.NoError(t, err)
@@ -48,7 +61,12 @@ func TestLoad_Invalid(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := Load(fakeEnv(tt.env))
+			// DATABASE_URL は正しい値を入れておき、調べたい値だけをおかしくする
+			env := map[string]string{"DATABASE_URL": testDatabaseURL}
+			for k, v := range tt.env {
+				env[k] = v
+			}
+			_, err := Load(fakeEnv(env))
 
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tt.want)

@@ -286,6 +286,7 @@ flowchart TD
 
 - ワークフロー（Actions の手順書）は 3 つ：`ci.yml`（PR と push のたび）、`deploy.yml`（main へのマージ）、`maintenance.yml`（毎日。7章）
 - `deploy.yml` は `ci.yml` を呼び出して同じテストをしてから進む。デプロイは 1 つずつ（同時に 2 つ走らせない設定にする）
+- マイグレーションは `backend` で `go run ./cmd/migrate up` を `DATABASE_URL` 付きで流す（#54 で用意。03 の 8章）
 - **マイグレーションを先、プログラムを後** に出す。そのため、マイグレーションは「古いプログラムでも動く形」で書く（列を消すときは、先にプログラムで使うのをやめてから、次のデプロイで消す）
 - 途中で失敗したら、それより後は行わない。失敗は GitHub からメールで届く
 
@@ -293,7 +294,7 @@ flowchart TD
 
 | ジョブ | 行うこと | 失敗の扱い |
 |---|---|---|
-| Go | `go vet`、golangci-lint（書き方のチェック）、`go test -race`（単体テスト）、カバレッジ集計 | テスト・lint の失敗で止める |
+| Go | `go vet`、golangci-lint（書き方のチェック）、`go test -race`（単体テスト。PostgreSQL 17 を Actions の中で起動し、マイグレーションのテストも流す）、カバレッジ集計 | テスト・lint の失敗で止める |
 | Next.js | ESLint、TypeScript の型チェック、Vitest（部品のテスト）、カバレッジ集計、`next build` | 同上 |
 | OpenAPI | `openapi.yaml` から Go と TypeScript の型を作り直し、コミットされているものと同じか確かめる（00 の 8章） | 違えば止める（作り直し忘れを防ぐ） |
 | E2E | PostgreSQL 17 と Mailpit を Actions の中で起動 → マイグレーション → テストデータ（03 の 9章）→ Go と Next.js を起動 → Playwright（Chromium）で「ログイン → 打ち込み → 保存」などを通す（N-10） | 止める。失敗時は画面の写真と記録を Actions に残す |

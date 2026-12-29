@@ -82,7 +82,27 @@ docker compose down -v   # DB の中身とコンテナ用の node_modules も消
 
 - Go のコードを変えたら `docker compose up --build backend` で作り直す。Next.js は保存すると自動で画面に反映される
 - Next.js のコンテナは `frontend/` をそのまま使い、利用者番号 1000（WSL の最初の利用者と同じ）で動く。`node_modules` はコンテナ用のボリュームに、ビルドは `.next-docker/` に入れるので、手元の `node_modules`・`.next` とはぶつからない
-- マイグレーションとテストデータ（`backend/testdata/seed.sql`）を入れるコマンドは、DB を使い始める S2 で足します
+- テストデータ（`backend/testdata/seed.sql`）を入れるコマンドは、曲の API を作るときに足します
+
+### DB のテーブル（マイグレーション）
+
+- テーブルを作る SQL は `backend/migrations/` にあります（設計書 03 の 8章）。手元では **Go の起動のたびに自動で流れる** ので、ふだんは何もしなくて大丈夫です
+- 手で流す・全部戻すとき（全部戻すとテーブルとデータが消えます）：
+
+```bash
+cd backend
+DATABASE_URL='postgres://app:<.env のパスワード>@localhost:5432/daw?sslmode=disable' go run ./cmd/migrate up
+APP_ENV=local DATABASE_URL='postgres://app:<.env のパスワード>@localhost:5432/daw?sslmode=disable' go run ./cmd/migrate down
+```
+
+- 途中で失敗すると、DB の `schema_migrations` が「dirty（途中で止まった）」になり、次から流せなくなります。手元なら `docker compose down -v` で DB ごと作り直すのがかんたんです
+- DB を使う Go のテストは、環境変数 `TEST_DATABASE_URL` があるときだけ動きます（CI では毎回動きます）。テーブルを消して作り直すので、ふだん使う `daw` とは別の DB を作って指定します
+
+```bash
+docker compose exec db createdb -U app daw_test
+cd backend
+TEST_DATABASE_URL='postgres://app:<.env のパスワード>@localhost:5432/daw_test?sslmode=disable' go test ./...
+```
 
 ## 開発の決まり
 
