@@ -30,6 +30,11 @@ type fakeAuth struct {
 	logoutToken *string
 	result      *auth.Result
 	err         error
+
+	refreshToken  string
+	refreshResult *auth.RefreshResult
+	meUserID      string
+	newName       string
 }
 
 func (f *fakeAuth) Register(_ context.Context, in auth.RegisterInput) (*auth.Result, error) {
@@ -67,6 +72,7 @@ func newAuthServer(t *testing.T, svc *fakeAuth, secure bool) (*echo.Echo, *bytes
 		DB:             &fakeDB{},
 		GeneralLimiter: ratelimit.NewMemory(1000, time.Now),
 		Auth:           svc,
+		AccessVerifier: testJWT,
 		CookieSecure:   secure,
 		ProxySecrets:   []string{testProxySecret},
 		AppOrigin:      testAppOrigin,
