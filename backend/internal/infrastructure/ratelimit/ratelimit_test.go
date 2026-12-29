@@ -47,6 +47,56 @@ func TestMemory_LimitAndRecover(t *testing.T) {
 	assert.True(t, m.Hit("ip:203.0.113.5").Allowed)
 }
 
+// 止めた呼び出しは数えない：何度叩いても、1 回分の回復時間（20 秒）がたてば 1 回通る
+func TestMemory_RejectedHitsAreNotCounted(t *testing.T) {
+	clock := newClock()
+	m := NewMemory(3, clock.Now)
+	for range 3 {
+		m.Hit("k")
+	}
+	for range 50 {
+		assert.False(t, m.Hit("k").Allowed)
+	}
+	clock.Advance(20 * time.Second)
+	assert.True(t, m.Hit("k").Allowed)
+	assert.False(t, m.Hit("k").Allowed)
+}
+
+// 覚える key の数には上限があり、いっぱいなら新しい key は止める。古い key が片付けば、また入れる
+func TestMemory_MaxEntries(t *testing.T) {
+	clock := newClock()
+	m := NewMemory(3, clock.Now)
+	m.maxEntries = 2
+	assert.True(t, m.Hit("a").Allowed)
+	assert.True(t, m.Hit("b").Allowed)
+
+	res := m.Hit("c")
+	assert.False(t, res.Allowed)
+	assert.Equal(t, time.Minute, res.RetryAfter)
+	assert.True(t, m.Hit("a").Allowed, "覚えている key はそのまま数える")
+
+	clock.Advance(memoryIdleTTL + time.Second)
+	assert.True(t, m.Hit("c").Allowed)
+}
+
+// 同時に呼ばれても壊れない（go test -race で確かめる）
+func TestMemory_Concurrent(t *testing.T) {
+	m := NewMemory(1000, time.Now)
+	done := make(chan struct{})
+	for i := range 8 {
+		go func() {
+			for j := range 200 {
+				m.Hit(string(rune('a'+i)) + string(rune('a'+j%5)))
+			}
+			done <- struct{}{}
+		}()
+	}
+	for range 8 {
+		<-done
+	}
+	assert.Equal(t, 40, m.Len())
+}
+
 // しばらく使われていない key は片付けて、メモリを使い続けない
 func TestMemory_Sweep(t *testing.T) {
 	clock := newClock()

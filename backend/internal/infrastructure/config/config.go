@@ -95,6 +95,9 @@ func Load(getenv func(string) string) (*Config, error) {
 	return cfg, nil
 }
 
+// maxRateLimit は RL_* の上限（大きすぎる値で、数え方の計算がおかしくならないように）。
+const maxRateLimit = 100_000
+
 // loadRateLimits はレート制限の上限を読む。入れなければ 13 の 7.1・7.2 の初期値。
 func loadRateLimits(getenv func(string) string, rl *RateLimits) error {
 	items := []struct {
@@ -116,8 +119,8 @@ func loadRateLimits(getenv func(string) string, rl *RateLimits) error {
 			continue
 		}
 		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 {
-			return fmt.Errorf("%s は 1 以上の数にしてください", it.name)
+		if err != nil || n < 1 || n > maxRateLimit {
+			return fmt.Errorf("%s は 1〜%d の数にしてください", it.name, maxRateLimit)
 		}
 		*it.dst = n
 	}

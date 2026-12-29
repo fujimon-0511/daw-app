@@ -32,6 +32,14 @@ func (f *fakeLimiter) Hit(key string) port.RateResult {
 	return port.RateResult{Allowed: false, RetryAfter: 1500 * time.Millisecond}
 }
 
+// IPv6 は /64 にそろえて数える（1 つの回線でアドレスを変えながら叩くのを防ぐ）
+func TestRateLimitIP(t *testing.T) {
+	assert.Equal(t, "203.0.113.5", middleware.RateLimitIP("203.0.113.5"))
+	assert.Equal(t, "2001:db8:1:2::/64", middleware.RateLimitIP("2001:db8:1:2:aaaa:bbbb:cccc:dddd"))
+	assert.Equal(t, middleware.RateLimitIP("2001:db8:1:2::1"), middleware.RateLimitIP("2001:db8:1:2::ffff"))
+	assert.Equal(t, "", middleware.RateLimitIP(""))
+}
+
 // 一般の API は、利用者ごとに数え、上限を超えたら 429 RATE_LIMITED と待つ時間を返す（13 の 7.2）
 func TestRateLimit(t *testing.T) {
 	logs := &bytes.Buffer{}

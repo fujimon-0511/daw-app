@@ -130,7 +130,7 @@ func TestLoad_RateLimits(t *testing.T) {
 	assert.Equal(t, 20, cfg.RateLimits.LoginIPPerMin)
 	assert.Equal(t, 300, cfg.RateLimits.GeneralPerMin)
 
-	for _, bad := range []string{"0", "-1", "abc"} {
+	for _, bad := range []string{"0", "-1", "abc", "100001"} {
 		env := requiredEnv()
 		env["RL_MAIL_PER_HOUR"] = bad
 		_, err := Load(fakeEnv(env))
