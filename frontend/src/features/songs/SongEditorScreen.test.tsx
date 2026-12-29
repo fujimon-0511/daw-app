@@ -6,7 +6,8 @@ import * as songsApi from "@/lib/api/songs";
 import { SongEditorScreen } from "./SongEditorScreen";
 
 const replace = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+const router = { replace }; // 本物と同じく、毎回同じ物を返す
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/api/songs");
 // 編集画面そのものは編集の側のテストで確かめる。ここでは渡された中身だけ見る
 vi.mock("@/features/editor", () => ({

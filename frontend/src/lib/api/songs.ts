@@ -18,10 +18,10 @@ export function createSong(title: string, data: Record<string, unknown>): Promis
 
 /** A-21 曲を 1 つ読む（曲データ・更新番号を含む） */
 export function getSong(id: string): Promise<Song> {
-  return api.request<Song>(`/songs/${id}`);
+  return api.request<Song>(`/songs/${encodeURIComponent(id)}`);
 }
 
 /** A-24 曲を消す */
 export function deleteSong(id: string): Promise<void> {
-  return api.request<void>(`/songs/${id}`, { method: "DELETE" });
+  return api.request<void>(`/songs/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
