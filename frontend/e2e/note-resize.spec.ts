@@ -1,6 +1,7 @@
 // #74：音符の右端をつかんで長さを変えられる（本物のブラウザで、マウスで確かめる）
 // ピアノロールは canvas なので、「長さを変えるカーソル（↔）が出る所」で音符の右端の位置を調べる
 import { expect, test, type Page } from "@playwright/test";
+import { openEditor } from "./api-mock";
 
 // 鍵盤の幅 KEYBOARD_WIDTH・小節番号の高さ RULER_HEIGHT（src/features/editor/lib/pianoRollLayout.ts）
 const KEYBOARD_WIDTH = 44;
@@ -23,7 +24,7 @@ async function resizeZone(page: Page, from: number, to: number): Promise<number[
 }
 
 test("音符の右端にカーソルを乗せると ↔ になり、つかんで右へ動かすと長くなる", async ({ page }) => {
-  await page.goto("/editor");
+  await openEditor(page);
   const roll = page.getByTestId("piano-roll-scroll");
   const box = (await roll.boundingBox())!;
 

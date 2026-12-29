@@ -6,9 +6,9 @@ export default function TopPage() {
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-6 py-16">
       <h1 className="text-2xl font-semibold">作曲支援アプリ</h1>
       <p className="text-zinc-600">準備中です。</p>
-      {/* S1 の仮の入口（ログイン・保存なし）。S2 でマイページからの入口に変える */}
-      <Link href="/editor" className="text-blue-700 underline">
-        編集画面を試す（保存はされません）
+      {/* ログイン画面（#59）ができたら、ログインの有無でボタンを出し分ける */}
+      <Link href="/songs" className="text-blue-700 underline">
+        マイページ（曲の一覧）を開く
       </Link>
     </main>
   );

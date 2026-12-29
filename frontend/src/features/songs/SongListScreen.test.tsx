@@ -84,6 +84,7 @@ describe("SongListScreen", () => {
     await userEvent.click(create);
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/songs/33333333-3333-7333-8333-333333333333"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); // 戻ってきたとき開いたままにならない
     const [title, data] = api.createSong.mock.calls[0];
     expect(title).toBe("新曲");
     expect(data).toMatchObject({ schemaVersion: 1, tempo: 120, bars: 8 });
