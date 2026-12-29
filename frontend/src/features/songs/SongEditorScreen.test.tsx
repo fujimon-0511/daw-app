@@ -1,0 +1,94 @@
+// S-03 を /songs/{id} で開く入口のテスト（A-21 で曲を読んで編集画面へ渡す）
+import { render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api/client";
+import * as songsApi from "@/lib/api/songs";
+import { SongEditorScreen } from "./SongEditorScreen";
+
+const replace = vi.fn();
+const router = { replace }; // 本物と同じく、毎回同じ物を返す
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("@/lib/api/songs");
+// 編集画面そのものは編集の側のテストで確かめる。ここでは渡された中身だけ見る
+vi.mock("@/features/editor", () => ({
+  EditorScreen: ({ title, song }: { title: string; song?: { tempo: number } }) => (
+    <p>編集画面 {title} {song?.tempo}</p>
+  ),
+}));
+
+const api = vi.mocked(songsApi);
+const id = "0193f6a2-0000-7000-8000-0000000000a1";
+const song = (songId: string, title: string) => ({
+  id: songId,
+  title,
+  description: "",
+  isPublic: false,
+  publishedAt: null,
+  revision: 1,
+  createdAt: "2026-12-29T00:00:00Z",
+  updatedAt: "2026-12-29T00:00:00Z",
+  data: { tempo: 100 },
+});
+
+beforeEach(() => {
+  replace.mockReset();
+  vi.resetAllMocks();
+});
+
+describe("SongEditorScreen", () => {
+  it("読み込み中を出し、読めたら曲名と曲データを編集画面へ渡す", async () => {
+    api.getSong.mockResolvedValue({
+      id,
+      title: "夏の歌",
+      description: "",
+      isPublic: false,
+      publishedAt: null,
+      revision: 3,
+      createdAt: "2026-12-29T00:00:00Z",
+      updatedAt: "2026-12-29T00:00:00Z",
+      data: { tempo: 132 },
+    });
+    render(<SongEditorScreen id={id} />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("読み込み中");
+    expect(await screen.findByText("編集画面 夏の歌 132")).toBeInTheDocument();
+    expect(api.getSong).toHaveBeenCalledWith(id);
+  });
+
+  it("曲がない・人の曲（404）なら「見つかりません」とマイページへのリンク", async () => {
+    api.getSong.mockRejectedValue(new ApiError(404, "SONG_NOT_FOUND"));
+    render(<SongEditorScreen id={id} />);
+
+    expect(await screen.findByText("曲が見つかりません")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "マイページへ" })).toHaveAttribute("href", "/songs");
+  });
+
+  it("そのほかの失敗は、読み込めなかった知らせと「もう一度読み込む」", async () => {
+    api.getSong.mockRejectedValue(new ApiError(500, "INTERNAL"));
+    render(<SongEditorScreen id={id} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("曲を読み込めませんでした");
+    expect(screen.getByRole("button", { name: "もう一度読み込む" })).toBeInTheDocument();
+  });
+
+  it("ログインが切れていたら（401）、戻り先付きでログイン画面へ", async () => {
+    window.history.replaceState(null, "", `/songs/${id}`);
+    api.getSong.mockRejectedValue(new ApiError(401, "REFRESH_INVALID"));
+    render(<SongEditorScreen id={id} />);
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(`/login?next=${encodeURIComponent(`/songs/${id}`)}`));
+  });
+
+  it("id が変わったら、読み込み中に戻し、前の曲名を見せない", async () => {
+    const other = "0193f6a2-0000-7000-8000-0000000000b2";
+    api.getSong.mockResolvedValueOnce(song(id, "前の人の曲"));
+    const view = render(<SongEditorScreen id={id} />);
+    expect(await screen.findByText(/前の人の曲/)).toBeInTheDocument();
+
+    api.getSong.mockReturnValueOnce(new Promise(() => {}));
+    view.rerender(<SongEditorScreen id={other} />);
+
+    expect(screen.queryByText(/前の人の曲/)).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("読み込み中");
+  });
+});

@@ -64,7 +64,8 @@ export function RequireLogin({ children, checkTerms = true, loadMe = getMe }: Pr
   }, [checkTerms, loadMe, router]);
 
   if (state.status === "ready") {
-    return <MeContext.Provider value={state.me}>{children}</MeContext.Provider>;
+    // 人が変わったら中身を作り直す（前の人の画面の状態を残さない）
+    return <MeContext.Provider key={state.me.id} value={state.me}>{children}</MeContext.Provider>;
   }
   if (state.status === "error") {
     return (

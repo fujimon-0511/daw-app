@@ -1,5 +1,6 @@
 // ログインが要る画面の入口の判定（05 の 4.7、#58）のテスト
 import { render, screen, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type Me } from "@/lib/api/client";
 import { RequireLogin, useMe } from "./RequireLogin";
@@ -29,6 +30,28 @@ beforeEach(() => {
 });
 
 describe("RequireLogin", () => {
+  it("別の人に変わったら、中身を作り直す（前の人の画面の状態を残さない）", async () => {
+    let mounts = 0;
+    function Probe() {
+      useEffect(() => {
+        mounts++;
+      }, []);
+      return null;
+    }
+    const view = render(
+      <RequireLogin loadMe={() => Promise.resolve(me)}>
+        <Probe />
+      </RequireLogin>,
+    );
+    await waitFor(() => expect(mounts).toBe(1));
+    view.rerender(
+      <RequireLogin loadMe={() => Promise.resolve({ ...me, id: "0193f6a2-0000-7000-8000-000000000002" })}>
+        <Probe />
+      </RequireLogin>,
+    );
+    await waitFor(() => expect(mounts).toBe(2));
+  });
+
   it("確かめるまでは読み込み中だけを出し、ログイン中なら中身を出す", async () => {
     let resolve: (m: Me) => void = () => {};
     const loadMe = () => new Promise<Me>((r) => (resolve = r));

@@ -1,9 +1,10 @@
 // 最初の通しテスト（#50）：編集画面を開く → 音符を置く → 再生する → 再生位置の線が動く
 // 音が実際に鳴っているかは E2E では確かめず、人の耳で確かめる（#15）
 import { expect, test } from "@playwright/test";
+import { openEditor } from "./api-mock";
 
 test("編集画面で音符を置いて再生すると、再生位置の線が動く", async ({ page }) => {
-  await page.goto("/editor");
+  await openEditor(page);
 
   const undo = page.getByRole("button", { name: "元に戻す" });
   await expect(undo).toBeDisabled();
