@@ -109,6 +109,36 @@ func TestLoad_Invalid(t *testing.T) {
 	}
 }
 
+// レート制限の上限は、何も入れなければ 13 の 7.1・7.2 の初期値。入れればその値
+func TestLoad_RateLimits(t *testing.T) {
+	cfg, err := Load(fakeEnv(requiredEnv()))
+	require.NoError(t, err)
+	assert.Equal(t, RateLimits{
+		LoginIPPerMin:      10,
+		LoginEmailPer15Min: 5,
+		RegisterIPPerHour:  5,
+		MailPerHour:        3,
+		ReauthPer15Min:     5,
+		GeneralPerMin:      120,
+	}, cfg.RateLimits)
+
+	env := requiredEnv()
+	env["RL_LOGIN_IP_PER_MIN"] = "20"
+	env["RL_GENERAL_PER_MIN"] = "300"
+	cfg, err = Load(fakeEnv(env))
+	require.NoError(t, err)
+	assert.Equal(t, 20, cfg.RateLimits.LoginIPPerMin)
+	assert.Equal(t, 300, cfg.RateLimits.GeneralPerMin)
+
+	for _, bad := range []string{"0", "-1", "abc"} {
+		env := requiredEnv()
+		env["RL_MAIL_PER_HOUR"] = bad
+		_, err := Load(fakeEnv(env))
+		require.Error(t, err, bad)
+		assert.Contains(t, err.Error(), "RL_MAIL_PER_HOUR")
+	}
+}
+
 // エラーの文に合言葉の値そのものを入れない（ログに出るため。13 の 8.1）
 func TestLoad_ErrorDoesNotContainSecret(t *testing.T) {
 	env := requiredEnv()
