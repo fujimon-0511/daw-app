@@ -64,6 +64,7 @@ func TestLoad_Values(t *testing.T) {
 	env["APP_ORIGIN"] = "https://example.vercel.app"
 	env["PROXY_SHARED_SECRET_PREVIOUS"] = "old-proxy-secret-0123456789abcdef"
 	env["TERMS_VERSION"] = "2.0"
+	env["ADMIN_EMAILS"] = " Admin@Example.com , ,second@example.com"
 	cfg, err := Load(fakeEnv(env))
 
 	require.NoError(t, err)
@@ -74,6 +75,7 @@ func TestLoad_Values(t *testing.T) {
 	// 取り替えの間は、新しい合言葉と古い合言葉の両方を受け付ける（16 の 4.2）
 	assert.Equal(t, []string{testProxySecret, "old-proxy-secret-0123456789abcdef"}, cfg.ProxySecrets)
 	assert.Equal(t, "2.0", cfg.TermsVersion)
+	assert.Equal(t, []string{"admin@example.com", "second@example.com"}, cfg.AdminEmails)
 }
 
 func TestLoad_Invalid(t *testing.T) {

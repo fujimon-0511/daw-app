@@ -111,6 +111,8 @@ jobs:
 
       - name: ライブラリを入れる（npm ci）
         run: npm ci
+      - name: OpenAPI の型が最新か
+        run: npm run api:types && git diff --exit-code -- src/lib/api/schema.d.ts
 
       - name: ESLint
         run: npm run lint

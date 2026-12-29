@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/url"
 	"strconv"
+	"strings"
 )
 
 // 環境の名前（APP_ENV）
@@ -45,6 +46,8 @@ type Config struct {
 	JWTSigningKey []byte
 	// TERMS_VERSION：今の利用規約の版（03 の 4.1）。手元の初期値は 1.0
 	TermsVersion string
+	// ADMIN_EMAILS：管理者のメールアドレス（カンマ区切り。小文字にそろえて持つ。14 の 8.3）
+	AdminEmails []string
 }
 
 // RateLimits はレート制限の上限の回数。枠の長さは名前のとおりで、変えられない（13 の 7.1・7.2）。
@@ -119,6 +122,12 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 	if cfg.TermsVersion == "" || len(cfg.TermsVersion) > maxTermsVersionLength {
 		return nil, fmt.Errorf("TERMS_VERSION に今の利用規約の版（%d 文字まで。画面の terms.ts と同じ値）を入れてください", maxTermsVersionLength)
+	}
+
+	for _, e := range strings.Split(getenv("ADMIN_EMAILS"), ",") {
+		if e = strings.ToLower(strings.TrimSpace(e)); e != "" {
+			cfg.AdminEmails = append(cfg.AdminEmails, e)
+		}
 	}
 
 	return cfg, nil

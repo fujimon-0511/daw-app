@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "api:types": "openapi-typescript ../api/openapi.yaml -o src/lib/api/schema.d.ts"
   },
   "dependencies": {
     "next": "16.5.3",
@@ -34,6 +35,7 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.3",
     "jsdom": "^31.3.0",
+    "openapi-typescript": "^7.13.0",
     "tailwindcss": "4.3.5",
     "typescript": "^5",
     "vitest": "^5.1.2"

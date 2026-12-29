@@ -35,7 +35,7 @@ func newTestServerWithDB(t *testing.T, db *fakeDB) (*echo.Echo, *bytes.Buffer) {
 	t.Helper()
 	logs := &bytes.Buffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
-	return New(logger, Deps{DB: db, GeneralLimiter: ratelimit.NewMemory(1000, time.Now), ProxySecrets: []string{testProxySecret}, AppOrigin: testAppOrigin}), logs
+	return New(logger, Deps{DB: db, AccessVerifier: testJWT, GeneralLimiter: ratelimit.NewMemory(1000, time.Now), ProxySecrets: []string{testProxySecret}, AppOrigin: testAppOrigin}), logs
 }
 
 // テスト用の合言葉と画面の URL（本物ではない）
