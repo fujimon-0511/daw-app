@@ -3,7 +3,6 @@ package song_test
 import (
 	"context"
 	"sort"
-	"sync"
 	"time"
 
 	"github.com/fujimon-0511/daw-app/backend/internal/domain/song"
@@ -19,7 +18,6 @@ func (f *fakeUsers) FindByID(_ context.Context, id string) (*user.User, error) {
 }
 
 type fakeSongs struct {
-	mu    sync.Mutex
 	rows  map[string]*song.Song
 	clock time.Time
 }

@@ -63,13 +63,12 @@ func (e *env) create(t *testing.T, userID string) *song.Song {
 	return s
 }
 
-func wantCode(t *testing.T, err error, code string, kind apperror.Kind) *apperror.Error {
+func wantCode(t *testing.T, err error, code string, kind apperror.Kind) {
 	t.Helper()
 	ae, ok := apperror.As(err)
 	require.True(t, ok, "apperror のはず: %v", err)
 	assert.Equal(t, code, ae.Code)
 	assert.Equal(t, kind, ae.Kind)
-	return ae
 }
 
 // ---- 作成・読み込み・保存・削除 ----
@@ -134,7 +133,8 @@ func TestSaveData(t *testing.T) {
 
 	// 古い更新番号で保存すると 409。今の番号を details で教える
 	_, err = e.svc.SaveData(ctx, alice, s.ID, []byte(validData), 1)
-	ae := wantCode(t, err, song.CodeConflict, apperror.KindConflict)
+	wantCode(t, err, song.CodeConflict, apperror.KindConflict)
+	ae, _ := apperror.As(err)
 	assert.Equal(t, []apperror.Detail{{Field: "revision", Reason: "2"}}, ae.Details)
 
 	// 曲データが正しくなければ保存しない
