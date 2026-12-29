@@ -1,10 +1,12 @@
 // S-03 を /songs/{id} で開く入口のテスト（A-21 で曲を読んで編集画面へ渡す）
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import * as songsApi from "@/lib/api/songs";
 import { SongEditorScreen } from "./SongEditorScreen";
 
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@/lib/api/songs");
 // 編集画面そのものは編集の側のテストで確かめる。ここでは渡された中身だけ見る
 vi.mock("@/features/editor", () => ({
@@ -15,8 +17,20 @@ vi.mock("@/features/editor", () => ({
 
 const api = vi.mocked(songsApi);
 const id = "0193f6a2-0000-7000-8000-0000000000a1";
+const song = (songId: string, title: string) => ({
+  id: songId,
+  title,
+  description: "",
+  isPublic: false,
+  publishedAt: null,
+  revision: 1,
+  createdAt: "2026-12-29T00:00:00Z",
+  updatedAt: "2026-12-29T00:00:00Z",
+  data: { tempo: 100 },
+});
 
 beforeEach(() => {
+  replace.mockReset();
   vi.resetAllMocks();
 });
 
@@ -54,5 +68,26 @@ describe("SongEditorScreen", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("曲を読み込めませんでした");
     expect(screen.getByRole("button", { name: "もう一度読み込む" })).toBeInTheDocument();
+  });
+
+  it("ログインが切れていたら（401）、戻り先付きでログイン画面へ", async () => {
+    window.history.replaceState(null, "", `/songs/${id}`);
+    api.getSong.mockRejectedValue(new ApiError(401, "REFRESH_INVALID"));
+    render(<SongEditorScreen id={id} />);
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(`/login?next=${encodeURIComponent(`/songs/${id}`)}`));
+  });
+
+  it("id が変わったら、読み込み中に戻し、前の曲名を見せない", async () => {
+    const other = "0193f6a2-0000-7000-8000-0000000000b2";
+    api.getSong.mockResolvedValueOnce(song(id, "前の人の曲"));
+    const view = render(<SongEditorScreen id={id} />);
+    expect(await screen.findByText(/前の人の曲/)).toBeInTheDocument();
+
+    api.getSong.mockReturnValueOnce(new Promise(() => {}));
+    view.rerender(<SongEditorScreen id={other} />);
+
+    expect(screen.queryByText(/前の人の曲/)).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("読み込み中");
   });
 });

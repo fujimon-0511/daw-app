@@ -24,6 +24,12 @@ afterEach(() => {
 });
 
 describe("曲の API", () => {
+  it("id は URL 用に変換して使う", async () => {
+    const fetch = stubFetch(Response.json({ ...summary, data: {} }));
+    await getSong("a/b?c");
+    expect(fetch.mock.calls[0][0]).toBe("/api/v1/songs/a%2Fb%3Fc");
+  });
+
   it("listSongs は GET /api/v1/songs を呼ぶ", async () => {
     const fetch = stubFetch(Response.json({ songs: [summary], maxSongs: 50 }));
 

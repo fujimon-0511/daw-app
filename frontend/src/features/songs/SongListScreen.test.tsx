@@ -144,4 +144,16 @@ describe("SongListScreen", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("削除できませんでした");
     expect(screen.getByRole("link", { name: "はじめての曲" })).toBeInTheDocument();
   });
+
+  it("消そうとした曲がすでに無かったとき（404）は、消えたものとして扱う", async () => {
+    api.listSongs.mockResolvedValue({ songs: [first], maxSongs: 50 });
+    api.deleteSong.mockRejectedValue(new ApiError(404, "SONG_NOT_FOUND"));
+    render(<SongListScreen />);
+    await screen.findByText("1 / 50 曲");
+    await userEvent.click(screen.getByRole("button", { name: "はじめての曲 のメニュー" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "削除" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "削除する" }));
+
+    await waitFor(() => expect(screen.queryByRole("link", { name: "はじめての曲" })).not.toBeInTheDocument());
+  });
 });
