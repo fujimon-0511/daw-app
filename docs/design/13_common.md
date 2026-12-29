@@ -158,7 +158,7 @@ frontend/
 |---|---|
 | code | エラーコード（5.3）。画面はこれを見て動きを決める |
 | message | 開発者向けの短い説明。**画面にはそのまま出さず**、画面の文言は code から 15 メッセージ一覧で決める（初心者にやさしい言葉にそろえるため。N-13） |
-| details | 入力チェックのエラーのとき、どの項目がなぜだめか。`reason` は `REQUIRED`・`TOO_LONG`・`TOO_SHORT`・`INVALID_FORMAT` か、曲データなら 01 の 5章の番号（`V-01`〜`V-09`） |
+| details | 入力チェックのエラーのとき、どの項目がなぜだめか。`reason` は `REQUIRED`・`TOO_LONG`・`TOO_SHORT`・`INVALID_FORMAT` か、曲データなら 01 の 5章の番号（`V-01`〜`V-09`）。409 `SONG_CONFLICT` では `{"field":"revision","reason":"5"}` の形で今の更新番号を入れる（`reason` は文字列なので、画面は数に直して使う。#107） |
 | requestId | 8.2 のリクエストID。S-17 エラー画面に小さく出し、問い合わせのときに伝えてもらう |
 
 ### 5.2 HTTP の番号の使い分け
