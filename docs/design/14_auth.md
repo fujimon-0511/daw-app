@@ -467,3 +467,18 @@ flowchart TD
 - [ ] メールアドレスの変更（F-29）の email_tokens の種類と変更先の列 → F-29 を作るスプリントの前（03・04 から引き継ぎ）
 - [ ] 1 人がメールと Google の両方でログインできるようにする（アカウントの連携） → MVP では作らない。要望があれば S3 以降で検討
 - [ ] 規約に同意しないまま放っておかれた Google のアカウントを定期的に消すか → 運用してみて判断（未確認のメールのアカウントは消さないと決めた。4.5）
+
+## 14. 実装の場所（S2。実装しながら足す）
+
+| 内容 | 場所 |
+|---|---|
+| API の形 | `api/openapi.yaml`（Go の型は `backend/internal/interface/openapi` に自動で作る） |
+| 入力の決まり・エラーコード | `backend/internal/domain/user` |
+| 登録・ログイン・ログアウトの流れ（2.3・3.4・4.1・4.5・6.1） | `backend/internal/usecase/auth/service.go` |
+| JWT（HS256）・bcrypt（強さ 12、アカウントが無いときのダミー計算） | `backend/internal/infrastructure/auth` |
+| Cookie の名前と付け方（3.2） | `backend/internal/interface/handler/cookie.go` |
+
+- 登録・ログインのレート制限の key は 13 の 7.1 のとおり（`register:ip:`・`login:ip:`・`login:email:{SHA-256}`）。IPv6 は /64 にそろえる（13 の 7.3）
+- 登録の確認メールを送るのは #61（メール確認）で足す。#57 では users と Cookie だけを作る
+- 返す JSON：A-01・A-02 は `{id, email, displayName, emailVerified}`（OpenAPI の `AuthUser`）
+- 手元で `TERMS_VERSION` が空なら `1.0`（画面の `terms.ts` の版）。本番は必須

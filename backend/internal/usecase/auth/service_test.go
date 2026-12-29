@@ -128,7 +128,7 @@ func TestRegister_Validation(t *testing.T) {
 
 	_, err := e.svc.Register(context.Background(), in)
 
-	assertAppErr(t, err, apperror.KindInvalid, apperror.CodeValidation)
+	_ = assertAppErr(t, err, apperror.KindInvalid, apperror.CodeValidation)
 }
 
 // 規約の版が今の版と違えば 400 TERMS_VERSION_MISMATCH（11 の A-01）
@@ -139,7 +139,7 @@ func TestRegister_TermsVersionMismatch(t *testing.T) {
 
 	_, err := e.svc.Register(context.Background(), in)
 
-	assertAppErr(t, err, apperror.KindInvalid, user.CodeTermsVersionMismatch)
+	_ = assertAppErr(t, err, apperror.KindInvalid, user.CodeTermsVersionMismatch)
 }
 
 // 同じ IP から 1 時間に 5 回まで。超えたら 429（13 の 7.1）
@@ -198,7 +198,7 @@ func TestRegister_EmailTaken(t *testing.T) {
 
 	_, err := e.svc.Register(context.Background(), registerInput())
 
-	assertAppErr(t, err, apperror.KindConflict, user.CodeEmailTaken)
+	_ = assertAppErr(t, err, apperror.KindConflict, user.CodeEmailTaken)
 }
 
 // Google で登録済みのアドレスは「Google でログインしてください」（2.3）
@@ -213,7 +213,7 @@ func TestRegister_EmailUsesGoogle(t *testing.T) {
 
 	_, err := e.svc.Register(context.Background(), registerInput())
 
-	assertAppErr(t, err, apperror.KindConflict, user.CodeEmailUsesGoogle)
+	_ = assertAppErr(t, err, apperror.KindConflict, user.CodeEmailUsesGoogle)
 }
 
 // 確認されないまま 24 時間たったアカウント（14 の 4.5）
@@ -237,7 +237,7 @@ func TestRegister_StaleUnverified(t *testing.T) {
 
 		_, err := e.svc.Register(context.Background(), registerInput())
 
-		assertAppErr(t, err, apperror.KindConflict, user.CodeEmailTaken)
+		_ = assertAppErr(t, err, apperror.KindConflict, user.CodeEmailTaken)
 		kept, _ := e.users.FindByID(context.Background(), old.ID)
 		assert.NotNil(t, kept, "曲を消さない")
 	})
@@ -247,7 +247,7 @@ func TestRegister_StaleUnverified(t *testing.T) {
 
 		_, err := e.svc.Register(context.Background(), registerInput())
 
-		assertAppErr(t, err, apperror.KindConflict, user.CodeEmailTaken)
+		_ = assertAppErr(t, err, apperror.KindConflict, user.CodeEmailTaken)
 	})
 }
 
@@ -292,7 +292,7 @@ func TestLogin_InvalidCredentials(t *testing.T) {
 			res, err := e.svc.Login(context.Background(), LoginInput{Email: tt.email, Password: tt.password, ClientIP: "203.0.113.5"})
 
 			assert.Nil(t, res)
-			assertAppErr(t, err, apperror.KindUnauthenticated, user.CodeInvalidCredentials)
+			_ = assertAppErr(t, err, apperror.KindUnauthenticated, user.CodeInvalidCredentials)
 			assert.Equal(t, tt.wantDummy, e.hasher.dummyCalls)
 		})
 	}

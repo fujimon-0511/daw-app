@@ -62,6 +62,15 @@ jobs:
             exit 1
           fi
 
+      # API の型（api/openapi.yaml から作る。CLAUDE.md の 4章）が、作り直した結果と食い違わないか
+      - name: OpenAPI の型が最新か
+        run: |
+          go generate ./...
+          if ! git diff --exit-code -- .; then
+            echo "::error::api/openapi.yaml から作った型が古いです（backend で go generate ./... を流してコミットする）"
+            exit 1
+          fi
+
       - name: ビルド
         run: go build ./...
 

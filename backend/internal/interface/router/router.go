@@ -18,6 +18,9 @@ type Deps struct {
 	DB             port.HealthChecker  // health で DB につながるかを確かめる
 	GeneralLimiter port.GeneralLimiter // 一般の API のレート制限（メモリ。13 の 7.2）
 
+	Auth         handler.AuthService // 登録・ログイン・ログアウト（usecase/auth）
+	CookieSecure bool                // 本番は true（Cookie に Secure と __Host- などを付ける。14 の 3.2）
+
 	ProxySecrets []string // Next.js との合言葉（新旧。13 の 4.1）
 	AppOrigin    string   // 画面の URL（Origin の確認に使う）
 }
@@ -41,6 +44,11 @@ func New(logger *slog.Logger, deps Deps) *echo.Echo {
 
 	v1 := e.Group("/api/v1")
 	v1.GET("/health", handler.Health(deps.DB))
+
+	authH := handler.NewAuth(deps.Auth, handler.Cookies{Secure: deps.CookieSecure})
+	v1.POST("/auth/register", authH.Register)
+	v1.POST("/auth/login", authH.Login)
+	v1.POST("/auth/logout", authH.Logout)
 
 	return e
 }
