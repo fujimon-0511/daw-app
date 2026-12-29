@@ -16,6 +16,7 @@ import (
 
 	"github.com/fujimon-0511/daw-app/backend/internal/domain/apperror"
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/httperr"
+	"github.com/fujimon-0511/daw-app/backend/internal/interface/middleware"
 )
 
 // fakeDB は DB の代わり（port.HealthChecker の偽物）。err を入れると「つながらない」ふりをする。
@@ -32,13 +33,31 @@ func newTestServerWithDB(t *testing.T, db *fakeDB) (*echo.Echo, *bytes.Buffer) {
 	t.Helper()
 	logs := &bytes.Buffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
-	return New(logger, Deps{DB: db}), logs
+	return New(logger, Deps{DB: db, ProxySecrets: []string{testProxySecret}, AppOrigin: testAppOrigin}), logs
 }
 
+// テスト用の合言葉と画面の URL（本物ではない）
+const (
+	testProxySecret = "router-test-secret-0123456789abcd"
+	testAppOrigin   = "http://localhost:3000"
+)
+
+// serve は Next.js から転送されたのと同じ形（合言葉付き）でリクエストを送る。
 func serve(e *echo.Echo, method, path string, header http.Header) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, path, nil)
+	h := http.Header{middleware.HeaderProxySecret: {testProxySecret}}
 	for k, v := range header {
-		req.Header[k] = v
+		h[k] = v
+	}
+	return serveRaw(e, method, path, h)
+}
+
+// serveRaw は、ヘッダーを足さずにそのまま送る（合言葉が無い呼び出しを試す）。
+func serveRaw(e *echo.Echo, method, path string, header http.Header) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, nil)
+	for k, values := range header {
+		for _, v := range values {
+			req.Header.Add(k, v) // 名前の大文字・小文字を Go の決まりの形にそろえて入れる
+		}
 	}
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
@@ -163,4 +182,55 @@ func TestPanic_ReturnsInternalError(t *testing.T) {
 	assert.EqualValues(t, http.StatusInternalServerError, accessLog["status"])
 	assert.Equal(t, apperror.CodeInternal, accessLog["error_code"])
 	assert.Equal(t, rec.Header().Get(echo.HeaderXRequestID), accessLog["request_id"])
+}
+
+// 合言葉が無いと、health も含めて 404 を返す（Cloud Run の URL に直接来た人に API があることを教えない。13 の 4.1）
+func TestProxySecret_MissingReturnsNotFound(t *testing.T) {
+	e, logs := newTestServer(t)
+
+	rec := serveRaw(e, http.MethodGet, "/api/v1/health", nil)
+
+	assert.Equal(t, http.StatusNotFound, rec.Code)
+	var body httperr.Body
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, apperror.CodeNotFound, body.Error.Code)
+	assert.Contains(t, logs.String(), `"level":"WARN"`)
+}
+
+// アクセスログに、Next.js から渡された利用者の IP が入る（13 の 8.1）
+func TestAccessLog_ClientIP(t *testing.T) {
+	e, logs := newTestServer(t)
+
+	serve(e, http.MethodGet, "/api/v1/health", http.Header{middleware.HeaderClientIP: {"203.0.113.5"}})
+
+	var line map[string]any
+	require.NoError(t, json.Unmarshal(logs.Bytes(), &line))
+	assert.Equal(t, "203.0.113.5", line["client_ip"])
+}
+
+// ほかのサイトからのデータを変える呼び出しは 403 ORIGIN_NOT_ALLOWED
+func TestOrigin_RejectsOtherSite(t *testing.T) {
+	e, _ := newTestServer(t)
+	e.POST("/api/v1/test/echo", func(c *echo.Context) error { return c.NoContent(http.StatusNoContent) })
+
+	rec := serve(e, http.MethodPost, "/api/v1/test/echo", http.Header{echo.HeaderOrigin: {"https://evil.example.com"}})
+	assert.Equal(t, http.StatusForbidden, rec.Code)
+	var body httperr.Body
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, apperror.CodeOriginNotAllowed, body.Error.Code)
+
+	rec = serve(e, http.MethodPost, "/api/v1/test/echo", http.Header{echo.HeaderOrigin: {testAppOrigin}})
+	assert.Equal(t, http.StatusNoContent, rec.Code)
+}
+
+// API の返事はキャッシュさせない（13 の 9章）。合言葉で断ったときも同じ
+func TestSecurityHeaders(t *testing.T) {
+	e, _ := newTestServer(t)
+
+	rec := serve(e, http.MethodGet, "/api/v1/health", nil)
+	assert.Equal(t, "no-store", rec.Header().Get(echo.HeaderCacheControl))
+	assert.Equal(t, "nosniff", rec.Header().Get(echo.HeaderXContentTypeOptions))
+
+	rec = serveRaw(e, http.MethodGet, "/api/v1/health", nil)
+	assert.Equal(t, "no-store", rec.Header().Get(echo.HeaderCacheControl))
 }

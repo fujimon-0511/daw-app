@@ -2,6 +2,7 @@ package config
 
 import (
 	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -12,40 +13,60 @@ func fakeEnv(values map[string]string) func(string) string {
 	return func(key string) string { return values[key] }
 }
 
-// テスト用の接続先（本物のパスワードではない）
-const testDatabaseURL = "postgres://app:pass@localhost:5432/daw?sslmode=disable"
+// テスト用の値（本物のパスワード・合言葉ではない）
+const (
+	testDatabaseURL = "postgres://app:pass@localhost:5432/daw?sslmode=disable"
+	testProxySecret = "test-proxy-secret-0123456789abcdef" // 32 バイト以上
+)
 
-// DATABASE_URL のほかに何も入れないときは手元用の値になる
+// requiredEnv は、起動に必ず要る環境変数だけを入れたもの。
+func requiredEnv() map[string]string {
+	return map[string]string{
+		"DATABASE_URL":        testDatabaseURL,
+		"PROXY_SHARED_SECRET": testProxySecret,
+	}
+}
+
+// 必須のもののほかに何も入れないときは手元用の値になる
 func TestLoad_Defaults(t *testing.T) {
-	cfg, err := Load(fakeEnv(map[string]string{"DATABASE_URL": testDatabaseURL}))
+	cfg, err := Load(fakeEnv(requiredEnv()))
 
 	require.NoError(t, err)
 	assert.Equal(t, EnvLocal, cfg.AppEnv)
 	assert.Equal(t, "8080", cfg.Port)
 	assert.Equal(t, slog.LevelInfo, cfg.LogLevel)
 	assert.Equal(t, testDatabaseURL, cfg.DatabaseURL)
+	assert.Equal(t, []string{testProxySecret}, cfg.ProxySecrets)
+	// 手元では Next.js の開発サーバーの URL
+	assert.Equal(t, "http://localhost:3000", cfg.AppOrigin)
 }
 
 // DATABASE_URL が無いと起動できない（どの環境変数かがわかるエラー）
 func TestLoad_MissingDatabaseURL(t *testing.T) {
-	_, err := Load(fakeEnv(nil))
+	env := requiredEnv()
+	delete(env, "DATABASE_URL")
+	_, err := Load(fakeEnv(env))
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "DATABASE_URL")
 }
 
 func TestLoad_Values(t *testing.T) {
-	cfg, err := Load(fakeEnv(map[string]string{
-		"APP_ENV":      "production",
-		"PORT":         "9000",
-		"LOG_LEVEL":    "debug",
-		"DATABASE_URL": testDatabaseURL,
-	}))
+	env := requiredEnv()
+	env["APP_ENV"] = "production"
+	env["PORT"] = "9000"
+	env["LOG_LEVEL"] = "debug"
+	env["APP_ORIGIN"] = "https://example.vercel.app"
+	env["PROXY_SHARED_SECRET_PREVIOUS"] = "old-proxy-secret-0123456789abcdef"
+	cfg, err := Load(fakeEnv(env))
 
 	require.NoError(t, err)
 	assert.Equal(t, EnvProduction, cfg.AppEnv)
 	assert.Equal(t, "9000", cfg.Port)
 	assert.Equal(t, slog.LevelDebug, cfg.LogLevel)
+	assert.Equal(t, "https://example.vercel.app", cfg.AppOrigin)
+	// 取り替えの間は、新しい合言葉と古い合言葉の両方を受け付ける（16 の 4.2）
+	assert.Equal(t, []string{testProxySecret, "old-proxy-secret-0123456789abcdef"}, cfg.ProxySecrets)
 }
 
 func TestLoad_Invalid(t *testing.T) {
@@ -58,11 +79,25 @@ func TestLoad_Invalid(t *testing.T) {
 		{"PORT が数でない", map[string]string{"PORT": "abc"}, "PORT"},
 		{"PORT が大きすぎる", map[string]string{"PORT": "70000"}, "PORT"},
 		{"LOG_LEVEL が決まった値でない", map[string]string{"LOG_LEVEL": "verbose"}, "LOG_LEVEL"},
+		{"合言葉が無い", map[string]string{"PROXY_SHARED_SECRET": ""}, "PROXY_SHARED_SECRET"},
+		{"本番で合言葉が短すぎる", map[string]string{
+			"APP_ENV": "production", "APP_ORIGIN": "https://example.vercel.app", "PROXY_SHARED_SECRET": "short",
+		}, "PROXY_SHARED_SECRET"},
+		{"本番で古い合言葉が短すぎる", map[string]string{
+			"APP_ENV": "production", "APP_ORIGIN": "https://example.vercel.app", "PROXY_SHARED_SECRET_PREVIOUS": "short",
+		}, "PROXY_SHARED_SECRET_PREVIOUS"},
+		{"本番で APP_ORIGIN が無い", map[string]string{"APP_ENV": "production"}, "APP_ORIGIN"},
+		{"本番で APP_ORIGIN が https でない", map[string]string{
+			"APP_ENV": "production", "APP_ORIGIN": "http://example.vercel.app",
+		}, "APP_ORIGIN"},
+		{"APP_ORIGIN にパスが付いている", map[string]string{"APP_ORIGIN": "http://localhost:3000/app"}, "APP_ORIGIN"},
+		{"APP_ORIGIN の最後に / が付いている", map[string]string{"APP_ORIGIN": "http://localhost:3000/"}, "APP_ORIGIN"},
+		{"APP_ORIGIN が URL でない", map[string]string{"APP_ORIGIN": "localhost"}, "APP_ORIGIN"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// DATABASE_URL は正しい値を入れておき、調べたい値だけをおかしくする
-			env := map[string]string{"DATABASE_URL": testDatabaseURL}
+			// 必須の値は正しい値を入れておき、調べたい値だけをおかしくする
+			env := requiredEnv()
 			for k, v := range tt.env {
 				env[k] = v
 			}
@@ -72,4 +107,16 @@ func TestLoad_Invalid(t *testing.T) {
 			assert.Contains(t, err.Error(), tt.want)
 		})
 	}
+}
+
+// エラーの文に合言葉の値そのものを入れない（ログに出るため。13 の 8.1）
+func TestLoad_ErrorDoesNotContainSecret(t *testing.T) {
+	env := requiredEnv()
+	env["APP_ENV"] = "production"
+	env["APP_ORIGIN"] = "https://example.vercel.app"
+	env["PROXY_SHARED_SECRET"] = "short-secret-value"
+	_, err := Load(fakeEnv(env))
+
+	require.Error(t, err)
+	assert.False(t, strings.Contains(err.Error(), "short-secret-value"))
 }

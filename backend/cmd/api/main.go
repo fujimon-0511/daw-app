@@ -51,7 +51,11 @@ func run() error {
 	}
 	defer func() { _ = db.Close() }()
 
-	e := router.New(logger, router.Deps{DB: db})
+	e := router.New(logger, router.Deps{
+		DB:           db,
+		ProxySecrets: cfg.ProxySecrets,
+		AppOrigin:    cfg.AppOrigin,
+	})
 
 	logger.Info("server starting", slog.String("app_env", cfg.AppEnv), slog.String("port", cfg.Port))
 	sc := echo.StartConfig{

@@ -25,6 +25,7 @@ const (
 const (
 	CodeValidation         = "VALIDATION_ERROR"
 	CodeUnauthenticated    = "UNAUTHENTICATED"
+	CodeOriginNotAllowed   = "ORIGIN_NOT_ALLOWED"
 	CodeNotFound           = "NOT_FOUND"
 	CodeRequestTooLarge    = "REQUEST_TOO_LARGE"
 	CodeRateLimited        = "RATE_LIMITED"
