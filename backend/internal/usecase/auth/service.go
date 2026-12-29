@@ -214,10 +214,9 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*Result, error) {
 	}
 
 	now := s.d.Now().UTC()
-	// その人の期限切れの更新用トークンを消す（03 の 4.4）。失敗してもログインには困らない
-	if err := s.d.Tokens.DeleteExpired(ctx, u.ID, now); err != nil {
-		return nil, fmt.Errorf("期限切れの更新用トークンの削除: %w", err)
-	}
+	// その人の期限切れの更新用トークンを消す（03 の 4.4）。失敗してもログインには困らないので続ける
+	// （消し残しは毎日の片付けで消す。13 の 10章）
+	_ = s.d.Tokens.DeleteExpired(ctx, u.ID, now)
 	session, err := s.startSession(ctx, u.ID, now)
 	if err != nil {
 		return nil, err

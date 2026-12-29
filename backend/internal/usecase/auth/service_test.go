@@ -15,6 +15,7 @@ import (
 
 	"github.com/fujimon-0511/daw-app/backend/internal/domain/apperror"
 	"github.com/fujimon-0511/daw-app/backend/internal/domain/user"
+	"github.com/fujimon-0511/daw-app/backend/internal/usecase/port"
 )
 
 const termsVersion = "1.0"
@@ -251,6 +252,16 @@ func TestRegister_StaleUnverified(t *testing.T) {
 	})
 }
 
+// ほぼ同時に同じアドレスで登録された（一意の制約に引っかかった）ときも 409 EMAIL_TAKEN
+func TestRegister_RaceDuplicate(t *testing.T) {
+	e := newEnv(t)
+	e.users.createErr = port.ErrDuplicate
+
+	_, err := e.svc.Register(context.Background(), registerInput())
+
+	_ = assertAppErr(t, err, apperror.KindConflict, user.CodeEmailTaken)
+}
+
 // ---- ログイン（A-02、14 の 6.1） ----
 
 func TestLogin_Success(t *testing.T) {
@@ -268,6 +279,18 @@ func TestLogin_Success(t *testing.T) {
 	assert.Equal(t, 0, e.tokens.familyCount("old-family"))
 	assert.Equal(t, []string{"login:ip:203.0.113.5", "login:email:" + sha("user@example.com")}, e.limiter.hits,
 		"IP とメールアドレス（そのままではなくハッシュ）で数える")
+}
+
+// 期限切れのトークンを消すのに失敗しても、ログインはできる
+func TestLogin_DeleteExpiredFails(t *testing.T) {
+	e := newEnv(t)
+	seedUser(t, e, nil)
+	e.tokens.deleteExpiredErr = errors.New("db hiccup")
+
+	res, err := e.svc.Login(context.Background(), LoginInput{Email: "user@example.com", Password: "oldpassword", ClientIP: "203.0.113.5"})
+
+	require.NoError(t, err)
+	assert.NotEmpty(t, res.Session.AccessToken)
 }
 
 // どちらが違っても同じ INVALID_CREDENTIALS。アカウントが無いときもダミーで同じ計算をする（14 の 6.1）

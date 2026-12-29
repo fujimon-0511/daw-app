@@ -19,6 +19,8 @@ type fakeUsers struct {
 	byID   map[string]*user.User
 	songs  map[string]int64 // ユーザーID → 曲の数
 	locked []string         // LockByEmail が呼ばれたアドレス
+	// createErr を入れると、Create がそのエラーを返す（ほぼ同時の登録を真似る）
+	createErr error
 }
 
 func newFakeUsers() *fakeUsers {
@@ -63,6 +65,9 @@ func (f *fakeUsers) FindByID(_ context.Context, id string) (*user.User, error) {
 func (f *fakeUsers) Create(_ context.Context, u *user.User) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.createErr != nil {
+		return f.createErr
+	}
 	for _, other := range f.byID {
 		if other.Email == u.Email {
 			return port.ErrDuplicate
@@ -100,6 +105,8 @@ func (f *fakeUsers) UpdateDisplayName(_ context.Context, id, name string) error 
 type fakeTokens struct {
 	mu   sync.Mutex
 	rows map[string]*port.RefreshToken // ID → 行
+	// deleteExpiredErr を入れると、DeleteExpired がそのエラーを返す
+	deleteExpiredErr error
 }
 
 func newFakeTokens() *fakeTokens { return &fakeTokens{rows: map[string]*port.RefreshToken{}} }
@@ -154,6 +161,9 @@ func (f *fakeTokens) DeleteFamily(_ context.Context, userID, familyID string) er
 func (f *fakeTokens) DeleteExpired(_ context.Context, userID string, now time.Time) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.deleteExpiredErr != nil {
+		return f.deleteExpiredErr
+	}
 	for id, r := range f.rows {
 		if r.UserID == userID && !r.ExpiresAt.After(now) {
 			delete(f.rows, id)
