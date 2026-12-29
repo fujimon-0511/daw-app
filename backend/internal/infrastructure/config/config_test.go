@@ -166,3 +166,24 @@ func TestLoad_ErrorDoesNotContainSecret(t *testing.T) {
 	require.Error(t, err)
 	assert.False(t, strings.Contains(err.Error(), "short-secret-value"))
 }
+
+// 曲数の上限は、入れなければ 50（03 の 7章）。入れればその値
+func TestLoad_MaxSongsPerUser(t *testing.T) {
+	cfg, err := Load(fakeEnv(requiredEnv()))
+	require.NoError(t, err)
+	assert.Equal(t, 50, cfg.MaxSongsPerUser)
+
+	env := requiredEnv()
+	env["MAX_SONGS_PER_USER"] = "10"
+	cfg, err = Load(fakeEnv(env))
+	require.NoError(t, err)
+	assert.Equal(t, 10, cfg.MaxSongsPerUser)
+
+	for _, bad := range []string{"0", "-1", "abc", "10001"} {
+		env := requiredEnv()
+		env["MAX_SONGS_PER_USER"] = bad
+		_, err := Load(fakeEnv(env))
+		require.Error(t, err, bad)
+		assert.Contains(t, err.Error(), "MAX_SONGS_PER_USER")
+	}
+}

@@ -18,6 +18,7 @@ import (
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/ratelimit"
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/router"
 	authuc "github.com/fujimon-0511/daw-app/backend/internal/usecase/auth"
+	songuc "github.com/fujimon-0511/daw-app/backend/internal/usecase/song"
 )
 
 func main() {
@@ -73,9 +74,16 @@ func run() error {
 		},
 	})
 
+	songSvc := songuc.NewService(songuc.Deps{
+		Users: persistence.NewUserRepository(db),
+		Songs: persistence.NewSongRepository(db),
+		Tx:    persistence.NewTransactor(db),
+	}, songuc.Config{TermsVersion: cfg.TermsVersion, MaxSongsPerUser: cfg.MaxSongsPerUser})
+
 	e := router.New(logger, router.Deps{
 		DB:             db,
 		Auth:           authSvc,
+		Songs:          songSvc,
 		AccessVerifier: jwt,
 		CookieSecure:   cfg.AppEnv == config.EnvProduction,
 		GeneralLimiter: ratelimit.NewMemory(cfg.RateLimits.GeneralPerMin, time.Now),

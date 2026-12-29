@@ -48,6 +48,8 @@ type Config struct {
 	TermsVersion string
 	// ADMIN_EMAILS：管理者のメールアドレス（カンマ区切り。小文字にそろえて持つ。14 の 8.3）
 	AdminEmails []string
+	// MAX_SONGS_PER_USER：1 人の曲数の上限（初期値 50。03 の 7章）
+	MaxSongsPerUser int
 }
 
 // RateLimits はレート制限の上限の回数。枠の長さは名前のとおりで、変えられない（13 の 7.1・7.2）。
@@ -124,6 +126,12 @@ func Load(getenv func(string) string) (*Config, error) {
 		return nil, fmt.Errorf("TERMS_VERSION に今の利用規約の版（%d 文字まで。画面の terms.ts と同じ値）を入れてください", maxTermsVersionLength)
 	}
 
+	maxSongs, err := loadMaxSongs(getenv)
+	if err != nil {
+		return nil, err
+	}
+	cfg.MaxSongsPerUser = maxSongs
+
 	for _, e := range strings.Split(getenv("ADMIN_EMAILS"), ",") {
 		if e = strings.ToLower(strings.TrimSpace(e)); e != "" {
 			cfg.AdminEmails = append(cfg.AdminEmails, e)
@@ -163,6 +171,24 @@ func loadRateLimits(getenv func(string) string, rl *RateLimits) error {
 		*it.dst = n
 	}
 	return nil
+}
+
+// maxSongsLimit は MAX_SONGS_PER_USER の最大（DB の容量を超える設定にしないため）。
+const (
+	defaultMaxSongs = 50
+	maxSongsLimit   = 10_000
+)
+
+func loadMaxSongs(getenv func(string) string) (int, error) {
+	v := getenv("MAX_SONGS_PER_USER")
+	if v == "" {
+		return defaultMaxSongs, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 || n > maxSongsLimit {
+		return 0, fmt.Errorf("MAX_SONGS_PER_USER は 1〜%d の数にしてください", maxSongsLimit)
+	}
+	return n, nil
 }
 
 // loadProxySecrets は合言葉を読む。今の合言葉は必須、古い合言葉は取り替えの間だけ（ふだんは空）。

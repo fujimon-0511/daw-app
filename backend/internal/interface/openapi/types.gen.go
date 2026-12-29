@@ -35,6 +35,15 @@ type AuthUser struct {
 	Id            openapi_types.UUID `json:"id"`
 }
 
+// CreateSongRequest defines model for CreateSongRequest.
+type CreateSongRequest struct {
+	// Data 最初の曲データ（01 の 4.8 の初期データなど）。V-01〜V-09 で確かめる
+	Data map[string]any `json:"data"`
+
+	// Title 1〜50 文字（前後の空白は取る）
+	Title string `json:"title"`
+}
+
 // ErrorBody defines model for ErrorBody.
 type ErrorBody struct {
 	// Code エラーコード（13 の 5.3、11 の 3章）。画面はこれで動きを決める
@@ -112,10 +121,83 @@ type RegisterRequest struct {
 	TermsVersion string `json:"termsVersion"`
 }
 
+// SaveSongDataRequest defines model for SaveSongDataRequest.
+type SaveSongDataRequest struct {
+	// Data 曲データ全体（丸ごと置き換える）。保存前に音符を start → pitch の順に並べ直す
+	Data map[string]any `json:"data"`
+
+	// Revision 読み込んだときの更新番号
+	Revision int `json:"revision"`
+}
+
+// SaveSongDataResponse defines model for SaveSongDataResponse.
+type SaveSongDataResponse struct {
+	Revision  int       `json:"revision"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// Song 曲 1 つ（曲データを含む）。曲データの形は shared/song.schema.json（01 曲データ）
+type Song struct {
+	CreatedAt time.Time      `json:"createdAt"`
+	Data      map[string]any `json:"data"`
+
+	// Description 0〜200 文字
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+	IsPublic    bool               `json:"isPublic"`
+
+	// PublishedAt 公開にした日時。非公開なら null
+	PublishedAt *time.Time `json:"publishedAt"`
+
+	// Revision 更新番号（曲データを保存するたびに 1 増える）
+	Revision int `json:"revision"`
+
+	// Title 1〜50 文字
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// SongList defines model for SongList.
+type SongList struct {
+	// MaxSongs 1 人が持てる曲数の上限（MAX_SONGS_PER_USER。初期値 50）
+	MaxSongs int           `json:"maxSongs"`
+	Songs    []SongSummary `json:"songs"`
+}
+
+// SongSummary 曲の基本の情報（曲データは含まない）
+type SongSummary struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Description 0〜200 文字
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+	IsPublic    bool               `json:"isPublic"`
+
+	// PublishedAt 公開にした日時。非公開なら null
+	PublishedAt *time.Time `json:"publishedAt"`
+
+	// Revision 更新番号（曲データを保存するたびに 1 増える）
+	Revision int `json:"revision"`
+
+	// Title 1〜50 文字
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
 // UpdateMeRequest defines model for UpdateMeRequest.
 type UpdateMeRequest struct {
 	DisplayName string `json:"displayName"`
 }
+
+// UpdateSongRequest 送った項目だけ変える（1 つは必要）。公開にするにはメール確認が必要（EMAIL_NOT_VERIFIED）
+type UpdateSongRequest struct {
+	Description *string `json:"description,omitempty"`
+	IsPublic    *bool   `json:"isPublic,omitempty"`
+	Title       *string `json:"title,omitempty"`
+}
+
+// SongId defines model for SongId.
+type SongId = openapi_types.UUID
 
 // Error defines model for Error.
 type Error = ErrorResponse
@@ -128,3 +210,12 @@ type RegisterJSONRequestBody = RegisterRequest
 
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UpdateMeRequest
+
+// CreateSongJSONRequestBody defines body for CreateSong for application/json ContentType.
+type CreateSongJSONRequestBody = CreateSongRequest
+
+// UpdateSongJSONRequestBody defines body for UpdateSong for application/json ContentType.
+type UpdateSongJSONRequestBody = UpdateSongRequest
+
+// SaveSongDataJSONRequestBody defines body for SaveSongData for application/json ContentType.
+type SaveSongDataJSONRequestBody = SaveSongDataRequest
