@@ -114,6 +114,15 @@ func TestValidateData_Errors(t *testing.T) {
 		{"melody の重なり", withNotes(1, []string{note("n_aaaaaaa1", 60, 0, 960), note("n_aaaaaaa2", 62, 480, 480)}, nil, nil, nil), "V-09"},
 		{"bass の重なり", withNotes(1, nil, nil, []string{note("n_aaaaaaa1", 40, 0, 960), note("n_aaaaaaa2", 41, 480, 480)}, nil), "V-09"},
 		{"1 パート 1001 個", withNotes(32, nil, longNotes, nil, nil), "V-07"},
+		// 項目名は大文字小文字まで同じでないと断る（#112。Go の json は区別しないため、自前で確かめる）
+		{"項目名の大文字小文字が違う（一番上）", strings.Replace(initialData, `"tempo":120`, `"Tempo":120`, 1), "V-01"},
+		{"項目名の大文字小文字が違う（key の中）", strings.Replace(initialData, `"tonic":"C"`, `"TONIC":"C"`, 1), "V-01"},
+		{"項目名の大文字小文字が違う（拍子の中）", strings.Replace(initialData, `"numerator":4`, `"Numerator":4`, 1), "V-01"},
+		{"項目名の大文字小文字が違う（パート）", strings.Replace(initialData, `"muted":false,"notes":[]},
+{"part":"chord"`, `"Muted":false,"notes":[]},
+{"part":"chord"`, 1), "V-01"},
+		{"項目名の大文字小文字が違う（音符）", withNotes(1, []string{`{"id":"n_aaaaaaa1","Pitch":60,"start":0,"duration":480,"velocity":100}`}, nil, nil, nil), "V-01"},
+		{"同じ項目が大文字小文字違いで 2 つ", strings.Replace(initialData, `"tempo":120`, `"tempo":120,"TEMPO":100`, 1), "V-01"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
