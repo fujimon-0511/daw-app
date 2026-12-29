@@ -29,5 +29,6 @@ describe("safeNext", () => {
   it("ログイン・登録の画面自身には戻さない（ぐるぐる防止）", () => {
     expect(safeNext("/login?next=%2Fsongs")).toBe(DEFAULT_AFTER_LOGIN);
     expect(safeNext("/signup")).toBe(DEFAULT_AFTER_LOGIN);
+    expect(safeNext("/terms/agree?next=%2Fsongs")).toBe(DEFAULT_AFTER_LOGIN);
   });
 });
