@@ -54,8 +54,10 @@ func serve(e *echo.Echo, method, path string, header http.Header) *httptest.Resp
 // serveRaw は、ヘッダーを足さずにそのまま送る（合言葉が無い呼び出しを試す）。
 func serveRaw(e *echo.Echo, method, path string, header http.Header) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, nil)
-	for k, v := range header {
-		req.Header[k] = v
+	for k, values := range header {
+		for _, v := range values {
+			req.Header.Add(k, v) // 名前の大文字・小文字を Go の決まりの形にそろえて入れる
+		}
 	}
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, req)

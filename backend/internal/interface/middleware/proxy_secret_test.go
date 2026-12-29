@@ -23,14 +23,16 @@ const (
 )
 
 // runProxySecret は合言葉のミドルウェアだけを通して、ハンドラーまで届いたかと返ったエラーを返す。
-func runProxySecret(t *testing.T, secrets []string, header http.Header, remoteAddr string) (reached bool, clientIP string, err error, logs string) {
+func runProxySecret(t *testing.T, secrets []string, header http.Header, remoteAddr string) (reached bool, clientIP, logs string, err error) {
 	t.Helper()
 	buf := &bytes.Buffer{}
 	logger := slog.New(slog.NewJSONHandler(buf, nil))
 	e := echo.New()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
-	for k, v := range header {
-		req.Header[k] = v
+	for k, values := range header {
+		for _, v := range values {
+			req.Header.Add(k, v)
+		}
 	}
 	if remoteAddr != "" {
 		req.RemoteAddr = remoteAddr
@@ -44,7 +46,7 @@ func runProxySecret(t *testing.T, secrets []string, header http.Header, remoteAd
 		return nil
 	})
 	err = h(c)
-	return reached, clientIP, err, buf.String()
+	return reached, clientIP, buf.String(), err
 }
 
 func assertNotFound(t *testing.T, err error) {
@@ -57,7 +59,7 @@ func assertNotFound(t *testing.T, err error) {
 
 // 正しい合言葉なら通す
 func TestProxySecret_Valid(t *testing.T) {
-	reached, _, err, _ := runProxySecret(t, []string{currentSecret},
+	reached, _, _, err := runProxySecret(t, []string{currentSecret},
 		http.Header{middleware.HeaderProxySecret: {currentSecret}}, "")
 
 	require.NoError(t, err)
@@ -66,7 +68,7 @@ func TestProxySecret_Valid(t *testing.T) {
 
 // 取り替えの間は、古い合言葉も通す（16 の 4.2）
 func TestProxySecret_PreviousSecret(t *testing.T) {
-	reached, _, err, _ := runProxySecret(t, []string{currentSecret, previousSecret},
+	reached, _, _, err := runProxySecret(t, []string{currentSecret, previousSecret},
 		http.Header{middleware.HeaderProxySecret: {previousSecret}}, "")
 
 	require.NoError(t, err)
@@ -87,7 +89,7 @@ func TestProxySecret_Rejects(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			reached, _, err, logs := runProxySecret(t, []string{currentSecret}, tt.header, "")
+			reached, _, logs, err := runProxySecret(t, []string{currentSecret}, tt.header, "")
 
 			assert.False(t, reached, "ハンドラーまで届かない")
 			assertNotFound(t, err)
@@ -102,7 +104,7 @@ func TestProxySecret_Rejects(t *testing.T) {
 
 // 古い合言葉が空（ふだん）のとき、空の合言葉で通ってしまわない
 func TestProxySecret_EmptySecretsNeverMatch(t *testing.T) {
-	reached, _, err, _ := runProxySecret(t, []string{currentSecret, ""},
+	reached, _, _, err := runProxySecret(t, []string{currentSecret, ""},
 		http.Header{middleware.HeaderProxySecret: {""}}, "")
 
 	assert.False(t, reached)
@@ -129,7 +131,7 @@ func TestProxySecret_ClientIP(t *testing.T) {
 			if tt.clientIP != "" {
 				header.Set(middleware.HeaderClientIP, tt.clientIP)
 			}
-			reached, ip, err, _ := runProxySecret(t, []string{currentSecret}, header, "192.0.2.10:54321")
+			reached, ip, _, err := runProxySecret(t, []string{currentSecret}, header, "192.0.2.10:54321")
 
 			require.NoError(t, err)
 			require.True(t, reached)

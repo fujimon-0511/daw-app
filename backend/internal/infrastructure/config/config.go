@@ -1,10 +1,11 @@
 // Package config は環境変数を読み込む（16 の 4.1）。
-// 今は起動に要るものと DB だけ。合言葉・JWT などは、それを使う Issue で足す。
+// 使う Issue ごとに足していく（今は起動・DB・合言葉・画面の URL）。
 package config
 
 import (
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strconv"
 )
 
@@ -14,6 +15,12 @@ const (
 	EnvProduction = "production"
 )
 
+// 本番の合言葉の長さの下限（16 の 4.2：32 バイト以上のランダムな値）
+const minSecretBytes = 32
+
+// 手元の Next.js の開発サーバーの URL（docker compose と同じ）
+const localAppOrigin = "http://localhost:3000"
+
 // Config はアプリの設定。
 type Config struct {
 	AppEnv   string     // APP_ENV：local / production
@@ -21,6 +28,11 @@ type Config struct {
 	LogLevel slog.Level // LOG_LEVEL：debug / info / warn / error（本番は info）
 	// DATABASE_URL：DB の接続先（秘密。パスワードが入るので、ログやエラーに出さない）
 	DatabaseURL string
+	// PROXY_SHARED_SECRET（と取り替え中だけ PROXY_SHARED_SECRET_PREVIOUS）：Next.js との合言葉（秘密。13 の 4.1、16 の 4.2）。
+	// 受け付ける合言葉の一覧で、空の値は入れない
+	ProxySecrets []string
+	// APP_ORIGIN：画面の URL（例：https://xxx.vercel.app）。Origin の確認やメールのリンクに使う
+	AppOrigin string
 }
 
 // Load は環境変数から設定を読む。getenv には os.Getenv を渡す（テストでは偽物を渡す）。
@@ -39,6 +51,7 @@ func Load(getenv func(string) string) (*Config, error) {
 	if cfg.AppEnv != EnvLocal && cfg.AppEnv != EnvProduction {
 		return nil, fmt.Errorf("APP_ENV は %q か %q にしてください", EnvLocal, EnvProduction)
 	}
+	isProduction := cfg.AppEnv == EnvProduction
 
 	if port, err := strconv.Atoi(cfg.Port); err != nil || port < 1 || port > 65535 {
 		return nil, fmt.Errorf("PORT は 1〜65535 の数にしてください")
@@ -48,7 +61,60 @@ func Load(getenv func(string) string) (*Config, error) {
 		return nil, fmt.Errorf("LOG_LEVEL は debug・info・warn・error のどれかにしてください")
 	}
 
+	secrets, err := loadProxySecrets(getenv, isProduction)
+	if err != nil {
+		return nil, err
+	}
+	cfg.ProxySecrets = secrets
+
+	origin := getenv("APP_ORIGIN")
+	if origin == "" && !isProduction {
+		origin = localAppOrigin
+	}
+	if err := validateOrigin(origin, isProduction); err != nil {
+		return nil, err
+	}
+	cfg.AppOrigin = origin
+
 	return cfg, nil
+}
+
+// loadProxySecrets は合言葉を読む。今の合言葉は必須、古い合言葉は取り替えの間だけ（ふだんは空）。
+func loadProxySecrets(getenv func(string) string, isProduction bool) ([]string, error) {
+	current := getenv("PROXY_SHARED_SECRET")
+	if current == "" {
+		return nil, fmt.Errorf("PROXY_SHARED_SECRET を入れてください（Next.js と同じ値。作り方は 16 の 4.2）")
+	}
+	if isProduction && len(current) < minSecretBytes {
+		return nil, fmt.Errorf("PROXY_SHARED_SECRET は %d バイト以上にしてください（16 の 4.2）", minSecretBytes)
+	}
+	secrets := []string{current}
+
+	if previous := getenv("PROXY_SHARED_SECRET_PREVIOUS"); previous != "" {
+		if isProduction && len(previous) < minSecretBytes {
+			return nil, fmt.Errorf("PROXY_SHARED_SECRET_PREVIOUS は %d バイト以上にしてください（16 の 4.2）", minSecretBytes)
+		}
+		secrets = append(secrets, previous)
+	}
+	return secrets, nil
+}
+
+// validateOrigin は APP_ORIGIN が「scheme://host[:port]」だけの形かを確かめる。
+// ブラウザが送る Origin ヘッダーと文字どおりに比べるので、パスや最後の / は付けない。
+func validateOrigin(origin string, isProduction bool) error {
+	const hint = "APP_ORIGIN は https://xxx.vercel.app のような画面の URL にしてください（パスと最後の / は付けない）"
+	if origin == "" {
+		return fmt.Errorf("APP_ORIGIN を入れてください（%s）", hint)
+	}
+	u, err := url.Parse(origin)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") ||
+		u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		return fmt.Errorf("%s", hint)
+	}
+	if isProduction && u.Scheme != "https" {
+		return fmt.Errorf("本番の APP_ORIGIN は https にしてください")
+	}
+	return nil
 }
 
 func valueOr(v, fallback string) string {

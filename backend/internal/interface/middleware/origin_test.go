@@ -40,11 +40,11 @@ func TestOrigin_ChangingMethods(t *testing.T) {
 			assert.True(t, reached)
 		})
 		for name, origin := range map[string]string{
-			"ほかのサイト":     "https://evil.example.com",
+			"ほかのサイト":      "https://evil.example.com",
 			"Origin が無い":  "",
-			"null":       "null",
+			"null":        "null",
 			"http に変えたもの": "http://example.vercel.app",
-			"後ろに付け足したもの": appOrigin + ".evil.example.com",
+			"後ろに付け足したもの":  appOrigin + ".evil.example.com",
 		} {
 			t.Run(method+" "+name, func(t *testing.T) {
 				reached, err := runOrigin(method, origin)

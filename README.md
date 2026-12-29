@@ -51,6 +51,7 @@ daw-app/
 # 1. 環境変数のファイルを作る（.env はコミットしない）
 cp .env.example .env
 # 2. .env の POSTGRES_PASSWORD に、手元だけで使うパスワード（英数字）を入れる
+#    PROXY_SHARED_SECRET に、Next.js と Go の合言葉を入れる（例：openssl rand -base64 32 で作った値）
 
 # 3. 起動する（初回はイメージの取得とビルドで数分かかる）
 docker compose up --build
@@ -59,18 +60,20 @@ docker compose up --build
 | 画面 | URL |
 |---|---|
 | アプリ（Next.js） | http://localhost:3000 |
-| Go の API（動いているかの確認） | http://localhost:8080/api/v1/health |
+| Go の API（動いているかの確認） | http://localhost:3000/api/v1/health（Next.js を通す） |
 | Mailpit（送ったメールを見る画面） | http://localhost:8025 |
 
 ポートは自分のパソコン（127.0.0.1）からだけ開けるようにしています。
 
 ### Next.js から Go に届くかの確認
 
-`/api/*` の転送は S2 で作ります。それまでは、Next.js のコンテナから Go の health を呼んで確かめます。
+ブラウザの `/api/*` は、Next.js が合言葉（`X-Proxy-Secret`）を付けて Go へ転送します（設計書 13 の 4章）。
 
 ```bash
-docker compose exec frontend node -e "fetch(process.env.GO_API_URL + '/api/v1/health').then(r => r.text()).then(console.log)"
+curl http://localhost:3000/api/v1/health
 # {"status":"ok"} と出れば OK
+curl http://localhost:8080/api/v1/health
+# Go に直接送ると、合言葉が無いので 404 になる（これで正しい）
 ```
 
 ### 止める・片付ける

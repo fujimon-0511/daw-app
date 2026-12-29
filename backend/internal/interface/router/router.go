@@ -13,9 +13,12 @@ import (
 	"github.com/fujimon-0511/daw-app/backend/internal/usecase/port"
 )
 
-// Deps は、ハンドラーが使う部品。cmd/api で本物を、テストでは偽物を入れる。
+// Deps は、ハンドラーが使う部品と設定。cmd/api で本物を、テストでは偽物を入れる。
 type Deps struct {
 	DB port.HealthChecker // health で DB につながるかを確かめる
+
+	ProxySecrets []string // Next.js との合言葉（新旧。13 の 4.1）
+	AppOrigin    string   // 画面の URL（Origin の確認に使う）
 }
 
 // New は API の Echo を作る。
@@ -25,10 +28,14 @@ func New(logger *slog.Logger, deps Deps) *echo.Echo {
 	e.HTTPErrorHandler = httperr.NewErrorHandler(logger)
 
 	// ミドルウェアの順番は 13 の 4.3 のとおり。
-	// 4 番目以降（合言葉・本文の大きさ・Origin・レート制限・ログイン）は、それぞれの Issue で足す。
+	// 7 番目以降（レート制限・ログイン・利用条件）は、それぞれの Issue で足す。
 	e.Use(echomw.RecoverWithConfig(middleware.RecoverConfig())) // 1. 復旧
 	e.Use(middleware.RequestID())                               // 2. リクエストID
+	e.Use(middleware.SecurityHeaders())                         //    共通のヘッダー（断った返事にも付ける。13 の 9章）
 	e.Use(middleware.AccessLog(logger))                         // 3. アクセスログ
+	e.Use(middleware.ProxySecret(deps.ProxySecrets, logger))    // 4. 合言葉
+	e.Use(middleware.BodyLimit())                               // 5. 本文の大きさ
+	e.Use(middleware.Origin(deps.AppOrigin))                    // 6. Origin の確認
 
 	v1 := e.Group("/api/v1")
 	v1.GET("/health", handler.Health(deps.DB))

@@ -45,8 +45,8 @@ func AccessLog(logger *slog.Logger) echo.MiddlewareFunc {
 				slog.Int64("latency_ms", time.Since(start).Milliseconds()),
 				// user_id はログインの仕組み（S2）ができてから入れる
 				slog.String("user_id", ""),
-				// client_ip は合言葉のチェック（13 の 4.1）ができてから X-Client-IP を入れる
-				slog.String("client_ip", ""),
+				// 合言葉で確かめた X-Client-IP（無ければつないできた相手の IP。13 の 4.1）
+				slog.String("client_ip", ClientIP(c)),
 				slog.String("error_code", errorCode),
 			)
 			// エラーはもう返事にしたので、上へは渡さない

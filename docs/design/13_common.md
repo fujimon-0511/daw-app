@@ -102,7 +102,9 @@ frontend/
 
 - 合言葉は Next.js（Vercel）と Go（Cloud Run）の **両方の環境変数に同じ値** を入れる。作り方・入れ方・取り替え方は 16 の 4.2
 - ブラウザから送られてきた `X-Proxy-Secret`・`X-Client-IP`・`X-Request-Id` は、**転送する前に消してから** Next.js が付け直す（利用者が IP や合言葉を偽れないように）
-- 比べるときは、かかった時間で中身を推測されないよう、Go の `subtle.ConstantTimeCompare` を使う
+- 比べるときは、かかった時間で中身を推測されないよう、Go の `subtle.ConstantTimeCompare` を使う（長さの違いも分からないよう、両方を SHA-256 にしてから比べる）
+- `X-Client-IP` が IP アドレスの形でないとき（や無いとき）は信じず、つないできた相手の IP を使う（ログやレート制限の key におかしな文字を入れない）
+- 実装：Next.js は `frontend/src/app/api/[...path]/route.ts` と `src/lib/api/proxy.ts`、Go は `internal/interface/middleware/proxy_secret.go`（#55）
 
 ### 4.2 転送するときの注意
 
@@ -110,6 +112,8 @@ frontend/
 - Go がリダイレクト（別の URL へ移す返事。Google ログインで使う）を返しても、Next.js は **自分で追いかけず**、そのままブラウザへ返す（`fetch` の `redirect: "manual"`）
 - 転送の待ち時間の上限は、Cloud Run・Vercel のタイムアウト（16 で 60 秒に仮置き）に合わせる（AI の呼び出しは 18 で見直す）。超えたら 504 と `UPSTREAM_TIMEOUT` を返す
 - Go が止まっていて最初の応答が遅いとき（00 の 12章）も、上限までは待つ。画面は「準備しています」を出す（04 の 4章）
+- Go につながらないとき（止まっている・設定の `GO_API_URL`・合言葉が無い）は、Next.js が 503 `SERVICE_UNAVAILABLE` を返す
+- 圧縮は Next.js とブラウザの間に任せる（Go へは `Accept-Encoding` を渡さず、返事の `Content-Encoding`・`Content-Length` は付け直す）
 
 ### 4.3 Go のミドルウェアの順番
 
@@ -122,12 +126,13 @@ frontend/
 | 3 | アクセスログ | 8.1 の項目を1行で出す | すべて |
 | 4 | 合言葉 | 4.1 | すべて（`/api/v1/health` も） |
 | 5 | 本文の大きさ | 曲データを送る API は 1MB、それ以外は 16KB まで。超えたら 413 `REQUEST_TOO_LARGE` | 本文のある API |
-| 6 | Origin の確認 | POST・PUT・PATCH・DELETE で、Origin が自分のドメインでなければ 403 `ORIGIN_NOT_ALLOWED`（00 の 4.2） | データを変える API |
+| 6 | Origin の確認 | POST・PUT・PATCH・DELETE で、Origin が `APP_ORIGIN` と同じでなければ（無いときも）403 `ORIGIN_NOT_ALLOWED`（00 の 4.2） | データを変える API |
 | 7 | 一般のレート制限 | 7.2 のメモリでの制限 | すべて |
 | 8 | ログイン | アクセストークンを確かめる（14 の 3章） | ログインが必要な API |
 | 9 | 利用条件 | 規約への同意・メール確認・管理者かどうか（14 の 8章） | API ごとに決める（11） |
 
 曲の持ち主の確認（N-03）はミドルウェアではなく usecase で行う（00 の 9章、14 の 8.2）。
+2 と 3 の間で、9章の共通のヘッダー（`Cache-Control: no-store`・`X-Content-Type-Options: nosniff`）を付ける（合言葉で断った返事にも付くように）。
 
 ## 5. エラー処理
 
