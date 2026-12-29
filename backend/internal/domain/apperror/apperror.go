@@ -4,7 +4,10 @@
 // HTTP の返事に変えるのは interface 層の httperr だけが行う。
 package apperror
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 // Kind はエラーの種類。HTTP の番号への対応は httperr が決める。
 type Kind int
@@ -53,6 +56,8 @@ type Error struct {
 	Kind    Kind     // 種類（HTTP の番号は httperr が決める）
 	Message string   // 開発者向けの短い説明。画面にはそのまま出さない
 	Details []Detail // 入力チェックのエラーのときだけ
+	// RetryAfter は、回数の制限のときに「あとどれだけ待てばよいか」（返事の Retry-After になる）
+	RetryAfter time.Duration
 }
 
 func (e *Error) Error() string {
@@ -109,6 +114,11 @@ func TooLarge() *Error {
 // RateLimited は回数の制限を超えたエラー（RATE_LIMITED）を作る。
 func RateLimited() *Error {
 	return &Error{Code: CodeRateLimited, Kind: KindRateLimited}
+}
+
+// RateLimitedFor は、待つ時間付きで回数の制限のエラーを作る。
+func RateLimitedFor(wait time.Duration) *Error {
+	return &Error{Code: CodeRateLimited, Kind: KindRateLimited, RetryAfter: wait}
 }
 
 // Unavailable は一時的に使えないエラーを作る（SERVICE_UNAVAILABLE など）。

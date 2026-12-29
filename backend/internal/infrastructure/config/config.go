@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/url"
 	"strconv"
+	"strings"
 )
 
 // 環境の名前（APP_ENV）
@@ -21,6 +22,12 @@ const minSecretBytes = 32
 // 手元の Next.js の開発サーバーの URL（docker compose と同じ）
 const localAppOrigin = "http://localhost:3000"
 
+// 手元の規約の版の初期値。画面の frontend/src/features/legal/terms.ts の version と同じにする
+const localTermsVersion = "1.0"
+
+// 規約の版の長さの上限（03 の 4.1 の terms_version は varchar(20)）
+const maxTermsVersionLength = 20
+
 // Config はアプリの設定。
 type Config struct {
 	AppEnv   string     // APP_ENV：local / production
@@ -33,6 +40,24 @@ type Config struct {
 	ProxySecrets []string
 	// APP_ORIGIN：画面の URL（例：https://xxx.vercel.app）。Origin の確認やメールのリンクに使う
 	AppOrigin string
+	// RL_*：レート制限の上限（13 の 7.1・7.2）
+	RateLimits RateLimits
+	// JWT_SIGNING_KEY：アクセストークンの署名の鍵（秘密。32 バイト以上。14 の 3.1）
+	JWTSigningKey []byte
+	// TERMS_VERSION：今の利用規約の版（03 の 4.1）。手元の初期値は 1.0
+	TermsVersion string
+	// ADMIN_EMAILS：管理者のメールアドレス（カンマ区切り。小文字にそろえて持つ。14 の 8.3）
+	AdminEmails []string
+}
+
+// RateLimits はレート制限の上限の回数。枠の長さは名前のとおりで、変えられない（13 の 7.1・7.2）。
+type RateLimits struct {
+	LoginIPPerMin      int // RL_LOGIN_IP_PER_MIN：ログイン・同じ IP から（1 分）
+	LoginEmailPer15Min int // RL_LOGIN_EMAIL_PER_15MIN：ログイン・同じメールアドレスへ（15 分）
+	RegisterIPPerHour  int // RL_REGISTER_IP_PER_HOUR：新規登録・同じ IP から（1 時間）
+	MailPerHour        int // RL_MAIL_PER_HOUR：メール送信・同じメールアドレスへ（1 時間）
+	ReauthPer15Min     int // RL_REAUTH_PER_15MIN：本人確認のやり直し・同じユーザー（15 分）
+	GeneralPerMin      int // RL_GENERAL_PER_MIN：すべての API（1 分。メモリで数える）
 }
 
 // Load は環境変数から設定を読む。getenv には os.Getenv を渡す（テストでは偽物を渡す）。
@@ -76,7 +101,68 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 	cfg.AppOrigin = origin
 
+	if err := loadRateLimits(getenv, &cfg.RateLimits); err != nil {
+		return nil, err
+	}
+
+	jwtKey := getenv("JWT_SIGNING_KEY")
+	if len(jwtKey) < minSecretBytes {
+		return nil, fmt.Errorf("JWT_SIGNING_KEY に %d バイト以上のランダムな値を入れてください（openssl rand -base64 32 など）", minSecretBytes)
+	}
+	for _, s := range cfg.ProxySecrets {
+		if s == jwtKey {
+			return nil, fmt.Errorf("JWT_SIGNING_KEY は PROXY_SHARED_SECRET と別の値にしてください")
+		}
+	}
+	cfg.JWTSigningKey = []byte(jwtKey)
+
+	cfg.TermsVersion = getenv("TERMS_VERSION")
+	if cfg.TermsVersion == "" && !isProduction {
+		cfg.TermsVersion = localTermsVersion
+	}
+	if cfg.TermsVersion == "" || len(cfg.TermsVersion) > maxTermsVersionLength {
+		return nil, fmt.Errorf("TERMS_VERSION に今の利用規約の版（%d 文字まで。画面の terms.ts と同じ値）を入れてください", maxTermsVersionLength)
+	}
+
+	for _, e := range strings.Split(getenv("ADMIN_EMAILS"), ",") {
+		if e = strings.ToLower(strings.TrimSpace(e)); e != "" {
+			cfg.AdminEmails = append(cfg.AdminEmails, e)
+		}
+	}
+
 	return cfg, nil
+}
+
+// maxRateLimit は RL_* の上限（大きすぎる値で、数え方の計算がおかしくならないように）。
+const maxRateLimit = 100_000
+
+// loadRateLimits はレート制限の上限を読む。入れなければ 13 の 7.1・7.2 の初期値。
+func loadRateLimits(getenv func(string) string, rl *RateLimits) error {
+	items := []struct {
+		name     string
+		dst      *int
+		fallback int
+	}{
+		{"RL_LOGIN_IP_PER_MIN", &rl.LoginIPPerMin, 10},
+		{"RL_LOGIN_EMAIL_PER_15MIN", &rl.LoginEmailPer15Min, 5},
+		{"RL_REGISTER_IP_PER_HOUR", &rl.RegisterIPPerHour, 5},
+		{"RL_MAIL_PER_HOUR", &rl.MailPerHour, 3},
+		{"RL_REAUTH_PER_15MIN", &rl.ReauthPer15Min, 5},
+		{"RL_GENERAL_PER_MIN", &rl.GeneralPerMin, 120},
+	}
+	for _, it := range items {
+		v := getenv(it.name)
+		if v == "" {
+			*it.dst = it.fallback
+			continue
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > maxRateLimit {
+			return fmt.Errorf("%s は 1〜%d の数にしてください", it.name, maxRateLimit)
+		}
+		*it.dst = n
+	}
+	return nil
 }
 
 // loadProxySecrets は合言葉を読む。今の合言葉は必須、古い合言葉は取り替えの間だけ（ふだんは空）。

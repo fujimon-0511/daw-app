@@ -17,6 +17,7 @@ func fakeEnv(values map[string]string) func(string) string {
 const (
 	testDatabaseURL = "postgres://app:pass@localhost:5432/daw?sslmode=disable"
 	testProxySecret = "test-proxy-secret-0123456789abcdef" // 32 バイト以上
+	testJWTKey      = "test-jwt-signing-key-0123456789abcd"
 )
 
 // requiredEnv は、起動に必ず要る環境変数だけを入れたもの。
@@ -24,6 +25,7 @@ func requiredEnv() map[string]string {
 	return map[string]string{
 		"DATABASE_URL":        testDatabaseURL,
 		"PROXY_SHARED_SECRET": testProxySecret,
+		"JWT_SIGNING_KEY":     testJWTKey,
 	}
 }
 
@@ -39,6 +41,9 @@ func TestLoad_Defaults(t *testing.T) {
 	assert.Equal(t, []string{testProxySecret}, cfg.ProxySecrets)
 	// 手元では Next.js の開発サーバーの URL
 	assert.Equal(t, "http://localhost:3000", cfg.AppOrigin)
+	assert.Equal(t, []byte(testJWTKey), cfg.JWTSigningKey)
+	// 手元の規約の版は、画面（frontend/src/features/legal/terms.ts）の今の版
+	assert.Equal(t, "1.0", cfg.TermsVersion)
 }
 
 // DATABASE_URL が無いと起動できない（どの環境変数かがわかるエラー）
@@ -58,6 +63,8 @@ func TestLoad_Values(t *testing.T) {
 	env["LOG_LEVEL"] = "debug"
 	env["APP_ORIGIN"] = "https://example.vercel.app"
 	env["PROXY_SHARED_SECRET_PREVIOUS"] = "old-proxy-secret-0123456789abcdef"
+	env["TERMS_VERSION"] = "2.0"
+	env["ADMIN_EMAILS"] = " Admin@Example.com , ,second@example.com"
 	cfg, err := Load(fakeEnv(env))
 
 	require.NoError(t, err)
@@ -67,6 +74,8 @@ func TestLoad_Values(t *testing.T) {
 	assert.Equal(t, "https://example.vercel.app", cfg.AppOrigin)
 	// 取り替えの間は、新しい合言葉と古い合言葉の両方を受け付ける（16 の 4.2）
 	assert.Equal(t, []string{testProxySecret, "old-proxy-secret-0123456789abcdef"}, cfg.ProxySecrets)
+	assert.Equal(t, "2.0", cfg.TermsVersion)
+	assert.Equal(t, []string{"admin@example.com", "second@example.com"}, cfg.AdminEmails)
 }
 
 func TestLoad_Invalid(t *testing.T) {
@@ -92,6 +101,13 @@ func TestLoad_Invalid(t *testing.T) {
 		}, "APP_ORIGIN"},
 		{"APP_ORIGIN にパスが付いている", map[string]string{"APP_ORIGIN": "http://localhost:3000/app"}, "APP_ORIGIN"},
 		{"APP_ORIGIN の最後に / が付いている", map[string]string{"APP_ORIGIN": "http://localhost:3000/"}, "APP_ORIGIN"},
+		{"JWT の鍵が無い", map[string]string{"JWT_SIGNING_KEY": ""}, "JWT_SIGNING_KEY"},
+		{"JWT の鍵が短い", map[string]string{"JWT_SIGNING_KEY": "short"}, "JWT_SIGNING_KEY"},
+		{"JWT の鍵が合言葉と同じ", map[string]string{"JWT_SIGNING_KEY": testProxySecret}, "JWT_SIGNING_KEY"},
+		{"本番で規約の版が無い", map[string]string{
+			"APP_ENV": "production", "APP_ORIGIN": "https://example.vercel.app",
+		}, "TERMS_VERSION"},
+		{"規約の版が長すぎる", map[string]string{"TERMS_VERSION": "123456789012345678901"}, "TERMS_VERSION"},
 		{"APP_ORIGIN が URL でない", map[string]string{"APP_ORIGIN": "localhost"}, "APP_ORIGIN"},
 	}
 	for _, tt := range tests {
@@ -106,6 +122,36 @@ func TestLoad_Invalid(t *testing.T) {
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tt.want)
 		})
+	}
+}
+
+// レート制限の上限は、何も入れなければ 13 の 7.1・7.2 の初期値。入れればその値
+func TestLoad_RateLimits(t *testing.T) {
+	cfg, err := Load(fakeEnv(requiredEnv()))
+	require.NoError(t, err)
+	assert.Equal(t, RateLimits{
+		LoginIPPerMin:      10,
+		LoginEmailPer15Min: 5,
+		RegisterIPPerHour:  5,
+		MailPerHour:        3,
+		ReauthPer15Min:     5,
+		GeneralPerMin:      120,
+	}, cfg.RateLimits)
+
+	env := requiredEnv()
+	env["RL_LOGIN_IP_PER_MIN"] = "20"
+	env["RL_GENERAL_PER_MIN"] = "300"
+	cfg, err = Load(fakeEnv(env))
+	require.NoError(t, err)
+	assert.Equal(t, 20, cfg.RateLimits.LoginIPPerMin)
+	assert.Equal(t, 300, cfg.RateLimits.GeneralPerMin)
+
+	for _, bad := range []string{"0", "-1", "abc", "100001"} {
+		env := requiredEnv()
+		env["RL_MAIL_PER_HOUR"] = bad
+		_, err := Load(fakeEnv(env))
+		require.Error(t, err, bad)
+		assert.Contains(t, err.Error(), "RL_MAIL_PER_HOUR")
 	}
 }
 

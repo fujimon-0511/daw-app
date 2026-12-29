@@ -9,12 +9,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/fujimon-0511/daw-app/backend/internal/domain/apperror"
+	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/ratelimit"
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/httperr"
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/middleware"
 )
@@ -33,7 +35,7 @@ func newTestServerWithDB(t *testing.T, db *fakeDB) (*echo.Echo, *bytes.Buffer) {
 	t.Helper()
 	logs := &bytes.Buffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
-	return New(logger, Deps{DB: db, ProxySecrets: []string{testProxySecret}, AppOrigin: testAppOrigin}), logs
+	return New(logger, Deps{DB: db, AccessVerifier: testJWT, GeneralLimiter: ratelimit.NewMemory(1000, time.Now), ProxySecrets: []string{testProxySecret}, AppOrigin: testAppOrigin}), logs
 }
 
 // テスト用の合言葉と画面の URL（本物ではない）
