@@ -1,5 +1,6 @@
 // 共通のフッター（06 の 3.3）：利用規約・プライバシーポリシーへのリンク。S-03 編集画面以外のすべてに出す（04 の 4章）
 import Link from "next/link";
+import { CopyrightYears } from "./CopyrightYears";
 
 export function SiteFooter() {
   return (
@@ -13,7 +14,7 @@ export function SiteFooter() {
           プライバシーポリシー
         </Link>
       </nav>
-      <p className="mt-2">© 2026 作曲支援アプリ</p>
+      <p className="mt-2">© <CopyrightYears /> 作曲支援アプリ</p>
     </footer>
   );
 }
