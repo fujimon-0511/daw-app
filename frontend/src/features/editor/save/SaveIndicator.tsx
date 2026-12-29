@@ -9,6 +9,7 @@ const LABELS: Record<SaveStatus, { text: string; color: string }> = {
   pending: { text: "● 保存中…", color: "text-yellow-700" },
   saving: { text: "● 保存中…", color: "text-yellow-700" },
   error: { text: "⚠ 保存できていません（自動でやり直します）", color: "text-red-700" },
+  failed: { text: "⚠ 保存できませんでした（保存ボタンでやり直せます）", color: "text-red-700" },
   offline: { text: "⚠ オフライン（つながったら保存します）", color: "text-red-700" },
   conflict: { text: "⚠ 別の画面で更新されています", color: "text-red-700" },
 };

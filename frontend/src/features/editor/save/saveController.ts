@@ -3,11 +3,13 @@
 // - 変えてから autosaveDelayMs たつと自動で保存する（変えるたびに待ち直す）。saveNow はすぐ保存する
 // - 送っている間は重ねて送らない。終わったときに変更が残っていれば、新しい更新番号でもう一度送る
 // - 409 SONG_CONFLICT：conflict にして自動保存を止める。上書き（overwrite）か読み込み直し（reset）を待つ
-// - 通信が切れた（fetch 自体の失敗・オフライン）：offline。そのほかの失敗：error。
+// - 通信が切れた（fetch 自体の失敗・オフライン）：offline。サーバーの不調（5xx・408・429）：error。
 //   どちらも retryDelayMs から倍々（上限 maxRetryDelayMs）で間をあけてやり直す。online() ですぐやり直す
+// - やり直しても直らない失敗（400・404・ログイン切れ・プログラムの誤りなど）：failed。自動ではやり直さない
+// - 片付けた（dispose）あとでも、離れる直前の saveNow で待たせた分は、送っている保存が終わったら 1 回だけ送る
 import { ApiError } from "@/lib/api/client";
 
-export type SaveStatus = "saved" | "pending" | "saving" | "error" | "offline" | "conflict";
+export type SaveStatus = "saved" | "pending" | "saving" | "error" | "offline" | "failed" | "conflict";
 
 export type SaveState = {
   status: SaveStatus;
@@ -38,6 +40,11 @@ function conflictRevisionOf(err: ApiError): number | null {
   const reason = err.details.find((d) => d.field === "revision")?.reason;
   const n = Number(reason);
   return reason !== undefined && Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/** やり直せば通るかもしれない HTTP の番号（サーバーの不調・混み合い） */
+function isRetryable(status: number): boolean {
+  return status >= 500 || status === 408 || status === 429;
 }
 
 export function createSaveController<T>(opts: SaveControllerOptions<T>) {
@@ -89,7 +96,12 @@ export function createSaveController<T>(opts: SaveControllerOptions<T>) {
 
   function flush() {
     clearTimer();
-    if (disposed || state.status === "conflict" || !dirty || data === undefined) return;
+    if (disposed) return;
+    send();
+  }
+
+  function send() {
+    if (state.status === "conflict" || !dirty || data === undefined) return;
     if (inFlight) {
       flushAfter = true;
       return;
@@ -103,10 +115,21 @@ export function createSaveController<T>(opts: SaveControllerOptions<T>) {
     inFlight = true;
     flushAfter = false;
     set({ status: "saving" });
-    opts.save(sent, state.revision).then(
+    let request: Promise<{ revision: number }>;
+    try {
+      request = Promise.resolve(opts.save(sent, state.revision));
+    } catch (err) {
+      request = Promise.reject(err);
+    }
+    request.then(
       (res) => {
         inFlight = false;
-        if (disposed) return;
+        if (disposed) {
+          // 離れたあと：離れる直前に頼まれた分だけ、新しい番号で 1 回送る（状態の知らせ・やり直しはしない）
+          state = { ...state, revision: res.revision };
+          if (dirty && flushAfter) send();
+          return;
+        }
         retryDelay = firstRetryDelay;
         set({ revision: res.revision, status: dirty ? "pending" : "saved" });
         if (dirty) {
@@ -124,7 +147,12 @@ export function createSaveController<T>(opts: SaveControllerOptions<T>) {
           return;
         }
         // fetch 自体の失敗（TypeError）やオフラインは「通信が切れた」
-        retryLater(!(err instanceof ApiError) || !isOnline() ? "offline" : "error");
+        if (err instanceof TypeError || !isOnline()) retryLater("offline");
+        else if (err instanceof ApiError && isRetryable(err.status)) retryLater("error");
+        else {
+          clearTimer();
+          set({ status: "failed" });
+        }
       },
     );
   }
@@ -149,6 +177,7 @@ export function createSaveController<T>(opts: SaveControllerOptions<T>) {
     },
     /** つながった。待たずにやり直す */
     online() {
+      retryDelay = firstRetryDelay;
       if (state.status === "offline" || state.status === "error") flush();
     },
     /** D-05「この画面の内容で上書きする」：サーバーの今の番号で送り直す */
