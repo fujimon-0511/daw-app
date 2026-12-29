@@ -28,18 +28,42 @@ function setup(tool: "draw" | "select" | "erase" = "draw") {
 const NOTE_RIGHT = KEYBOARD_WIDTH + 85;
 
 describe("grabAt", () => {
-  it("右端の 6px 以内は長さ、ほかは移動、音符の外は null", () => {
+  it("右端の内側 6px は長さ、ほかは移動、音符から離れた所は null", () => {
     const { store } = setup();
     const notes = melodyNotes(store.getState().song);
     expect(grabAt(notes, { pitch, tick: 700 }, NOTE_RIGHT - 20, 0)?.mode).toBe("move");
     expect(grabAt(notes, { pitch, tick: 950 }, NOTE_RIGHT - 3, 0)?.mode).toBe("resize");
-    expect(grabAt(notes, { pitch, tick: 1000 }, NOTE_RIGHT + 3, 0)).toBeNull();
+    expect(grabAt(notes, { pitch, tick: 1060 }, NOTE_RIGHT + 6, 0)).toBeNull();
+  });
+
+  // #74：端の線をねらうと、少し右（音符の外）を押しやすい。外側の少しも「長さ」のつかみ所にする
+  it("右端のすぐ外側（3px まで）も長さのつかみ所になり、つかんだ音符を返す", () => {
+    const { store, id } = setup();
+    const notes = melodyNotes(store.getState().song);
+    const grab = grabAt(notes, { pitch, tick: 1000 }, NOTE_RIGHT + 3, 0);
+    expect(grab?.mode).toBe("resize");
+    expect(grab?.note.id).toBe(id);
+    // 別の高さの行では反応しない
+    expect(grabAt(notes, { pitch: pitch - 1, tick: 1000 }, NOTE_RIGHT + 3, 0)).toBeNull();
+  });
+
+  it("すぐ後ろに音符がつながっているときは、後ろの音符の上は移動のまま", () => {
+    const next = { id: "n_b", pitch, start: 960, duration: 480, velocity: 100 };
+    const { store } = setup();
+    const notes = [...melodyNotes(store.getState().song), next];
+    const grab = grabAt(notes, { pitch, tick: 1000 }, NOTE_RIGHT + 3, 0);
+    expect(grab?.note.id).toBe("n_b");
+    expect(grab?.mode).toBe("move");
   });
 
   it("短い音符は、つかみ所を幅の 1/3 にする", () => {
     const note = { id: "n_a", pitch, start: 0, duration: 120, velocity: 100 }; // 幅 10.6px
     expect(grabAt([note], { pitch, tick: 60 }, KEYBOARD_WIDTH + 5, 0)?.mode).toBe("move");
     expect(grabAt([note], { pitch, tick: 110 }, KEYBOARD_WIDTH + 9, 0)?.mode).toBe("resize");
+    // 外側の 3px も使えるので、16 分音符でも合わせて 6px ほどつかめる
+    expect(grabAt([note], { pitch, tick: 150 }, KEYBOARD_WIDTH + 13, 0)?.mode).toBe("resize");
+    // それより右（すぐ右のマスの残り）は null ＝ 続けて音符を置ける
+    expect(grabAt([note], { pitch, tick: 170 }, KEYBOARD_WIDTH + 15, 0)).toBeNull();
   });
 });
 

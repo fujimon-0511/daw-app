@@ -22,6 +22,17 @@ const pxPerTick = BAR_WIDTH / TICKS_PER_BAR;
 const roundToGrid = (tick: number) => Math.round(tick / GRID_TICKS) * GRID_TICKS;
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
+/**
+ * 右端の外側の何 px までを「長さを変える」つかみ所にするか（#74）。
+ * 端の線をねらうと少し右（音符の外）を押しやすく、16 分音符では内側のつかみ所が 3.5px しかないため。
+ * 広くしすぎると、すぐ右のマスに音符を続けて置きにくくなるので 3px にとどめる
+ */
+export const RESIZE_OUTSIDE_PX = 3;
+
+/** 音符の右端の x（見えている所の座標） */
+const rightOf = (note: Note, scrollLeft: number) =>
+  KEYBOARD_WIDTH + (note.start + note.duration) * pxPerTick - scrollLeft;
+
 /** つかんだ所が音符のどこか。音符の外なら null（x は見えている所の座標） */
 export function grabAt(
   notes: readonly Note[],
@@ -30,12 +41,19 @@ export function grabAt(
   scrollLeft: number,
 ): { note: Note; mode: DragMode } | null {
   const note = noteAt(notes, cell);
-  if (!note) return null;
+  if (!note) {
+    // 音符の無い所でも、同じ行の音符の右端のすぐ外側なら、その音符の長さを変える
+    const near = notes.find((n) => {
+      if (n.pitch !== cell.pitch) return false;
+      const outside = x - rightOf(n, scrollLeft);
+      return outside >= 0 && outside <= RESIZE_OUTSIDE_PX;
+    });
+    return near ? { note: near, mode: "resize" } : null;
+  }
   const width = note.duration * pxPerTick;
-  const right = KEYBOARD_WIDTH + (note.start + note.duration) * pxPerTick - scrollLeft;
-  // 短い音符でも動かせるよう、つかみ所は音符の幅の 1/3 まで
+  // 短い音符でも動かせるよう、内側のつかみ所は音符の幅の 1/3 まで
   const edge = Math.min(RESIZE_EDGE_PX, width / 3);
-  return { note, mode: right - x <= edge ? "resize" : "move" };
+  return { note, mode: rightOf(note, scrollLeft) - x <= edge ? "resize" : "move" };
 }
 
 /**

@@ -11,6 +11,7 @@ import type { Tone } from "./instruments";
 import { createPlayer, type Player, type PlayerInput } from "./player";
 import { previewNoteOf } from "./preview";
 import { createPreviewer, type Previewer } from "./previewer";
+import { unlockTone } from "./unlock";
 
 export type PlayerControls = {
   /** 止まっている・一時停止なら鳴らし、鳴っていれば一時停止する */
@@ -62,6 +63,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       },
       () => {},
     );
+    // Safari 対策（#73）：画面の上の最初のクリック・キーで、先に音の出口を動かしておく
+    // （「再生」や試聴の 1 回目に、出口が動き出すのが間に合わず音が出ないのを防ぐ）
+    const unlockOnGesture = () => {
+      if (toneRef.current) unlockTone(toneRef.current);
+    };
+    window.addEventListener("pointerdown", unlockOnGesture, true);
+    window.addEventListener("keydown", unlockOnGesture, true);
     const unsubscribe = store.subscribe((s, prev) => {
       if (s.song !== prev.song || s.soloPart !== prev.soloPart || s.loop !== prev.loop) {
         playerRef.current?.update(inputOf(s));
@@ -69,6 +77,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     });
     return () => {
       mounted.current = false;
+      window.removeEventListener("pointerdown", unlockOnGesture, true);
+      window.removeEventListener("keydown", unlockOnGesture, true);
       unsubscribe();
       playerRef.current?.dispose();
       playerRef.current = null;
@@ -90,6 +100,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // 読み込み済みなら、押した操作の中ですぐ start する。まだなら読み込んでから（その場合 Safari では鳴らないことがある）
       const loaded = toneRef.current;
       if (loaded) {
+        // Safari 対策（#73）：await の前に、音の出口をすぐ動かし、無音を 1 つ鳴らす
+        unlockTone(loaded);
         await loaded.start();
       } else {
         toneRef.current = await import("tone");
