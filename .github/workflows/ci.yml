@@ -1,5 +1,5 @@
 # CI（16 の 6.2・6.3）：PR と main への push のたびに、Go と Next.js をチェックする
-# E2E は #50 で追加。デプロイ（deploy.yml）・OpenAPI の生成チェック・カバレッジの警告は S2 で足す
+# E2E は #50 で追加（本物の Go・DB を使う通しは #70）。デプロイ（deploy.yml）・OpenAPI の生成チェック・カバレッジの警告は S2 で足す
 name: CI
 
 on:
@@ -146,10 +146,56 @@ jobs:
     defaults:
       run:
         working-directory: frontend
+    # 本物の Go・DB を使う通しテスト（e2e/real-flow.spec.ts、#70）のための PostgreSQL。Go のジョブと同じ版
+    services:
+      postgres:
+        image: postgres:17.12-alpine3.25
+        env:
+          POSTGRES_USER: app
+          POSTGRES_DB: daw_e2e
+          # CI の中だけで使う使い捨ての値（秘密ではない）
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d daw_e2e"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # real-flow.spec.ts を動かす印と、Next.js の転送先・合言葉（CI の中だけの使い捨ての値。秘密ではない）
+      E2E_REAL_API: "1"
+      GO_API_URL: http://localhost:8080
+      PROXY_SHARED_SECRET: ci-only-proxy-secret-0123456789abcdef
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      # 手元と同じく APP_ENV=local で起動する（起動のときにマイグレーションも流れる）。ログは失敗したときに見られるよう残す
+      - name: Go の API を起動する
+        working-directory: backend
+        env:
+          APP_ENV: local
+          PORT: "8080"
+          DATABASE_URL: postgres://app:ci-only-password@localhost:5432/daw_e2e?sslmode=disable
+          APP_ORIGIN: http://localhost:3100
+          JWT_SIGNING_KEY: ci-only-jwt-signing-key-0123456789abcdef
+        run: |
+          go build -o "$RUNNER_TEMP/api" ./cmd/api
+          nohup "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -s -o /dev/null http://localhost:8080/; then exit 0; fi
+            sleep 1
+          done
+          echo "::error::Go の API が起動しませんでした"
+          cat "$RUNNER_TEMP/api.log"
+          exit 1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -171,6 +217,10 @@ jobs:
         run: npm run e2e
 
       # 失敗したときの画面の写真・トレースを残す（Actions の画面からダウンロードできる）
+      - name: 失敗したときは Go のログを出す
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/api.log" || true
+
       - name: 失敗したときの記録を残す
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -179,6 +229,7 @@ jobs:
           path: |
             frontend/playwright-report/
             frontend/test-results/
+            ${{ runner.temp }}/api.log
           retention-days: 7
 
   scripts:
