@@ -85,7 +85,7 @@ describe("LoginForm", () => {
     render(<LoginForm />);
     await fill();
     await userEvent.click(screen.getByRole("button", { name: "ログイン" }));
-    expect(screen.getByRole("button", { name: /ログイン/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "ログイン" })).toBeDisabled();
   });
 
   it("Google ボタンは押せない（#60 で作る）。新規登録へのリンクに next を引き継ぐ", () => {

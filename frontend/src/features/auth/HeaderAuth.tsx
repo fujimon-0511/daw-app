@@ -1,0 +1,103 @@
+"use client";
+// ヘッダーの中身（06 の 3.2、05 の 3.2）。サーバーで描く画面（S-01 など）でも、ログイン状態の部分だけはブラウザで確かめて出し分ける。
+// 確かめている間は灰色の仮の箱を出す（ログイン・新規登録が一瞬見えてから消える、ちらつきを防ぐ）
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { ApiError, type Me } from "@/lib/api/client";
+import { getMe, logout } from "./authApi";
+
+// pending：確かめ中、out：ログインしていない、in：ログイン中、unknown：サーバーの不調などで分からない
+type State = { status: "pending" } | { status: "out" } | { status: "in"; me: Me } | { status: "unknown" };
+
+export function HeaderAuth() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [state, setState] = useState<State>({ status: "pending" });
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  // 画面を移るたびに確かめ直す（ログイン・ログアウトの直後に表示が合うように）
+  useEffect(() => {
+    let cancelled = false;
+    getMe()
+      .then((me) => !cancelled && setState({ status: "in", me }))
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setState(err instanceof ApiError && err.status === 401 ? { status: "out" } : { status: "unknown" });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
+  async function onLogout() {
+    try {
+      await logout();
+    } catch {
+      // 失敗しても、画面はログアウトの形にしてトップへ移る
+    }
+    setMenuOpen(false);
+    setState({ status: "out" });
+    router.push("/");
+  }
+
+  const loggedIn = state.status === "in";
+  return (
+    <>
+      <Link href={loggedIn ? "/songs" : "/"} className="font-semibold">
+        ♪ 作曲支援アプリ
+      </Link>
+      {/* 学習（S-05）のリンクは、S-05 を作るときに足す */}
+      <nav aria-label="メイン" className="flex flex-1 items-center gap-4 pl-6 text-sm">
+        {state.status === "in" && (
+          <>
+            <Link href="/songs" className="underline-offset-2 hover:underline">
+              マイページ
+            </Link>
+            {state.me.isAdmin && (
+              <Link href="/admin" className="underline-offset-2 hover:underline">
+                管理者画面
+              </Link>
+            )}
+          </>
+        )}
+      </nav>
+      {state.status === "pending" && (
+        <div data-testid="header-auth-pending" className="h-8 w-40 rounded bg-zinc-200" aria-hidden />
+      )}
+      {state.status === "out" && (
+        <div className="flex items-center gap-2 text-sm">
+          <Link href="/login" className="rounded border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100">
+            ログイン
+          </Link>
+          <Link href="/signup" className="rounded bg-zinc-900 px-3 py-1.5 text-white hover:bg-zinc-700">
+            新規登録
+          </Link>
+        </div>
+      )}
+      {state.status === "in" && (
+        <div className="relative text-sm">
+          <button
+            type="button"
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            onClick={() => setMenuOpen((o) => !o)}
+            className="rounded border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
+          >
+            {state.me.displayName} ▼
+          </button>
+          {menuOpen && (
+            <div className="absolute right-0 z-10 mt-1 w-44 rounded border border-zinc-200 bg-white py-1 shadow">
+              <Link href="/settings" className="block px-3 py-2 hover:bg-zinc-100" onClick={() => setMenuOpen(false)}>
+                アカウント設定
+              </Link>
+              <button type="button" onClick={onLogout} className="block w-full px-3 py-2 text-left hover:bg-zinc-100">
+                ログアウト
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

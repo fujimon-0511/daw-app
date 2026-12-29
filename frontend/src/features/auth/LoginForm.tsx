@@ -1,0 +1,77 @@
+"use client";
+// S-06 ログイン（06 の 8.1）。ログインできたら戻り先（next。同じサイトの中だけ）かマイページへ「置き換え」で移る（05 の 3.1）
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { type FormEvent, useState } from "react";
+import { Button } from "@/components/Button";
+import { login } from "./authApi";
+import { AuthCard, FormMessage, GoogleButton, TextField } from "./fields";
+import { type FormError, toFormError } from "./messages";
+import { safeNext } from "./safeNext";
+
+export function LoginForm({ next }: { next?: string }) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<FormError>({ message: "", fields: {} });
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const fields: FormError["fields"] = {};
+    if (!email.trim()) fields.email = "メールアドレスを入力してください";
+    if (!password) fields.password = "パスワードを入力してください";
+    if (Object.keys(fields).length) {
+      setError({ message: "", fields });
+      return;
+    }
+    setBusy(true);
+    setError({ message: "", fields: {} });
+    try {
+      await login(email.trim(), password);
+      router.replace(safeNext(next));
+    } catch (err) {
+      setError(toFormError(err));
+      setBusy(false);
+    }
+  }
+
+  // 登録の画面へも戻り先を引き継ぐ
+  const signupHref = next ? `/signup?next=${encodeURIComponent(next)}` : "/signup";
+
+  return (
+    <AuthCard title="ログイン">
+      <GoogleButton label="Google でログイン" />
+      <form onSubmit={onSubmit} noValidate>
+        <FormMessage message={error.message} />
+        <TextField
+          label="メールアドレス"
+          type="email"
+          value={email}
+          onChange={setEmail}
+          error={error.fields.email}
+          autoComplete="email"
+        />
+        <TextField
+          label="パスワード"
+          type="password"
+          value={password}
+          onChange={setPassword}
+          error={error.fields.password}
+          autoComplete="current-password"
+        />
+        {/* パスワードを忘れたとき（S-09）は #61 で作る */}
+        <Button type="submit" disabled={busy} className="w-full">
+          ログイン
+        </Button>
+      </form>
+      <p className="mt-4 text-sm">
+        はじめての方は{" "}
+        <Link href={signupHref} className="underline">
+          新規登録
+        </Link>
+      </p>
+    </AuthCard>
+  );
+}

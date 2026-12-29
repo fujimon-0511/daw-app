@@ -63,7 +63,7 @@ test("新規登録 → ログアウト → 間違えたパスワード → ロ�
   await page.goto("/signup");
   await page.getByLabel("表示名").fill("たろう");
   await page.getByLabel("メールアドレス").fill("taro@example.com");
-  await page.getByLabel("パスワード").fill("password123");
+  await page.getByLabel("パスワード", { exact: true }).fill("password123");
   const submit = page.getByRole("button", { name: "登録する" });
   await expect(submit).toBeDisabled(); // 規約に同意するまで押せない
   await page.getByRole("checkbox").check();
@@ -85,14 +85,15 @@ test("新規登録 → ログアウト → 間違えたパスワード → ロ�
   // 間違えたパスワードではログインできず、文が出る
   await page.getByRole("link", { name: "ログイン", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
-  await page.getByLabel("メールアドレス").fill("taro@example.com");
-  await page.getByLabel("パスワード").fill("wrong-password");
+  await expect(page.getByRole("heading", { name: "ログイン" })).toBeVisible();
+  await page.locator("form:visible").getByLabel("メールアドレス").fill("taro@example.com");
+  await page.locator("form:visible").getByLabel("パスワード", { exact: true }).fill("wrong-password");
   await page.getByRole("button", { name: "ログイン", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("メールアドレスかパスワードが違います");
+  await expect(page.locator("form:visible").getByRole("alert")).toContainText("メールアドレスかパスワードが違います");
   await expect(page).toHaveURL(/\/login$/);
 
   // 正しければログインして、マイページへ
-  await page.getByLabel("パスワード").fill("password123");
+  await page.locator("form:visible").getByLabel("パスワード", { exact: true }).fill("password123");
   await page.getByRole("button", { name: "ログイン", exact: true }).click();
   await expect(page).toHaveURL(/\/songs$/);
   await expect(page.getByText("たろう さん、ようこそ")).toBeVisible();
@@ -103,15 +104,15 @@ test("ログインが要るページから来たら、ログイン後にその�
 
   await page.goto("/songs");
   await expect(page).toHaveURL(/\/login\?next=%2Fsongs$/);
-  await page.getByLabel("メールアドレス").fill("taro@example.com");
-  await page.getByLabel("パスワード").fill("password123");
+  await page.locator("form:visible").getByLabel("メールアドレス").fill("taro@example.com");
+  await page.locator("form:visible").getByLabel("パスワード", { exact: true }).fill("password123");
   await page.getByRole("button", { name: "ログイン", exact: true }).click();
   await expect(page).toHaveURL(/\/songs$/);
 
   await page.context().clearCookies();
   await page.goto("/login?next=%2F%2Fevil.example");
-  await page.getByLabel("メールアドレス").fill("taro@example.com");
-  await page.getByLabel("パスワード").fill("password123");
+  await page.locator("form:visible").getByLabel("メールアドレス").fill("taro@example.com");
+  await page.locator("form:visible").getByLabel("パスワード", { exact: true }).fill("password123");
   await page.getByRole("button", { name: "ログイン", exact: true }).click();
   await expect(page).toHaveURL(/localhost:3100\/songs$/);
 });
