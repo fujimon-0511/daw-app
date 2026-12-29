@@ -1,6 +1,6 @@
 // 曲の API（A-19〜A-21・A-24）の呼び出し口のテスト
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createSong, deleteSong, getSong, listSongs } from "./songs";
+import { createSong, deleteSong, getSong, listSongs, saveSongData } from "./songs";
 
 const summary = {
   id: "0193f6a2-0000-7000-8000-0000000000a1",
@@ -59,5 +59,18 @@ describe("曲の API", () => {
     await expect(deleteSong(summary.id)).resolves.toBeUndefined();
     expect(del.mock.calls[0][0]).toBe(`/api/v1/songs/${summary.id}`);
     expect(del.mock.calls[0][1].method).toBe("DELETE");
+  });
+
+  it("saveSongData は曲データと更新番号を PUT /api/v1/songs/{id}/data に送る（A-22）", async () => {
+    const fetch = stubFetch(Response.json({ revision: 4, updatedAt: "2026-12-29T01:00:00Z" }));
+
+    await expect(saveSongData(summary.id, { schemaVersion: 1 }, 3)).resolves.toEqual({
+      revision: 4,
+      updatedAt: "2026-12-29T01:00:00Z",
+    });
+
+    expect(fetch.mock.calls[0][0]).toBe(`/api/v1/songs/${summary.id}/data`);
+    expect(fetch.mock.calls[0][1].method).toBe("PUT");
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ data: { schemaVersion: 1 }, revision: 3 });
   });
 });
