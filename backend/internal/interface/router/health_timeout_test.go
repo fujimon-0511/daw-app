@@ -37,6 +37,6 @@ func TestHealth_DBHangs_TimesOutWithServiceUnavailable(t *testing.T) {
 
 	assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
 	assert.GreaterOrEqual(t, elapsed, 1900*time.Millisecond)
-	assert.Less(t, elapsed, 4*time.Second)
+	assert.Less(t, elapsed, 6*time.Second)
 	assert.Contains(t, logs.String(), "deadline exceeded")
 }

@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { SiteFooter, copyrightYears } from "./SiteFooter";
+import { copyrightYears } from "./CopyrightYears";
+import { SiteFooter } from "./SiteFooter";
 
 describe("copyrightYears", () => {
   it("始めた年のうちは 1 つだけ", () => {
@@ -20,6 +21,6 @@ describe("SiteFooter", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2028-03-01T12:00:00Z"));
     render(<SiteFooter />);
-    expect(screen.getByText(/© 2026–2028 作曲支援アプリ/)).toBeInTheDocument();
+    expect(screen.getByRole("contentinfo")).toHaveTextContent("© 2026–2028 作曲支援アプリ");
   });
 });
