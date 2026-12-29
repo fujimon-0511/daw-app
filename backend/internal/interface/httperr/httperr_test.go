@@ -3,14 +3,39 @@ package httperr
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/fujimon-0511/daw-app/backend/internal/domain/apperror"
 )
+
+// 回数の制限のときは、Retry-After に待つ秒数（切り上げ、1 秒以上）を入れる（13 の 5.2）
+func TestErrorHandler_RetryAfter(t *testing.T) {
+	tests := []struct {
+		wait time.Duration
+		want string
+	}{
+		{1500 * time.Millisecond, "2"},
+		{0, "1"},
+		{9*time.Minute + 30*time.Second, "570"},
+	}
+	for _, tt := range tests {
+		e := echo.New()
+		rec := httptest.NewRecorder()
+		c := e.NewContext(httptest.NewRequest(http.MethodGet, "/", nil), rec)
+
+		NewErrorHandler(slog.New(slog.DiscardHandler))(c, apperror.RateLimitedFor(tt.wait))
+
+		assert.Equal(t, http.StatusTooManyRequests, rec.Code)
+		assert.Equal(t, tt.want, rec.Header().Get(echo.HeaderRetryAfter), tt.wait.String())
+	}
+}
 
 func TestResolve_AppErrorKinds(t *testing.T) {
 	tests := []struct {

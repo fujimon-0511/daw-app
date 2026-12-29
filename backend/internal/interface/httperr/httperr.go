@@ -4,7 +4,9 @@ package httperr
 
 import (
 	"log/slog"
+	"math"
 	"net/http"
+	"strconv"
 
 	"github.com/labstack/echo/v5"
 
@@ -64,6 +66,15 @@ func Resolve(err error) (int, BodyError) {
 	return http.StatusInternalServerError, BodyError{Code: apperror.CodeInternal, Message: "予期しないエラーです"}
 }
 
+// retryAfterSeconds は、待つ時間を秒（切り上げ、1 秒以上）の文字列にする。
+func retryAfterSeconds(err error) string {
+	secs := int64(1)
+	if appErr, ok := apperror.As(err); ok && appErr.RetryAfter > 0 {
+		secs = int64(math.Ceil(appErr.RetryAfter.Seconds()))
+	}
+	return strconv.FormatInt(max(secs, 1), 10)
+}
+
 // NewErrorHandler は Echo の HTTPErrorHandler を作る。
 // 500・503 は ERROR でログに出す（4xx はアクセスログだけ。13 の 5.5）。
 func NewErrorHandler(logger *slog.Logger) echo.HTTPErrorHandler {
@@ -74,6 +85,10 @@ func NewErrorHandler(logger *slog.Logger) echo.HTTPErrorHandler {
 
 		status, body := Resolve(err)
 		body.RequestID = c.Response().Header().Get(echo.HeaderXRequestID)
+
+		if status == http.StatusTooManyRequests {
+			c.Response().Header().Set(echo.HeaderRetryAfter, retryAfterSeconds(err))
+		}
 
 		if status >= http.StatusInternalServerError {
 			logger.Error("request failed",
