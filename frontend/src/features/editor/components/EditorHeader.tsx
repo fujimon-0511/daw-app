@@ -1,5 +1,6 @@
 // S-03 の小さな専用ヘッダー（06 の 3.4・5.1 の ①）。高さ 44px
 import Link from "next/link";
+import { SaveIndicator } from "../save/SaveIndicator";
 import { MY_PAGE_HREF } from "./links";
 
 const smallButton =
@@ -13,8 +14,8 @@ export function EditorHeader({ title }: { title: string }) {
       </Link>
       {/* 押すと D-04 曲の設定（#13） */}
       <h1 className="text-base font-bold">{title}</h1>
-      {/* S1 は保存しない。保存の状態の出し分け（3.4）は S2 */}
-      <span className="text-sm text-zinc-500">保存しません（お試し版）</span>
+      {/* 保存の状態と保存ボタン（3.4）。保存の用意が無いお試しでは「保存しません」 */}
+      <SaveIndicator buttonClassName={smallButton} />
       <div className="ml-auto flex gap-2">
         {/* D-03・D-07・D-08 は後のスプリントで作る */}
         <button type="button" className={smallButton} disabled>

@@ -10,10 +10,16 @@ const router = { replace }; // 本物と同じく、毎回同じ物を返す
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/api/songs");
 // 編集画面そのものは編集の側のテストで確かめる。ここでは渡された中身だけ見る
+const captured = vi.hoisted(() => ({ props: null as null | Record<string, unknown> }));
 vi.mock("@/features/editor", () => ({
-  EditorScreen: ({ title, song }: { title: string; song?: { tempo: number } }) => (
-    <p>編集画面 {title} {song?.tempo}</p>
-  ),
+  EditorScreen: (props: { title: string; song?: { tempo: number } }) => {
+    captured.props = props;
+    return (
+      <p>
+        編集画面 {props.title} {props.song?.tempo}
+      </p>
+    );
+  },
 }));
 
 const api = vi.mocked(songsApi);
@@ -90,5 +96,25 @@ describe("SongEditorScreen", () => {
 
     expect(screen.queryByText(/前の人の曲/)).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("読み込み中");
+  });
+
+  it("保存の用意（更新番号・A-22 で保存・A-21 で読み直す）を編集画面へ渡す（#64）", async () => {
+    api.getSong.mockResolvedValue({ ...song(id, "夏の歌"), revision: 3 });
+    api.saveSongData.mockResolvedValue({ revision: 4, updatedAt: "2026-12-29T01:00:00Z" });
+    render(<SongEditorScreen id={id} />);
+    await screen.findByText(/編集画面 夏の歌/);
+
+    const persistence = captured.props?.persistence as {
+      revision: number;
+      save: (data: unknown, revision: number) => Promise<{ revision: number }>;
+      loadLatest: () => Promise<{ song: unknown; revision: number }>;
+    };
+    expect(persistence.revision).toBe(3);
+
+    await expect(persistence.save({ tempo: 90 }, 3)).resolves.toMatchObject({ revision: 4 });
+    expect(api.saveSongData).toHaveBeenCalledWith(id, { tempo: 90 }, 3);
+
+    api.getSong.mockResolvedValue({ ...song(id, "夏の歌"), revision: 7, data: { tempo: 80 } });
+    await expect(persistence.loadLatest()).resolves.toEqual({ song: { tempo: 80 }, revision: 7 });
   });
 });

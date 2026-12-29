@@ -1,5 +1,5 @@
 // 画面の E2E 用の、API の差し替え（Playwright の route）。
-// Go はまだ CI の E2E で起動していないので、ログイン中の自分の情報（A-12）と曲の API（A-19〜A-21・A-24）を
+// Go はまだ CI の E2E で起動していないので、ログイン中の自分の情報（A-12）と曲の API（A-19〜A-22・A-24）を
 // ブラウザの中で偽物に置きかえる（ログイン→保存の本物の E2E は #70）
 import type { Page } from "@playwright/test";
 
@@ -86,6 +86,31 @@ export async function mockApi(page: Page, initial: Array<{ title: string; data?:
       return route.fulfill({ status: 204 });
     }
     return route.fulfill({ json: song });
+  });
+  // 曲データの保存（A-22）。更新番号が古ければ 409 SONG_CONFLICT（details に今の番号）
+  await page.route("**/api/v1/songs/*/data", async (route) => {
+    const req = route.request();
+    const id = req.url().split("/").at(-2)!;
+    const song = api.songs.find((s) => s.id === id);
+    if (!song || req.method() !== "PUT") return route.fallback();
+    const body = req.postDataJSON() as { data: unknown; revision: number };
+    if (body.revision !== song.revision) {
+      return route.fulfill({
+        status: 409,
+        json: {
+          error: {
+            code: "SONG_CONFLICT",
+            message: "",
+            requestId: "e2e",
+            details: [{ field: "revision", reason: String(song.revision) }],
+          },
+        },
+      });
+    }
+    song.data = body.data;
+    song.revision++;
+    song.updatedAt = new Date().toISOString();
+    return route.fulfill({ json: { revision: song.revision, updatedAt: song.updatedAt } });
   });
   return api;
 }

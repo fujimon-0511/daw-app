@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { historyActionOf, isTextField, type KeyLike } from "./shortcuts";
+import { historyActionOf, isSaveShortcut, isTextField, type KeyLike } from "./shortcuts";
 
 const key = (k: string, mods: Partial<Omit<KeyLike, "key">> = {}): KeyLike => ({
   key: k,
@@ -56,5 +56,18 @@ describe("isTextField（入力欄ではブラウザの取り消しにまかせ�
     expect(isTextField(el('<input type="checkbox">'))).toBe(false);
     expect(isTextField(el('<input type="range">'))).toBe(false);
     expect(isTextField(null)).toBe(false);
+  });
+});
+
+describe("isSaveShortcut（Ctrl／Cmd+S で保存、#64）", () => {
+  it("Windows は Ctrl+S、Mac は Cmd+S。Shift・Alt つきや反対のキーでは保存しない", () => {
+    expect(isSaveShortcut(key("s", { ctrlKey: true }), false)).toBe(true);
+    expect(isSaveShortcut(key("S", { ctrlKey: true }), false)).toBe(true);
+    expect(isSaveShortcut(key("s", { metaKey: true }), true)).toBe(true);
+    expect(isSaveShortcut(key("s", { metaKey: true }), false)).toBe(false);
+    expect(isSaveShortcut(key("s", { ctrlKey: true }), true)).toBe(false);
+    expect(isSaveShortcut(key("s", { ctrlKey: true, shiftKey: true }), false)).toBe(false);
+    expect(isSaveShortcut(key("s", { ctrlKey: true, altKey: true }), false)).toBe(false);
+    expect(isSaveShortcut(key("s"), false)).toBe(false);
   });
 });
