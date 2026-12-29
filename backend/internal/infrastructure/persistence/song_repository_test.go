@@ -166,3 +166,82 @@ func TestSongRepository_LimitIsSafeUnderConcurrency(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, list, limit)
 }
+
+// 同じ更新番号で 2 つ同時に保存すると、1 つだけ成功する（03 の 4.2）
+func TestSongRepository_SaveDataConcurrentSameRevision(t *testing.T) {
+	_, repo := openSongDB(t)
+	ctx := context.Background()
+	require.NoError(t, repo.Create(ctx, newSong(songID(1), userA, "競合")))
+
+	const workers = 6
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	succeeded := 0
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _, ok, err := repo.SaveData(ctx, songID(1), userA, []byte(songData), 1)
+			assert.NoError(t, err)
+			if ok {
+				mu.Lock()
+				succeeded++
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	assert.Equal(t, 1, succeeded)
+	got, err := repo.Find(ctx, songID(1), userA)
+	require.NoError(t, err)
+	assert.Equal(t, 2, got.Revision, "番号は 1 回だけ増える")
+}
+
+// FindForUpdate は行をロックする：ほかのトランザクションの FindForUpdate は、終わるまで待たされる
+func TestSongRepository_FindForUpdateLocks(t *testing.T) {
+	db, repo := openSongDB(t)
+	tx := persistence.NewTransactor(db)
+	ctx := context.Background()
+	require.NoError(t, repo.Create(ctx, newSong(songID(1), userA, "ロック")))
+
+	locked := make(chan struct{})
+	release := make(chan struct{})
+	first := make(chan error, 1)
+	go func() {
+		first <- tx.WithinTx(ctx, func(ctx context.Context) error {
+			if _, err := repo.FindForUpdate(ctx, songID(1), userA); err != nil {
+				return err
+			}
+			close(locked)
+			<-release
+			return nil
+		})
+	}()
+	<-locked
+
+	secondDone := make(chan struct{})
+	go func() {
+		defer close(secondDone)
+		_ = tx.WithinTx(ctx, func(ctx context.Context) error {
+			_, err := repo.FindForUpdate(ctx, songID(1), userA)
+			return err
+		})
+	}()
+	select {
+	case <-secondDone:
+		t.Fatal("ロック中なのに 2 つめが先に進んだ")
+	case <-time.After(300 * time.Millisecond):
+	}
+	close(release)
+	require.NoError(t, <-first)
+	select {
+	case <-secondDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("ロックが外れても 2 つめが進まない")
+	}
+
+	// 他人の曲はロックの対象にもならない（見つからない）
+	got, err := repo.FindForUpdate(ctx, songID(1), userB)
+	require.NoError(t, err)
+	assert.Nil(t, got)
+}

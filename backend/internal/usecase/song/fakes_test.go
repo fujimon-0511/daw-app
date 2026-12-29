@@ -1,6 +1,7 @@
 package song_test
 
 import (
+	"errors"
 	"context"
 	"sort"
 	"time"
@@ -64,6 +65,14 @@ func (f *fakeSongs) Find(_ context.Context, id, userID string) (*song.Song, erro
 	return &c, nil
 }
 
+// FindForUpdate は、トランザクションの外から呼ばれたら失敗する（行をロックする意味がないため）。
+func (f *fakeSongs) FindForUpdate(ctx context.Context, id, userID string) (*song.Song, error) {
+	if ctx.Value(txMarker{}) == nil {
+		return nil, errors.New("FindForUpdate はトランザクションの中で呼ぶ")
+	}
+	return f.Find(ctx, id, userID)
+}
+
 func (f *fakeSongs) SaveData(_ context.Context, id, userID string, data []byte, revision int) (int, time.Time, bool, error) {
 	s := f.rows[id]
 	if s == nil || s.UserID != userID || s.Revision != revision {
@@ -96,4 +105,9 @@ func (f *fakeSongs) Delete(_ context.Context, id, userID string) (bool, error) {
 
 type fakeTx struct{}
 
-func (fakeTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error { return fn(ctx) }
+type txMarker struct{}
+
+// fakeTx は、fn に「トランザクションの中」の印を付けた ctx を渡す（FindForUpdate が外から呼ばれたら失敗させるため）。
+func (fakeTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	return fn(context.WithValue(ctx, txMarker{}, true))
+}
