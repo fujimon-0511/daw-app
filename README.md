@@ -52,6 +52,7 @@ daw-app/
 cp .env.example .env
 # 2. .env の POSTGRES_PASSWORD に、手元だけで使うパスワード（英数字）を入れる
 #    PROXY_SHARED_SECRET に、Next.js と Go の合言葉を入れる（例：openssl rand -base64 32 で作った値）
+#    JWT_SIGNING_KEY に、ログインのトークンの鍵を入れる（同じ作り方で、合言葉とは別の値）
 
 # 3. 起動する（初回はイメージの取得とビルドで数分かかる）
 docker compose up --build

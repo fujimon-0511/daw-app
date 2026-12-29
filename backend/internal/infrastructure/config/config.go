@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/url"
 	"strconv"
+	"strings"
 )
 
 // 環境の名前（APP_ENV）
@@ -20,6 +21,12 @@ const minSecretBytes = 32
 
 // 手元の Next.js の開発サーバーの URL（docker compose と同じ）
 const localAppOrigin = "http://localhost:3000"
+
+// 手元の規約の版の初期値。画面の frontend/src/features/legal/terms.ts の version と同じにする
+const localTermsVersion = "1.0"
+
+// 規約の版の長さの上限（03 の 4.1 の terms_version は varchar(20)）
+const maxTermsVersionLength = 20
 
 // Config はアプリの設定。
 type Config struct {
@@ -35,6 +42,12 @@ type Config struct {
 	AppOrigin string
 	// RL_*：レート制限の上限（13 の 7.1・7.2）
 	RateLimits RateLimits
+	// JWT_SIGNING_KEY：アクセストークンの署名の鍵（秘密。32 バイト以上。14 の 3.1）
+	JWTSigningKey []byte
+	// TERMS_VERSION：今の利用規約の版（03 の 4.1）。手元の初期値は 1.0
+	TermsVersion string
+	// ADMIN_EMAILS：管理者のメールアドレス（カンマ区切り。小文字にそろえて持つ。14 の 8.3）
+	AdminEmails []string
 }
 
 // RateLimits はレート制限の上限の回数。枠の長さは名前のとおりで、変えられない（13 の 7.1・7.2）。
@@ -90,6 +103,31 @@ func Load(getenv func(string) string) (*Config, error) {
 
 	if err := loadRateLimits(getenv, &cfg.RateLimits); err != nil {
 		return nil, err
+	}
+
+	jwtKey := getenv("JWT_SIGNING_KEY")
+	if len(jwtKey) < minSecretBytes {
+		return nil, fmt.Errorf("JWT_SIGNING_KEY に %d バイト以上のランダムな値を入れてください（openssl rand -base64 32 など）", minSecretBytes)
+	}
+	for _, s := range cfg.ProxySecrets {
+		if s == jwtKey {
+			return nil, fmt.Errorf("JWT_SIGNING_KEY は PROXY_SHARED_SECRET と別の値にしてください")
+		}
+	}
+	cfg.JWTSigningKey = []byte(jwtKey)
+
+	cfg.TermsVersion = getenv("TERMS_VERSION")
+	if cfg.TermsVersion == "" && !isProduction {
+		cfg.TermsVersion = localTermsVersion
+	}
+	if cfg.TermsVersion == "" || len(cfg.TermsVersion) > maxTermsVersionLength {
+		return nil, fmt.Errorf("TERMS_VERSION に今の利用規約の版（%d 文字まで。画面の terms.ts と同じ値）を入れてください", maxTermsVersionLength)
+	}
+
+	for _, e := range strings.Split(getenv("ADMIN_EMAILS"), ",") {
+		if e = strings.ToLower(strings.TrimSpace(e)); e != "" {
+			cfg.AdminEmails = append(cfg.AdminEmails, e)
+		}
 	}
 
 	return cfg, nil
