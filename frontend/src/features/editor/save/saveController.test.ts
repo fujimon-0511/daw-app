@@ -199,4 +199,52 @@ describe("createSaveController", () => {
     await vi.advanceTimersByTimeAsync(60000);
     expect(f.save).toHaveBeenCalledTimes(1);
   });
+
+  it("保存中に変えてから画面を離れても（saveNow → dispose）、終わったあとに残りを 1 回だけ送る", async () => {
+    const f = fakeSave();
+    const c = make(f.save);
+    c.change("a");
+    c.saveNow();
+    c.change("ab");
+    c.saveNow();
+    c.dispose();
+    f.pending[0].resolve(2);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.calls[1]).toEqual({ data: "ab", revision: 2 });
+    f.pending[1].resolve(3);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(f.save).toHaveBeenCalledTimes(2);
+  });
+
+  it("やり直しても直らない失敗（400・404・ログイン切れなど）は failed にして、自動ではやり直さない", async () => {
+    const f = fakeSave();
+    const c = make(f.save);
+    c.change("a");
+    c.saveNow();
+    f.pending[0].reject(new ApiError(404, "SONG_NOT_FOUND"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(c.getState().status).toBe("failed");
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(f.save).toHaveBeenCalledTimes(1);
+    expect(c.hasUnsavedChanges()).toBe(true);
+
+    c.saveNow(); // 保存ボタンでは送り直せる
+    expect(f.save).toHaveBeenCalledTimes(2);
+  });
+
+  it("429 はやり直す。保存の関数が投げても固まらない", async () => {
+    const c429 = make(() => Promise.reject(new ApiError(429, "RATE_LIMITED")));
+    c429.change("a");
+    c429.saveNow();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(c429.getState().status).toBe("error");
+
+    const c = make(() => {
+      throw new Error("こわれた");
+    });
+    c.change("a");
+    c.saveNow();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(c.getState().status).toBe("failed");
+  });
 });
