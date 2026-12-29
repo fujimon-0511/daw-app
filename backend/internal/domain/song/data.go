@@ -3,6 +3,7 @@ package song
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"regexp"
 	"sort"
@@ -172,8 +173,78 @@ func ValidateData(raw []byte) ([]byte, error) {
 	return out, nil
 }
 
+// 曲データの項目名（shared/song.schema.json と同じ）。Go の json は項目名の大文字小文字を区別しないので、
+// 読む前に、項目名がこのとおりか（大文字小文字まで）を確かめる（#112）。
+var (
+	songKeys  = map[string]bool{"schemaVersion": true, "tempo": true, "key": true, "timeSignature": true, "bars": true, "tracks": true}
+	keyKeys   = map[string]bool{"tonic": true, "mode": true}
+	timeKeys  = map[string]bool{"numerator": true, "denominator": true}
+	trackKeys = map[string]bool{"part": true, "instrument": true, "volume": true, "muted": true, "notes": true}
+	noteKeys  = map[string]bool{"id": true, "pitch": true, "start": true, "duration": true, "velocity": true}
+)
+
+// exactKeys は、raw が JSON のオブジェクトで、項目名がすべて allowed に（大文字小文字まで同じに）入っているかを見る。
+// オブジェクトでない値（null など）は、ここでは見ない（形のチェックは decode・shapeOK で行う）。
+func exactKeys(raw json.RawMessage, allowed map[string]bool) (map[string]json.RawMessage, bool) {
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return nil, true
+	}
+	for k := range m {
+		if !allowed[k] {
+			return nil, false
+		}
+	}
+	return m, true
+}
+
+// eachExactKeys は、raw が配列なら、その中のオブジェクトすべてを exactKeys で見る。
+func eachExactKeys(raw json.RawMessage, allowed map[string]bool) ([]map[string]json.RawMessage, bool) {
+	var items []json.RawMessage
+	if err := json.Unmarshal(raw, &items); err != nil {
+		return nil, true
+	}
+	out := make([]map[string]json.RawMessage, 0, len(items))
+	for _, item := range items {
+		m, ok := exactKeys(item, allowed)
+		if !ok {
+			return nil, false
+		}
+		out = append(out, m)
+	}
+	return out, true
+}
+
+// namesExact は、曲データの項目名がすべて仕様どおり（大文字小文字まで同じ）かを見る。
+func namesExact(raw []byte) bool {
+	top, ok := exactKeys(raw, songKeys)
+	if !ok {
+		return false
+	}
+	if _, ok := exactKeys(top["key"], keyKeys); !ok {
+		return false
+	}
+	if _, ok := exactKeys(top["timeSignature"], timeKeys); !ok {
+		return false
+	}
+	tracks, ok := eachExactKeys(top["tracks"], trackKeys)
+	if !ok {
+		return false
+	}
+	for _, t := range tracks {
+		if _, ok := eachExactKeys(t["notes"], noteKeys); !ok {
+			return false
+		}
+	}
+	return true
+}
+
 // decode は、知らない項目があれば失敗する形で JSON を読む。後ろに余計な文字があっても失敗にする。
+// 項目名の大文字小文字が違うときも失敗にする。
 func decode(raw []byte) (*data, error) {
+	if !namesExact(raw) {
+		return nil, errors.New("項目名が仕様と違う")
+	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	var d data
