@@ -41,5 +41,5 @@ test("新規登録して曲を作り、テンポを変えて保存すると、�
   // マイページに戻ると一覧に出ている
   await page.getByRole("link", { name: "← マイページ" }).click();
   await expect(page).toHaveURL(/\/songs$/);
-  await expect(page.getByText("通しの歌")).toBeVisible();
+  await expect(page.getByRole("link", { name: "通しの歌" })).toBeVisible();
 });

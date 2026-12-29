@@ -1,6 +1,6 @@
 // 画面の E2E 用の、API の差し替え（Playwright の route）。
 // Go はまだ CI の E2E で起動していないので、ログイン中の自分の情報（A-12）と曲の API（A-19〜A-22・A-24）を
-// ブラウザの中で偽物に置きかえる（ログイン→保存の本物の E2E は #70）
+// ブラウザの中で偽物に置きかえる（本物の Go を使う通しは real-flow.spec.ts）
 import type { Page } from "@playwright/test";
 
 export const me = {

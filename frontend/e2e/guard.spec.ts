@@ -1,5 +1,5 @@
 // ログインが要る画面の守り（05 の 4.7、#58）の通しテスト。
-// Go はまだ CI の E2E で起動していないので、API の返事は Playwright で差し替える（ログイン→保存の本物の E2E は #70）
+// Go はまだ CI の E2E で起動していないので、API の返事は Playwright で差し替える（本物の Go を使う通しは real-flow.spec.ts）
 import { expect, test } from "@playwright/test";
 
 const me = {

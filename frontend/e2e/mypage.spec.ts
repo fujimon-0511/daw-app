@@ -1,5 +1,5 @@
 // マイページ（S-02）の通しテスト（#63）：曲を作る → 編集画面で開く → 一覧に戻る → 消す。
-// Go はまだ E2E で起動していないので、API の返事は差し替える（api-mock.ts。本物の E2E は #70）
+// Go はまだ E2E で起動していないので、API の返事は差し替える（api-mock.ts。本物の Go を使う通しは real-flow.spec.ts）
 import { expect, test } from "@playwright/test";
 import { initialSongData, mockApi } from "./api-mock";
 

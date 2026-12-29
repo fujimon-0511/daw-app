@@ -33,10 +33,12 @@
 |---|---|---|---|
 | E-01 | `e2e/editor.spec.ts` | 編集画面を開く → 音符を置く → 再生 → 再生位置の線が動く → 停止で線が消える | #50 |
 | E-03 | `e2e/note-resize.spec.ts` | 16 分音符の右端に ↔ のカーソルが出る所が数 px ある → つかんで右へ動かすと右端が右へ移る | #74 |
-| E-02 | （これから） | ログイン → 打ち込み → 保存 → 開き直すと同じ曲 | #70 |
+| E-02 | `e2e/real-flow.spec.ts` | 本物の Go・DB で、新規登録 → 曲を作る → テンポを変えて保存 → 開き直すと同じ曲 → マイページの一覧に出る | #70 |
+| E-04 | `e2e/save.spec.ts` | 自動保存 → 開き直すと同じ。Ctrl+S → ほかの画面が先に保存 → D-05 → 上書き | #64・#65 |
 
 ### 2.2 テストを足すとき
 
 1. `frontend/e2e/` に `〇〇.spec.ts` を作る（1 つの流れを 1 本にする）
 2. 2.1 の表に 1 行足す
-3. ログイン・保存のように Go と DB が要るテストを足すときは、ci.yml の E2E ジョブで PostgreSQL・Mailpit・Go を起動し、マイグレーションとテストデータ（03 の 9章）を入れてから流す（16 の 6.2）
+3. ログイン・保存のように Go と DB が要るテストは、`test.skip(!process.env.E2E_REAL_API)` を付けて API を差し替えずに書く。CI の E2E ジョブは PostgreSQL を用意し、Go を `APP_ENV=local`（起動時にマイグレーション）で起動してから、`E2E_REAL_API=1` で流す（#70）。メールの確認が要るテストを足すときは Mailpit も起動する
+4. 手元で本物の E2E を流すときは、DB と Go（`APP_ORIGIN=http://localhost:3100`）を起動し、`E2E_REAL_API=1`・`GO_API_URL`・`PROXY_SHARED_SECRET`（Go と同じ値）を付けて `npm run e2e`
