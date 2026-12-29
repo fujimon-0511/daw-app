@@ -44,6 +44,20 @@ func TestRefresh_Rotates(t *testing.T) {
 	assert.Equal(t, 2, e.tokens.familyCount(s.SessionID))
 }
 
+// 使用済みにすることと新しいトークンの保存は、1 つのトランザクションで行う
+// （保存に失敗したときに、古いトークンだけ使用済みになってログアウトされないように）
+func TestRefresh_MarkAndIssueInOneTx(t *testing.T) {
+	e := newEnv(t)
+	seedUser(t, e, nil)
+	first := login(t, e)
+
+	_, err := e.svc.Refresh(context.Background(), first.Session.RefreshToken)
+
+	require.NoError(t, err)
+	assert.True(t, e.tokens.markedInTx, "使用済みにするのはトランザクションの中")
+	assert.True(t, e.tokens.createdInTx, "新しいトークンの保存もトランザクションの中")
+}
+
 // 使ってから 10 秒以内の再利用は、2 つのタブがほぼ同時に更新しただけとみなす（新しいトークンは出さない）
 func TestRefresh_GracePeriod(t *testing.T) {
 	e := newEnv(t)

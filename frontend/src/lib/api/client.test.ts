@@ -74,6 +74,30 @@ describe("api.request", () => {
     expect(err.needsLogin).toBe(true);
   });
 
+  it("更新がサーバーの不調（500）なら、ログインし直しにはしない", async () => {
+    const f = fakeFetch({
+      "/api/v1/me": [unauthenticated],
+      "/api/v1/auth/refresh": [() => json(500, { error: { code: "INTERNAL", message: "", requestId: "r3" } })],
+    });
+
+    const err = await fail(createApiClient(f.impl).request("/me"));
+
+    expect(err.status).toBe(500);
+    expect(err.needsLogin).toBe(false);
+    expect(err.requestId).toBe("r3");
+  });
+
+  it("更新が通信の失敗なら、ログインし直しにはしない", async () => {
+    const f = fakeFetch({
+      "/api/v1/me": [unauthenticated],
+      "/api/v1/auth/refresh": [() => Promise.reject(new TypeError("Failed to fetch"))],
+    });
+
+    const err = await fail(createApiClient(f.impl).request("/me"));
+
+    expect(err).toBeInstanceOf(TypeError);
+  });
+
   it("やり直しても 401 なら、もう更新しない（無限に繰り返さない）", async () => {
     const f = fakeFetch({
       "/api/v1/me": [unauthenticated, unauthenticated],

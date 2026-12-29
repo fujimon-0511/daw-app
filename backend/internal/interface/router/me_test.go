@@ -3,6 +3,7 @@ package router
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -167,4 +168,15 @@ func TestRefresh_Invalid(t *testing.T) {
 	require.NotNil(t, c)
 	assert.Less(t, c.MaxAge, 0)
 	require.NotNil(t, cookieByName(rec, "__Secure-refresh"))
+}
+
+// サーバーの不調（500）では Cookie を消さない（一時的な不調でログアウトさせない）
+func TestRefresh_ServerErrorKeepsCookies(t *testing.T) {
+	svc := &fakeAuth{err: errors.New("db down")}
+	e, _ := newAuthServer(t, svc, true)
+
+	rec := request(e, http.MethodPost, "/api/v1/auth/refresh", "", &http.Cookie{Name: "__Secure-refresh", Value: "old-refresh"})
+
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
+	assert.Empty(t, rec.Result().Cookies())
 }
