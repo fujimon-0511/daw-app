@@ -49,6 +49,8 @@ async function installFakeApi(page: Page, init: Partial<Fake> = {}): Promise<Fak
     fake.loggedIn = false;
     return route.fulfill({ status: 204 });
   });
+  // マイページ（#63）が読む曲の一覧。曲は無い状態にする
+  await page.route("**/api/v1/songs", (route) => route.fulfill({ json: { songs: [], maxSongs: 50 } }));
   await page.route("**/api/v1/me/terms-agreement", (route) => {
     record("terms", route.request().postDataJSON());
     fake.termsAgreed = true;
@@ -70,7 +72,7 @@ test("新規登録 → ログアウト → 間違えたパスワード → ロ�
   await submit.click();
 
   await expect(page).toHaveURL(/\/songs$/);
-  await expect(page.getByText("たろう さん、ようこそ")).toBeVisible();
+  await expect(page.getByText("まだ曲がありません")).toBeVisible(); // マイページ（#63）が開く
   expect(fake.calls.register).toEqual([
     { email: "taro@example.com", password: "password123", displayName: "たろう", termsVersion: "1.0" },
   ]);
@@ -96,7 +98,7 @@ test("新規登録 → ログアウト → 間違えたパスワード → ロ�
   await page.locator("form:visible").getByLabel("パスワード", { exact: true }).fill("password123");
   await page.getByRole("button", { name: "ログイン", exact: true }).click();
   await expect(page).toHaveURL(/\/songs$/);
-  await expect(page.getByText("たろう さん、ようこそ")).toBeVisible();
+  await expect(page.getByText("まだ曲がありません")).toBeVisible(); // マイページ（#63）が開く
 });
 
 test("ログインが要るページから来たら、ログイン後にそのページへ戻る。ほかのサイトへは飛ばない", async ({ page }) => {
@@ -128,6 +130,6 @@ test("規約に同意していない人は、同意するまで先へ進めな�
   await agree.click();
 
   await expect(page).toHaveURL(/\/songs$/);
-  await expect(page.getByText("たろう さん、ようこそ")).toBeVisible();
+  await expect(page.getByText("まだ曲がありません")).toBeVisible(); // マイページ（#63）が開く
   expect(fake.calls.terms).toEqual([{ termsVersion: "1.0" }]);
 });
