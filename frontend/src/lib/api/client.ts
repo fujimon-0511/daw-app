@@ -53,12 +53,18 @@ export function createApiClient(fetchImpl: typeof fetch = (...args) => fetch(...
     });
   }
 
-  /** アクセストークンを更新する。同時に呼ばれたら、最初の 1 回の結果を皆で待つ */
+  /**
+   * アクセストークンを更新する。同時に呼ばれたら、最初の 1 回の結果を皆で待つ。
+   * 401 なら false（ログインし直し）。サーバーの不調や通信の失敗は、そのエラーを投げる
+   */
   function refresh(): Promise<boolean> {
     if (!refreshing) {
       refreshing = send("/auth/refresh", { method: "POST" })
-        .then((res) => res.ok)
-        .catch(() => false)
+        .then(async (res) => {
+          if (res.ok) return true;
+          if (res.status === 401) return false;
+          throw await toApiError(res);
+        })
         .finally(() => {
           refreshing = null;
         });

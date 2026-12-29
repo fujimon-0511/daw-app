@@ -1,11 +1,14 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 
+	"github.com/fujimon-0511/daw-app/backend/internal/domain/apperror"
+	"github.com/fujimon-0511/daw-app/backend/internal/domain/user"
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/middleware"
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/openapi"
 	"github.com/fujimon-0511/daw-app/backend/internal/usecase/auth"
@@ -13,10 +16,14 @@ import (
 
 // Refresh は A-03：更新用トークンを取り替える（14 の 3.3）。
 // 更新できなければ 401 REFRESH_INVALID と一緒に Cookie を消す。
+// サーバーの不調（500 など）では Cookie を消さない（一時的な不調でログアウトさせない）。
 func (h *Auth) Refresh(c *echo.Context) error {
 	res, err := h.svc.Refresh(c.Request().Context(), h.cookies.RefreshToken(c))
 	if err != nil {
-		h.cookies.ClearSession(c)
+		var ae *apperror.Error
+		if errors.As(err, &ae) && ae.Code == user.CodeRefreshInvalid {
+			h.cookies.ClearSession(c)
+		}
 		return err
 	}
 	if res.Refreshed {

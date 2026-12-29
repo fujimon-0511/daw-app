@@ -40,22 +40,33 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (*RefreshRes
 	if row.UsedAt != nil {
 		return s.reused(ctx, row.UserID, row.FamilyID, *row.UsedAt, now)
 	}
-	won, err := s.d.Tokens.MarkUsed(ctx, row.ID, now)
+	// 使用済みにすることと新しいトークンの保存は 1 つのトランザクションで行う。
+	// 保存に失敗したら使用済みも取り消され、同じトークンでやり直せる。
+	// 行のロックで、同時に来たログアウト（家族ごと削除）とも順番がそろう
+	var session Session
+	won := false
+	err = s.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		var err error
+		won, err = s.d.Tokens.MarkUsed(ctx, row.ID, now)
+		if err != nil {
+			return fmt.Errorf("更新用トークンを使用済みにする: %w", err)
+		}
+		if !won {
+			return nil
+		}
+		session, err = s.issueInFamily(ctx, row.UserID, row.FamilyID, now)
+		return err
+	})
 	if err != nil {
-		return nil, fmt.Errorf("更新用トークンを使用済みにする: %w", err)
+		return nil, err
 	}
 	if !won {
 		// ほぼ同時に来たほかの呼び出しが先に使った（今使ったばかりなので猶予の中）
 		return &RefreshResult{Refreshed: false}, nil
 	}
 
-	// その人の期限切れの行も消す（03 の 4.4）。失敗しても更新はできるので続ける
+	// その人の期限切れの行も消す（03 の 4.4）。失敗しても更新はできたので続ける
 	_ = s.d.Tokens.DeleteExpired(ctx, row.UserID, now)
-
-	session, err := s.issueInFamily(ctx, row.UserID, row.FamilyID, now)
-	if err != nil {
-		return nil, err
-	}
 	return &RefreshResult{Refreshed: true, Session: session}, nil
 }
 
@@ -68,7 +79,7 @@ func (s *Service) reused(ctx context.Context, userID, familyID string, usedAt, n
 		return nil, fmt.Errorf("盗まれた疑いの家族の削除: %w", err)
 	}
 	// セキュリティに関わるので WARN（13 の 5.5）。トークンは出さない
-	s.logger().WarnContext(ctx, "refresh token reused", slog.String("user_id", userID))
+	s.logger().WarnContext(ctx, "refresh token reused", slog.String("user_id", userID), slog.String("family_id", familyID))
 	return nil, apperror.Unauthenticated(user.CodeRefreshInvalid)
 }
 
