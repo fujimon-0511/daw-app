@@ -93,7 +93,7 @@ func (r *SongRepository) FindForUpdate(ctx context.Context, id, userID string) (
 func (r *SongRepository) find(ctx context.Context, id, userID, lock string) (*song.Song, error) {
 	var rows []songRow
 	err := r.db.conn(ctx).Raw(`SELECT id, user_id, title, description, data::text AS data, revision, is_public, published_at, created_at, updated_at
-		FROM songs WHERE id = ? AND user_id = ?` + lock, id, userID).Scan(&rows).Error
+		FROM songs WHERE id = ? AND user_id = ?`+lock, id, userID).Scan(&rows).Error
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
