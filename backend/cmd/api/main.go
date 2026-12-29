@@ -11,11 +11,13 @@ import (
 
 	"github.com/labstack/echo/v5"
 
+	authinfra "github.com/fujimon-0511/daw-app/backend/internal/infrastructure/auth"
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/config"
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/logging"
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/persistence"
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/ratelimit"
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/router"
+	authuc "github.com/fujimon-0511/daw-app/backend/internal/usecase/auth"
 )
 
 func main() {
@@ -52,8 +54,30 @@ func run() error {
 	}
 	defer func() { _ = db.Close() }()
 
+	jwt := authinfra.NewJWT(cfg.JWTSigningKey, authuc.AccessTokenTTL)
+	authSvc := authuc.NewService(authuc.Deps{
+		Users:   persistence.NewUserRepository(db),
+		Tokens:  persistence.NewRefreshTokenRepository(db),
+		Tx:      persistence.NewTransactor(db),
+		Hasher:  authinfra.NewBcrypt(authinfra.DefaultBcryptCost),
+		Issuer:  jwt,
+		Limiter: ratelimit.NewDB(db.Gorm(), time.Now),
+		Logger:  logger,
+	}, authuc.Config{
+		TermsVersion: cfg.TermsVersion,
+		AdminEmails:  cfg.AdminEmails,
+		Limits: authuc.Limits{
+			LoginIPPerMin:      cfg.RateLimits.LoginIPPerMin,
+			LoginEmailPer15Min: cfg.RateLimits.LoginEmailPer15Min,
+			RegisterIPPerHour:  cfg.RateLimits.RegisterIPPerHour,
+		},
+	})
+
 	e := router.New(logger, router.Deps{
 		DB:             db,
+		Auth:           authSvc,
+		AccessVerifier: jwt,
+		CookieSecure:   cfg.AppEnv == config.EnvProduction,
 		GeneralLimiter: ratelimit.NewMemory(cfg.RateLimits.GeneralPerMin, time.Now),
 		ProxySecrets:   cfg.ProxySecrets,
 		AppOrigin:      cfg.AppOrigin,

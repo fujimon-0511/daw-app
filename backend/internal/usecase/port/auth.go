@@ -1,0 +1,82 @@
+package port
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/fujimon-0511/daw-app/backend/internal/domain/user"
+)
+
+// ErrDuplicate は、一意であるべき値（メールアドレスなど）がもうあるときのエラー。
+var ErrDuplicate = errors.New("すでにある値です")
+
+// UserRepository は users の読み書き（03 の 4.1）。実装は infrastructure/persistence。
+// 見つからないときは (nil, nil) を返す。
+type UserRepository interface {
+	FindByEmail(ctx context.Context, email string) (*user.User, error)
+	FindByID(ctx context.Context, id string) (*user.User, error)
+	// LockByEmail は、トランザクションの中で行をロックして読む（14 の 4.5：数えた直後に曲が作られないように）。
+	LockByEmail(ctx context.Context, email string) (*user.User, error)
+	// Create は作る。同じメールアドレスがあれば ErrDuplicate。
+	Create(ctx context.Context, u *user.User) error
+	Delete(ctx context.Context, id string) error
+	// CountSongs は、その人の曲の数（トランザクションの中で呼ぶ）。
+	CountSongs(ctx context.Context, userID string) (int64, error)
+	UpdateDisplayName(ctx context.Context, id, displayName string) error
+}
+
+// RefreshToken は更新用トークンの 1 行（03 の 4.4）。トークンそのものは持たず、SHA-256 のハッシュだけ。
+type RefreshToken struct {
+	ID        string
+	UserID    string
+	TokenHash string // 16 進数 64 文字
+	FamilyID  string // ログインのたびに新しく作り、取り替えで引き継ぐ番号（JWT の sid）
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+}
+
+// RefreshTokenRepository は refresh_tokens の読み書き。
+type RefreshTokenRepository interface {
+	Create(ctx context.Context, t RefreshToken) error
+	// FindByHash は、ハッシュで探す。無ければ (nil, nil)。
+	FindByHash(ctx context.Context, hash string) (*RefreshToken, error)
+	// MarkUsed は、まだ使っていなければ使用済みにして true。すでに使用済み（同時に来たほかの呼び出しが先）なら false。
+	MarkUsed(ctx context.Context, id string, at time.Time) (bool, error)
+	// DeleteFamily は、その人のその家族の行をすべて消す（ログアウト・盗まれた疑い）。
+	DeleteFamily(ctx context.Context, userID, familyID string) error
+	// DeleteExpired は、その人の期限切れの行を消す。
+	DeleteExpired(ctx context.Context, userID string, now time.Time) error
+}
+
+// Transactor は、いくつかの読み書きを 1 つのトランザクションにまとめる。
+// fn の中では、渡された ctx をリポジトリに渡すと同じトランザクションで動く。fn がエラーを返すと全部取り消す。
+type Transactor interface {
+	WithinTx(ctx context.Context, fn func(ctx context.Context) error) error
+}
+
+// PasswordHasher はパスワードのハッシュ化（bcrypt。14 の 6.1）。
+type PasswordHasher interface {
+	Hash(password string) (string, error)
+	// Compare は、パスワードがハッシュと合うか。
+	Compare(hash, password string) bool
+	// DummyCompare は、アカウントが無いときにも同じだけ時間をかけるための計算（結果は使わない）。
+	DummyCompare(password string)
+}
+
+// AccessClaims はアクセストークン（JWT）の中身（14 の 3.1）。
+type AccessClaims struct {
+	UserID    string // sub
+	SessionID string // sid（更新用トークンの家族の番号）
+	IssuedAt  time.Time
+	ExpiresAt time.Time
+}
+
+// AccessTokenIssuer はアクセストークン（JWT）を作り、確かめる。
+type AccessTokenIssuer interface {
+	Issue(userID, sessionID string, now time.Time) (string, error)
+	// Verify は署名と期限を確かめる。
+	Verify(token string, now time.Time) (AccessClaims, error)
+	// VerifyIgnoringExpiry は署名だけを確かめる（ログアウトで期限切れでも sid を読むため。14 の 3.4）。
+	VerifyIgnoringExpiry(token string) (AccessClaims, error)
+}
