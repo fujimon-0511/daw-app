@@ -1,4 +1,4 @@
-// キー操作の判定（F-21 の一部、#14）。元に戻す・やり直しだけ
+// キー操作の判定（F-21 の一部、#14）。元に戻す・やり直し・保存（#64）
 
 /** 判定に使うキーの情報（KeyboardEvent の一部） */
 export type KeyLike = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">;
@@ -14,6 +14,12 @@ export function historyActionOf(e: KeyLike, isMac: boolean): "undo" | "redo" | n
   if (key === "z") return e.shiftKey ? "redo" : "undo";
   if (key === "y" && !e.shiftKey) return "redo";
   return null;
+}
+
+/** 保存（Ctrl+S、Mac は Cmd+S）か。Shift・Alt も押しているときは違う */
+export function isSaveShortcut(e: KeyLike, isMac: boolean): boolean {
+  const mod = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+  return mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s";
 }
 
 /** Mac（Cmd を使う機械）か */

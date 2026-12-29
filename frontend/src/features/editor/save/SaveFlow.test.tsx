@@ -6,6 +6,12 @@ import { createInitialSong, type Song } from "@/lib/song";
 import { EditorScreen } from "../components/EditorScreen";
 import type { SongPersistence } from "./SaveProvider";
 
+// 本物の Tone はブラウザの音声を使うので、偽物に差しかえる（中身は audio/toneForTest.ts）
+vi.mock("tone", async () => {
+  const { createToneForTest } = await import("../audio/toneForTest");
+  return createToneForTest().tone;
+});
+
 beforeEach(() => {
   // 1280px の画面（編集できる幅）
   vi.stubGlobal("matchMedia", () => ({
@@ -116,6 +122,7 @@ describe("編集画面の保存", () => {
   it("保存に失敗したら「⚠ 保存できていません」、通信が切れたら「⚠ オフライン」と出す", async () => {
     const save = vi
       .fn()
+      .mockResolvedValue({ revision: 2 })
       .mockRejectedValueOnce(new ApiError(500, "INTERNAL_ERROR"))
       .mockRejectedValueOnce(new TypeError("Failed to fetch"));
     setup({ save });

@@ -1,12 +1,12 @@
 "use client";
 // S-03 を /songs/{id} で開く入口。曲を読んで（A-21）編集画面へ渡す。
-// 自分の曲でない・無い曲は、どちらも 404（あることを教えない。14 の 8.2）。保存は #64・#65
+// 自分の曲でない・無い曲は、どちらも 404（あることを教えない。14 の 8.2）。保存（A-22）の手段も渡す（#64・#65）
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { EditorScreen } from "@/features/editor";
+import { EditorScreen, type SongPersistence } from "@/features/editor";
 import { ApiError } from "@/lib/api/client";
-import { getSong, type Song as ApiSong } from "@/lib/api/songs";
+import { getSong, saveSongData, type Song as ApiSong } from "@/lib/api/songs";
 import type { Song } from "@/lib/song";
 
 // どの曲 id の結果かを一緒に持つ。id が変わったら、前の結果は使わず読み込み中として扱う
@@ -74,6 +74,25 @@ export function SongEditorScreen({ id }: { id: string }) {
       );
     case "ready":
       // 曲データの形は Go が V-01〜V-09 で確かめて保存したもの。key で、曲が変わったら編集画面の状態を作り直す
-      return <EditorScreen key={state.song.id} title={state.song.title} song={state.song.data as unknown as Song} />;
+      return (
+        <EditorScreen
+          key={state.song.id}
+          title={state.song.title}
+          song={state.song.data as unknown as Song}
+          persistence={persistenceFor(state.song)}
+        />
+      );
   }
+}
+
+/** 曲を保存する手段（A-22 で保存、A-21 で読み込み直す） */
+function persistenceFor(song: ApiSong): SongPersistence {
+  return {
+    revision: song.revision,
+    save: (data, revision) => saveSongData(song.id, data as unknown as Record<string, unknown>, revision),
+    loadLatest: async () => {
+      const latest = await getSong(song.id);
+      return { song: latest.data as unknown as Song, revision: latest.revision };
+    },
+  };
 }
