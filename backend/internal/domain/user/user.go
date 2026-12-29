@@ -17,6 +17,7 @@ const (
 	CodeInvalidCredentials   = "INVALID_CREDENTIALS"
 	CodeRefreshInvalid       = "REFRESH_INVALID"
 	CodeTermsNotAgreed       = "TERMS_NOT_AGREED"
+	CodeEmailNotVerified     = "EMAIL_NOT_VERIFIED"
 )
 
 // 入力の決まり（13 の 6章、14 の 6.1、03 の 4.1）

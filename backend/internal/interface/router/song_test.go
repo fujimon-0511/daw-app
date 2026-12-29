@@ -77,6 +77,7 @@ func newSongServer(svc *fakeSongs) *echo.Echo {
 		DB:             &fakeDB{},
 		GeneralLimiter: ratelimit.NewMemory(1000, time.Now),
 		Songs:          svc,
+		CookieSecure:   true,
 		AccessVerifier: testJWT,
 		ProxySecrets:   []string{testProxySecret},
 		AppOrigin:      testAppOrigin,

@@ -107,6 +107,62 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/songs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A-19 自分の曲の一覧（曲データは含めない）と、曲数の上限 */
+        get: operations["listSongs"];
+        put?: never;
+        /** A-20 曲を作る（曲名・最初の曲データ） */
+        post: operations["createSong"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/songs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["SongId"];
+            };
+            cookie?: never;
+        };
+        /** A-21 曲を 1 つ読む（曲データ・更新番号を含む） */
+        get: operations["getSong"];
+        put?: never;
+        post?: never;
+        /** A-24 曲を消す */
+        delete: operations["deleteSong"];
+        options?: never;
+        head?: never;
+        /** A-23 曲名・説明・公開／非公開を変える（更新番号は使わない・増やさない） */
+        patch: operations["updateSong"];
+        trace?: never;
+    };
+    "/songs/{id}/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** A-22 曲データを保存する（更新番号を一緒に送る） */
+        put: operations["saveSongData"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -179,6 +235,65 @@ export interface components {
             /** @description REQUIRED・TOO_LONG・TOO_SHORT・INVALID_FORMAT など */
             reason: string;
         };
+        /** @description 曲の基本の情報（曲データは含まない） */
+        SongSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @description 1〜50 文字 */
+            title: string;
+            /** @description 0〜200 文字 */
+            description: string;
+            isPublic: boolean;
+            /**
+             * Format: date-time
+             * @description 公開にした日時。非公開なら null
+             */
+            publishedAt: string | null;
+            /** @description 更新番号（曲データを保存するたびに 1 増える） */
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description 曲 1 つ（曲データを含む）。曲データの形は shared/song.schema.json（01 曲データ） */
+        Song: components["schemas"]["SongSummary"] & {
+            data: {
+                [key: string]: unknown;
+            };
+        };
+        SongList: {
+            songs: components["schemas"]["SongSummary"][];
+            /** @description 1 人が持てる曲数の上限（MAX_SONGS_PER_USER。初期値 50） */
+            maxSongs: number;
+        };
+        CreateSongRequest: {
+            /** @description 1〜50 文字（前後の空白は取る） */
+            title: string;
+            /** @description 最初の曲データ（01 の 4.8 の初期データなど）。V-01〜V-09 で確かめる */
+            data: {
+                [key: string]: unknown;
+            };
+        };
+        SaveSongDataRequest: {
+            /** @description 曲データ全体（丸ごと置き換える）。保存前に音符を start → pitch の順に並べ直す */
+            data: {
+                [key: string]: unknown;
+            };
+            /** @description 読み込んだときの更新番号 */
+            revision: number;
+        };
+        SaveSongDataResponse: {
+            revision: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description 送った項目だけ変える（1 つは必要）。公開にするにはメール確認が必要（EMAIL_NOT_VERIFIED） */
+        UpdateSongRequest: {
+            title?: string;
+            description?: string;
+            isPublic?: boolean;
+        };
     };
     responses: {
         /** @description エラー（13 の 5.1） */
@@ -191,7 +306,9 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        SongId: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -397,6 +514,278 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+        };
+    };
+    listSongs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 更新が新しい順。ページ分けはしない（1 人 50 曲まで） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SongList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            /** @description TERMS_NOT_AGREED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createSong: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSongRequest"];
+            };
+        };
+        responses: {
+            /** @description 作った曲（更新番号は 1） */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Song"];
+                };
+            };
+            /** @description VALIDATION_ERROR（曲名、曲データ V-01〜V-09。details の reason に V-番号）・SONG_LIMIT_EXCEEDED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Error"];
+            /** @description TERMS_NOT_AGREED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            413: components["responses"]["Error"];
+        };
+    };
+    getSong: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["SongId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 曲 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Song"];
+                };
+            };
+            401: components["responses"]["Error"];
+            /** @description TERMS_NOT_AGREED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SONG_NOT_FOUND（ほかの人の曲も同じ。あることを教えない） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteSong: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["SongId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 消した */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            /** @description TERMS_NOT_AGREED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SONG_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateSong: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["SongId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSongRequest"];
+            };
+        };
+        responses: {
+            /** @description 変えたあとの曲（曲データは含めない） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SongSummary"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Error"];
+            /** @description TERMS_NOT_AGREED・EMAIL_NOT_VERIFIED（公開にするとき） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SONG_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    saveSongData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["SongId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSongDataRequest"];
+            };
+        };
+        responses: {
+            /** @description 保存した。新しい更新番号と更新日時だけ返す */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveSongDataResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR（曲データ V-01〜V-09） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Error"];
+            /** @description TERMS_NOT_AGREED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SONG_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SONG_CONFLICT（別の画面が先に保存した）。details に field=revision、reason=今の更新番号 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            413: components["responses"]["Error"];
         };
     };
 }

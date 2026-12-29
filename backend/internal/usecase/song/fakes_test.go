@@ -24,7 +24,9 @@ type fakeSongs struct {
 	clock time.Time
 }
 
-func newFakeSongs() *fakeSongs { return &fakeSongs{rows: map[string]*song.Song{}, clock: time.Unix(1000, 0)} }
+func newFakeSongs() *fakeSongs {
+	return &fakeSongs{rows: map[string]*song.Song{}, clock: time.Unix(1000, 0)}
+}
 
 func (f *fakeSongs) List(_ context.Context, userID string) ([]*song.Song, error) {
 	var out []*song.Song

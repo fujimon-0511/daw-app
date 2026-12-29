@@ -42,8 +42,8 @@ func newEnv(t *testing.T, max int) *env {
 	old := "0.9"
 	e := &env{songs: newFakeSongs(), now: now}
 	e.users = &fakeUsers{byID: map[string]*user.User{
-		alice: {ID: alice, TermsVersion: &agreed, TermsAgreedAt: &now, EmailVerifiedAt: &verifiedAt},
-		bob:   {ID: bob, TermsVersion: &agreed, TermsAgreedAt: &now, EmailVerifiedAt: &verifiedAt},
+		alice:        {ID: alice, TermsVersion: &agreed, TermsAgreedAt: &now, EmailVerifiedAt: &verifiedAt},
+		bob:          {ID: bob, TermsVersion: &agreed, TermsAgreedAt: &now, EmailVerifiedAt: &verifiedAt},
 		"unverified": {ID: "unverified", TermsVersion: &agreed, TermsAgreedAt: &now},
 		"oldterms":   {ID: "oldterms", TermsVersion: &old, TermsAgreedAt: &now},
 	}}

@@ -101,6 +101,7 @@ func TestValidateData_Errors(t *testing.T) {
 		{"パートが 3 つ", strings.Replace(initialData, `,
 {"part":"drums","instrument":"drumkit","volume":0.8,"muted":false,"notes":[]}`, ``, 1), "V-01"},
 		{"パートの順番が違う", strings.Replace(strings.Replace(initialData, `"part":"melody"`, `"part":"X"`, 1), `"part":"chord"`, `"part":"melody"`, 1), "V-01"},
+		{"パートの順番が違う（V-02）", strings.Replace(strings.Replace(strings.Replace(initialData, `"part":"melody"`, `"part":"TMP"`, 1), `"part":"chord"`, `"part":"melody"`, 1), `"part":"TMP"`, `"part":"chord"`, 1), "V-02"},
 		{"曲の長さを超える音符", withNotes(1, []string{note("n_aaaaaaa1", 60, 1900, 60)}, nil, nil, nil), "V-03"},
 		{"melody の音域より低い", withNotes(1, []string{note("n_aaaaaaa1", 47, 0, 480)}, nil, nil, nil), "V-04"},
 		{"melody の音域より高い", withNotes(1, []string{note("n_aaaaaaa1", 85, 0, 480)}, nil, nil, nil), "V-04"},

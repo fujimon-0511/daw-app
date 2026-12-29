@@ -20,6 +20,7 @@ type Deps struct {
 	GeneralLimiter port.GeneralLimiter // 一般の API のレート制限（メモリ。13 の 7.2）
 
 	Auth           handler.AuthService       // 登録・ログイン・ログアウト・自分の情報（usecase/auth）
+	Songs          handler.SongService       // 曲の作成・一覧・保存・削除（usecase/song。持ち主の確認もここ）
 	AccessVerifier middleware.AccessVerifier // アクセストークンを確かめる（infrastructure/auth の JWT）
 	CookieSecure   bool                      // 本番は true（Cookie に Secure と __Host- などを付ける。14 の 3.2）
 
@@ -61,6 +62,15 @@ func New(logger *slog.Logger, deps Deps) *echo.Echo {
 	requireLogin := middleware.RequireLogin()
 	v1.GET("/me", authH.GetMe, requireLogin)
 	v1.PATCH("/me", authH.UpdateMe, requireLogin)
+
+	// 曲（A-19〜A-24）。持ち主の確認は usecase（14 の 8.2）
+	songH := handler.NewSongs(deps.Songs)
+	v1.GET("/songs", songH.List, requireLogin)
+	v1.POST("/songs", songH.Create, requireLogin)
+	v1.GET("/songs/:id", songH.Get, requireLogin)
+	v1.PUT("/songs/:id/data", songH.SaveData, requireLogin)
+	v1.PATCH("/songs/:id", songH.UpdateMeta, requireLogin)
+	v1.DELETE("/songs/:id", songH.Delete, requireLogin)
 
 	return e
 }
