@@ -33,6 +33,7 @@ test("アクセストークンが切れていても、自動で更新して開�
       ? route.fulfill({ status: 401, json: error("UNAUTHENTICATED") })
       : route.fulfill({ status: 200, json: me });
   });
+  await page.route("**/api/v1/songs", (route) => route.fulfill({ status: 200, json: { songs: [], maxSongs: 50 } }));
   let refreshCalls = 0;
   await page.route("**/api/v1/auth/refresh", (route) => {
     refreshCalls++;
@@ -41,6 +42,7 @@ test("アクセストークンが切れていても、自動で更新して開�
 
   await page.goto("/songs");
 
-  await expect(page.getByText("テスト さん、ようこそ")).toBeVisible();
+  // 更新のあと、マイページ（曲の一覧）まで開ける
+  await expect(page.getByText("0 / 50 曲")).toBeVisible();
   expect(refreshCalls).toBe(1);
 });
