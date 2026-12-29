@@ -229,6 +229,7 @@ jobs:
           path: |
             frontend/playwright-report/
             frontend/test-results/
+            ${{ runner.temp }}/api.log
           retention-days: 7
 
   scripts:

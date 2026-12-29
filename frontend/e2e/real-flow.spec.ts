@@ -31,7 +31,11 @@ test("新規登録して曲を作り、テンポを変えて保存すると、�
   const tempo = page.getByRole("spinbutton", { name: "テンポ" });
   await tempo.fill("96");
   await tempo.press("Enter");
+  await expect(status).toHaveText("● 保存中…");
+  // 保存（A-22）の返事を待ってから開き直す
+  const saved = page.waitForResponse((res) => res.request().method() === "PUT" && /\/songs\/[^/]+\/data$/.test(res.url()));
   await page.keyboard.press("Control+s");
+  expect((await saved).status()).toBe(200);
   await expect(status).toHaveText("✓ 保存済み");
 
   // 開き直しても同じ
