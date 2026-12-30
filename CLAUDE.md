@@ -35,7 +35,7 @@ docs/       設計書・スプリントの振り返り
 
 - 曲データの形は `shared/song.schema.json`、音域・ドラム・スケール・コードは `shared/music-codes.json` が **ただ 1 つの正解**。画面と Go の両方がここから読み込み、同じ値をコードに書き写さない
 - 値を変えるときは、対応する設計書（01・02）も同じ PR で直す
-- **例外（Go だけ。2026-12-30 決定、#125）**：Go は `shared/` を embed できない（`backend/` の外にあるため）ので、曲データの形・音域・ドラムの音を `backend/internal/domain/song/data.go` に書き写してよい。ただし shared の JSON と食い違わないことをテストで守る（`data_test.go` は music-codes.json、`schema_sync_test.go` は song.schema.json と比べる）。shared の値を変えたら、このテストが落ちるので Go の書き写しも同じ PR で直す。画面（Next.js）は書き写さず shared から読み込む
+- **例外（Go だけ。2026-12-30 決定、#125）**：Go は `shared/` を embed できない（`backend/` の外にあるため）ので、曲データの形・音域・ドラムの音（pitch）を `backend/internal/domain/song/data.go` に書き写してよい。ただし shared の JSON と食い違わないことをテストで守る（`data_test.go` は music-codes.json、`schema_sync_test.go` は song.schema.json と比べる）。shared の値を変えたら、このテストが落ちるので Go の書き写しも同じ PR で直す。画面（Next.js）は書き写さず shared から読み込む
 
 ### 2.2 Go（backend）の層のルール
 
