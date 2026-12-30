@@ -166,6 +166,31 @@ func (r *UserRepository) UpdateTermsAgreement(ctx context.Context, id, version s
 	return nil
 }
 
+// MarkEmailVerified は、まだ確認していなければ確認した日時を入れる（確認済みなら変えない）。
+func (r *UserRepository) MarkEmailVerified(ctx context.Context, id string, at time.Time) error {
+	res := r.db.conn(ctx).Model(&userRow{}).Where("id = ?", id).
+		Update("email_verified_at", gorm.Expr("COALESCE(email_verified_at, ?)", at))
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("確認済みにする: ユーザーが見つからない")
+	}
+	return nil
+}
+
+// UpdatePasswordHash はパスワードのハッシュを書き換える（A-10）。
+func (r *UserRepository) UpdatePasswordHash(ctx context.Context, id, hash string) error {
+	res := r.db.conn(ctx).Model(&userRow{}).Where("id = ?", id).Update("password_hash", hash)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("パスワードの書き換え: ユーザーが見つからない")
+	}
+	return nil
+}
+
 // ---- refresh_tokens（03 の 4.4） ----
 
 type refreshTokenRow struct {
@@ -229,4 +254,9 @@ func (r *RefreshTokenRepository) DeleteFamily(ctx context.Context, userID, famil
 // DeleteExpired は、その人の期限切れの行を消す。
 func (r *RefreshTokenRepository) DeleteExpired(ctx context.Context, userID string, now time.Time) error {
 	return r.db.conn(ctx).Where("user_id = ? AND expires_at <= ?", userID, now).Delete(&refreshTokenRow{}).Error
+}
+
+// DeleteAllForUser は、その人の行をすべて消す（パスワードの再設定。14 の 3.4）。
+func (r *RefreshTokenRepository) DeleteAllForUser(ctx context.Context, userID string) error {
+	return r.db.conn(ctx).Where("user_id = ?", userID).Delete(&refreshTokenRow{}).Error
 }

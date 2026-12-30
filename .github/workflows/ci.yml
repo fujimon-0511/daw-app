@@ -138,7 +138,7 @@ jobs:
           fi
 
   # 通しテスト（N-10、#50）：本物のブラウザ（Chromium）で画面を動かす。毎回の PR で流す（2026-12-19 決定）
-  # ログイン・保存を作ったら、PostgreSQL・Mailpit・Go もここで起動する（16 の 6.2）
+  # PostgreSQL・Mailpit・Go もここで起動する（16 の 6.2）
   e2e:
     name: E2E
     runs-on: ubuntu-24.04
@@ -162,11 +162,19 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      # 送ったメールを受け止めるサーバー（手元の docker compose と同じ。e2e/real-mail.spec.ts が API で読む。#61）
+      mailpit:
+        image: axllent/mailpit:v1.35.1
+        ports:
+          - 1025:1025
+          - 8025:8025
     env:
       # real-flow.spec.ts を動かす印と、Next.js の転送先・合言葉（CI の中だけの使い捨ての値。秘密ではない）
       E2E_REAL_API: "1"
       GO_API_URL: http://localhost:8080
       PROXY_SHARED_SECRET: ci-only-proxy-secret-0123456789abcdef
+      # real-mail.spec.ts が届いたメールを読む先（Mailpit の API）
+      MAILPIT_URL: http://localhost:8025
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -186,6 +194,8 @@ jobs:
           DATABASE_URL: postgres://app:ci-only-password@localhost:5432/daw_e2e?sslmode=disable
           APP_ORIGIN: http://localhost:3100
           JWT_SIGNING_KEY: ci-only-jwt-signing-key-0123456789abcdef
+          SMTP_HOST: localhost
+          SMTP_PORT: "1025"
         run: |
           go build -o "$RUNNER_TEMP/api" ./cmd/api
           nohup "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &

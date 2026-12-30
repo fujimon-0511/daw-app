@@ -1,0 +1,262 @@
+package auth
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/fujimon-0511/daw-app/backend/internal/domain/apperror"
+	"github.com/fujimon-0511/daw-app/backend/internal/domain/user"
+	"github.com/fujimon-0511/daw-app/backend/internal/usecase/port"
+)
+
+// メールのリンクのトークンの期限（14 の 4.1・6.3）
+const (
+	VerifyEmailTokenTTL   = 24 * time.Hour
+	ResetPasswordTokenTTL = time.Hour
+)
+
+// VerifyEmail は、確認メールのトークンを確かめて確認済みにし、その人でログインした状態にする（A-07、14 の 4.3）。
+// 期限切れ・使用済み・見つからない・目的が違うときは 400 EMAIL_TOKEN_INVALID。
+func (s *Service) VerifyEmail(ctx context.Context, rawToken string) (*Result, error) {
+	now := s.d.Now().UTC()
+	t, err := s.validEmailToken(ctx, rawToken, port.EmailPurposeVerify, now)
+	if err != nil {
+		return nil, err
+	}
+	err = s.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		if err := s.useEmailToken(ctx, t.ID, now); err != nil {
+			return err
+		}
+		if err := s.d.Users.MarkEmailVerified(ctx, t.UserID, now); err != nil {
+			return fmt.Errorf("確認済みにする: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	u, err := s.d.Users.FindByID(ctx, t.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("ユーザーの読み込み: %w", err)
+	}
+	if u == nil {
+		// 確かめている間に退会した
+		return nil, invalidEmailToken()
+	}
+	session, err := s.startSession(ctx, u.ID, now)
+	if err != nil {
+		return nil, err
+	}
+	return &Result{User: u, Session: session}, nil
+}
+
+// ResendVerification は、ログイン中の人の確認メールを送り直す（A-08、14 の 4.4）。
+// 確認済みなら何もせず true を返す。同じアドレスへのメールが 1 時間に上限を超えたら 429。
+// 送れなかったときも成功として返す（WARN のログだけ。14 の 9.1）。
+func (s *Service) ResendVerification(ctx context.Context, userID string) (alreadyVerified bool, err error) {
+	u, err := s.d.Users.FindByID(ctx, userID)
+	if err != nil {
+		return false, fmt.Errorf("ユーザーの読み込み: %w", err)
+	}
+	if u == nil {
+		return false, apperror.Unauthenticated(apperror.CodeUnauthenticated)
+	}
+	if u.IsVerified() {
+		return true, nil
+	}
+	if err := s.hit(ctx, mailLimitKey(u.Email), s.cfg.Limits.MailPerHour, time.Hour); err != nil {
+		return false, err
+	}
+
+	raw, err := s.replaceEmailToken(ctx, u.ID, port.EmailPurposeVerify, s.d.Now().UTC())
+	if err != nil {
+		return false, err
+	}
+	s.sendMail(ctx, verifyEmailMail(u.Email, s.link("/verify-email", raw)))
+	return false, nil
+}
+
+// ForgotPassword は、パスワード再設定のメールを送る（A-09、14 の 6.3）。
+// どのアドレスが登録されているかを知られないよう、登録が無いとき・回数の上限を超えたとき・送れなかったときも
+// エラーにしない（画面にはいつも同じ「送りました」）。メールアドレスの形がおかしいときだけ 400 VALIDATION_ERROR。
+func (s *Service) ForgotPassword(ctx context.Context, email string) error {
+	email = user.NormalizeEmail(email)
+	if err := user.ValidateEmail(email); err != nil {
+		return err
+	}
+	// 登録の有無に関係なく数える（13 の 7.1）。数えられない（DB の不調）ときは通さずにエラー（13 の 7.3）
+	res, err := s.d.Limiter.Hit(ctx, mailLimitKey(email), s.cfg.Limits.MailPerHour, time.Hour)
+	if err != nil {
+		return err
+	}
+	if !res.Allowed {
+		return nil
+	}
+
+	u, err := s.d.Users.FindByEmail(ctx, email)
+	if err != nil {
+		return fmt.Errorf("ユーザーの読み込み: %w", err)
+	}
+	if u == nil {
+		return nil
+	}
+	if !u.HasPassword() {
+		// Google の人には、Google でログインする案内を送る（14 の 2.3）
+		s.sendMail(ctx, googleLoginMail(u.Email, s.cfg.AppOrigin+"/login"))
+		return nil
+	}
+
+	raw, err := s.replaceEmailToken(ctx, u.ID, port.EmailPurposeReset, s.d.Now().UTC())
+	if err != nil {
+		return err
+	}
+	s.sendMail(ctx, resetPasswordMail(u.Email, s.link("/password/reset", raw)))
+	return nil
+}
+
+// ResetPassword は、再設定メールのトークンを確かめ、新しいパスワードにする（A-10、14 の 6.3）。
+// すべての端末をログアウトし（14 の 3.4）、未確認なら確認済みにして（14 の 4.5）、「変更されました」のメールを送る。
+func (s *Service) ResetPassword(ctx context.Context, rawToken, password string) error {
+	// 先にパスワードの決まりを確かめる（合わなければトークンは使わずに残す）
+	if err := user.ValidatePassword(password); err != nil {
+		return err
+	}
+	now := s.d.Now().UTC()
+	t, err := s.validEmailToken(ctx, rawToken, port.EmailPurposeReset, now)
+	if err != nil {
+		return err
+	}
+	// bcrypt は重いので、トランザクションの外で計算する
+	hash, err := s.d.Hasher.Hash(password)
+	if err != nil {
+		return fmt.Errorf("パスワードのハッシュ化: %w", err)
+	}
+
+	err = s.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		if err := s.useEmailToken(ctx, t.ID, now); err != nil {
+			return err
+		}
+		if err := s.d.Users.UpdatePasswordHash(ctx, t.UserID, hash); err != nil {
+			return fmt.Errorf("パスワードの書き換え: %w", err)
+		}
+		// 再設定のメールを受け取れた＝そのアドレスの持ち主なので、確認済みにする（14 の 4.5）
+		if err := s.d.Users.MarkEmailVerified(ctx, t.UserID, now); err != nil {
+			return fmt.Errorf("確認済みにする: %w", err)
+		}
+		if err := s.d.Tokens.DeleteAllForUser(ctx, t.UserID); err != nil {
+			return fmt.Errorf("すべての端末のログアウト: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+
+	u, err := s.d.Users.FindByID(ctx, t.UserID)
+	if err != nil || u == nil {
+		// パスワードは変わっているので成功にする（お知らせのメールだけ送れない）
+		s.warn(ctx, "password changed mail skipped: user not loaded")
+		return nil
+	}
+	s.sendMail(ctx, passwordChangedMail(u.Email, s.cfg.AppOrigin+"/password/forgot"))
+	return nil
+}
+
+// validEmailToken は、トークンが使える（見つかる・目的が合う・未使用・期限内）かを確かめる。だめなら EMAIL_TOKEN_INVALID。
+func (s *Service) validEmailToken(ctx context.Context, raw, purpose string, now time.Time) (*port.EmailToken, error) {
+	if raw == "" {
+		return nil, invalidEmailToken()
+	}
+	t, err := s.d.EmailTokens.FindByHash(ctx, sha256Hex(raw))
+	if err != nil {
+		return nil, fmt.Errorf("メールのトークンの読み込み: %w", err)
+	}
+	if t == nil || t.Purpose != purpose || t.UsedAt != nil || !now.Before(t.ExpiresAt) {
+		return nil, invalidEmailToken()
+	}
+	return t, nil
+}
+
+// useEmailToken はトークンを使用済みにする。ほぼ同時に使われて先を越されたら EMAIL_TOKEN_INVALID。
+func (s *Service) useEmailToken(ctx context.Context, id string, now time.Time) error {
+	ok, err := s.d.EmailTokens.MarkUsed(ctx, id, now)
+	if err != nil {
+		return fmt.Errorf("メールのトークンを使用済みにする: %w", err)
+	}
+	if !ok {
+		return invalidEmailToken()
+	}
+	return nil
+}
+
+// replaceEmailToken は、古い未使用のトークンを消して新しいトークンを作る（03 の 4.5）。トークンそのものを返す。
+func (s *Service) replaceEmailToken(ctx context.Context, userID, purpose string, now time.Time) (string, error) {
+	var raw string
+	err := s.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		if err := s.d.EmailTokens.DeleteUnused(ctx, userID, purpose); err != nil {
+			return fmt.Errorf("古いメールのトークンの削除: %w", err)
+		}
+		var err error
+		raw, err = s.newEmailToken(ctx, userID, purpose, now)
+		return err
+	})
+	return raw, err
+}
+
+// newEmailToken は、メールのリンクのトークンを作って保存する（DB にはハッシュだけ）。トークンそのものを返す。
+func (s *Service) newEmailToken(ctx context.Context, userID, purpose string, now time.Time) (string, error) {
+	raw, err := randomToken()
+	if err != nil {
+		return "", err
+	}
+	ttl := VerifyEmailTokenTTL
+	if purpose == port.EmailPurposeReset {
+		ttl = ResetPasswordTokenTTL
+	}
+	if err := s.d.EmailTokens.Create(ctx, port.EmailToken{
+		ID:        s.d.NewID(),
+		UserID:    userID,
+		Purpose:   purpose,
+		TokenHash: sha256Hex(raw),
+		ExpiresAt: now.Add(ttl),
+	}); err != nil {
+		return "", fmt.Errorf("メールのトークンの保存: %w", err)
+	}
+	return raw, nil
+}
+
+// link は、メールに書くリンク（{APP_ORIGIN}{path}?token=...。14 の 4.3・6.3）。トークンは URL にそのまま使える文字だけ。
+func (s *Service) link(path, token string) string {
+	return s.cfg.AppOrigin + path + "?token=" + token
+}
+
+// sendMail はメールを送る。送れなくても呼び出し元の処理は成功にし、WARN のログだけ出す（14 の 9.1）。
+// ログには宛先を出さない（13 の 8.1）。
+func (s *Service) sendMail(ctx context.Context, m port.Mail) {
+	if s.d.Mailer == nil {
+		return
+	}
+	if err := s.d.Mailer.Send(ctx, m); err != nil {
+		// SMTP サーバーの返事に宛先が入ることがあるので、伏せてから出す
+		s.warn(ctx, "mail send failed", slog.String("subject", m.Subject),
+			slog.String("error", strings.ReplaceAll(err.Error(), m.To, "[宛先]")))
+	}
+}
+
+func (s *Service) warn(ctx context.Context, msg string, attrs ...slog.Attr) {
+	if s.d.Logger == nil {
+		return
+	}
+	s.d.Logger.LogAttrs(ctx, slog.LevelWarn, msg, attrs...)
+}
+
+// mailLimitKey は、同じアドレスへのメールの回数を数える key（13 の 7.1。アドレスはハッシュにする）。
+func mailLimitKey(email string) string { return "mail:email:" + sha256Hex(email) }
+
+func invalidEmailToken() error {
+	return apperror.Invalid(user.CodeEmailTokenInvalid, "リンクの期限が切れているか、使用済みです")
+}

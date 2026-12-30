@@ -87,7 +87,7 @@ func TestUserRepository_EmailVerifiedAndPassword(t *testing.T) {
 	got, _ = users.FindByID(ctx, userA)
 	assert.True(t, got.EmailVerifiedAt.Equal(at))
 
-	newHash := "$2a$04$zyxwvutsrqponmlkjihgfeuzyxwvutsrqponmlkjihgfedcba98765"
+	newHash := "$2a$04$zyxwvutsrqponmlkjihgfeuzyxwvutsrqponmlkjihgfedcba987"
 	require.NoError(t, users.UpdatePasswordHash(ctx, userA, newHash))
 	got, _ = users.FindByID(ctx, userA)
 	assert.Equal(t, newHash, *got.PasswordHash)

@@ -6,12 +6,15 @@ import { LoginForm } from "@/features/auth";
 export const metadata: Metadata = { title: "ログイン | 作曲支援アプリ" };
 
 // 戻り先 ?next= は実行時にしか分からないので、Suspense の中で読む（ビルド時の描画で止まらないように）。検証は features/auth/safeNext.ts
-async function LoginWithNext({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
-  const { next } = await searchParams;
-  return <LoginForm next={typeof next === "string" ? next : undefined} />;
+// ?reset=1 はパスワードの再設定（S-10）のあと。お知らせを出す
+type Params = Promise<{ next?: string | string[]; reset?: string | string[] }>;
+
+async function LoginWithNext({ searchParams }: { searchParams: Params }) {
+  const { next, reset } = await searchParams;
+  return <LoginForm next={typeof next === "string" ? next : undefined} reset={reset === "1"} />;
 }
 
-export default function Page(props: { searchParams: Promise<{ next?: string | string[] }> }) {
+export default function Page(props: { searchParams: Params }) {
   return (
     <Suspense>
       <LoginWithNext {...props} />

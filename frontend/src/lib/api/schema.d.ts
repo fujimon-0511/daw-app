@@ -106,6 +106,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/email/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A-07 確認メールのトークンを確かめ、確認済みにしてログインする（14 の 4.3）
+         * @description ほかの人でログイン中でも、確認した人に切り替える（今の端末のログインは終える）。
+         *     リンクを開いただけ（GET）では確認しない。画面がトークンを本文で送る。
+         */
+        post: operations["verifyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/email/verify/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A-08 確認メールを再送する（ログイン中の人の自分のアドレスへ。14 の 4.4） */
+        post: operations["resendVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A-09 パスワード再設定のメールを送る（14 の 6.3）
+         * @description どのアドレスが登録されているかを知られないよう、登録が無いとき・回数の上限を超えたとき・送れなかったときも 202 を返す。
+         */
+        post: operations["forgotPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A-10 新しいパスワードを設定し、すべての端末をログアウトする（14 の 6.3・3.4） */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -226,6 +301,23 @@ export interface components {
             email: string;
             displayName: string;
             emailVerified: boolean;
+        };
+        EmailTokenRequest: {
+            /** @description メールのリンク（?token=）のトークン */
+            token: string;
+        };
+        ResendVerificationResponse: {
+            /** @description true なら確認済みなので送らなかった */
+            alreadyVerified: boolean;
+        };
+        ForgotPasswordRequest: {
+            email: string;
+        };
+        ResetPasswordRequest: {
+            /** @description 再設定メールのリンク（?token=）のトークン */
+            token: string;
+            /** @description 新しいパスワード（8 文字以上・72 バイト以下。14 の 6.1） */
+            password: string;
         };
         RefreshResponse: {
             /** @description false のときは、ほかのタブが少し前に更新済み（Cookie は変えない。元の操作をそのままやり直せばよい） */
@@ -515,6 +607,131 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    verifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description 確認した。確認した人でログインした Cookie を設定する */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthUser"];
+                };
+            };
+            /** @description EMAIL_TOKEN_INVALID（期限切れ・使用済み・見つからない）・VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    resendVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 送った（alreadyVerified=false）か、確認済みなので何もしなかった（true）。送れなかったときも 200（14 の 9.1） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResendVerificationResponse"];
+                };
+            };
+            401: components["responses"]["Error"];
+            /** @description RATE_LIMITED（同じアドレスへのメールは 1 時間に 3 通まで。13 の 7.1） */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    forgotPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description 受け付けた（登録があれば再設定のメールを送る。本文なし） */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_ERROR（メールアドレスの形がおかしい） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description 設定した。この端末の Cookie も消す（新しいパスワードでログインし直す） */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description EMAIL_TOKEN_INVALID（期限切れ・使用済み・見つからない）・VALIDATION_ERROR（パスワードの決まりに合わない） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };

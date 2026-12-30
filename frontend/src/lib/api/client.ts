@@ -81,8 +81,9 @@ export function createApiClient(fetchImpl: typeof fetch = (...args) => fetch(...
       res = await send(path, opts);
     }
     if (!res.ok) throw await toApiError(res);
-    if (res.status === 204) return undefined as T;
-    return (await res.json()) as T;
+    // 本文の無い返事（204、A-09 の 202 など）は undefined
+    const text = await res.text();
+    return (text ? JSON.parse(text) : undefined) as T;
   }
 
   return { request, refresh };

@@ -10,6 +10,13 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   outputFileTracingRoot: repoRoot,
+  // メールのリンク（URL にトークンが付く）から開く画面は、リファラーを送らない（13 の 9章。page.tsx の meta と二重に守る）
+  async headers() {
+    return ["/verify-email", "/password/reset"].map((source) => ({
+      source,
+      headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+    }));
+  },
   turbopack: {
     root: repoRoot,
     rules: {

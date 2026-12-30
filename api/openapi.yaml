@@ -1,7 +1,7 @@
 # API の定義（12 OpenAPI。11 API一覧の形を、機械が読める形にしたもの）。
 # ここを先に書き、Go は oapi-codegen（backend/internal/interface/openapi）、
 # TypeScript は openapi-typescript（frontend/src/lib/api/schema.d.ts）で型を作る。作った型は手で直さない。
-# 作ったものから順に足していく（S2：A-01〜A-04、A-12・A-13、A-19〜A-24、A-35）。
+# 作ったものから順に足していく（S2：A-01〜A-04、A-07〜A-10、A-12・A-13、A-15、A-19〜A-24、A-35・A-36）。
 openapi: 3.0.3
 info:
   title: 作曲支援アプリ API
@@ -116,6 +116,91 @@ paths:
       responses:
         "204":
           description: ログアウトした（ログインしていなくても 204）
+  /auth/email/verify:
+    post:
+      operationId: verifyEmail
+      summary: A-07 確認メールのトークンを確かめ、確認済みにしてログインする（14 の 4.3）
+      description: |
+        ほかの人でログイン中でも、確認した人に切り替える（今の端末のログインは終える）。
+        リンクを開いただけ（GET）では確認しない。画面がトークンを本文で送る。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailTokenRequest"
+      responses:
+        "200":
+          description: 確認した。確認した人でログインした Cookie を設定する
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "400":
+          description: EMAIL_TOKEN_INVALID（期限切れ・使用済み・見つからない）・VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/email/verify/resend:
+    post:
+      operationId: resendVerification
+      summary: A-08 確認メールを再送する（ログイン中の人の自分のアドレスへ。14 の 4.4）
+      responses:
+        "200":
+          description: 送った（alreadyVerified=false）か、確認済みなので何もしなかった（true）。送れなかったときも 200（14 の 9.1）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResendVerificationResponse"
+        "401":
+          $ref: "#/components/responses/Error"
+        "429":
+          description: RATE_LIMITED（同じアドレスへのメールは 1 時間に 3 通まで。13 の 7.1）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/password/forgot:
+    post:
+      operationId: forgotPassword
+      summary: A-09 パスワード再設定のメールを送る（14 の 6.3）
+      description: |
+        どのアドレスが登録されているかを知られないよう、登録が無いとき・回数の上限を超えたとき・送れなかったときも 202 を返す。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+      responses:
+        "202":
+          description: 受け付けた（登録があれば再設定のメールを送る。本文なし）
+        "400":
+          description: VALIDATION_ERROR（メールアドレスの形がおかしい）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/password/reset:
+    post:
+      operationId: resetPassword
+      summary: A-10 新しいパスワードを設定し、すべての端末をログアウトする（14 の 6.3・3.4）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "204":
+          description: 設定した。この端末の Cookie も消す（新しいパスワードでログインし直す）
+        "400":
+          description: EMAIL_TOKEN_INVALID（期限切れ・使用済み・見つからない）・VALIDATION_ERROR（パスワードの決まりに合わない）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /me:
     get:
       operationId: getMe
@@ -423,6 +508,36 @@ components:
           type: string
         emailVerified:
           type: boolean
+    EmailTokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: メールのリンク（?token=）のトークン
+    ResendVerificationResponse:
+      type: object
+      required: [alreadyVerified]
+      properties:
+        alreadyVerified:
+          type: boolean
+          description: true なら確認済みなので送らなかった
+    ForgotPasswordRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+    ResetPasswordRequest:
+      type: object
+      required: [token, password]
+      properties:
+        token:
+          type: string
+          description: 再設定メールのリンク（?token=）のトークン
+        password:
+          type: string
+          description: 新しいパスワード（8 文字以上・72 バイト以下。14 の 6.1）
     RefreshResponse:
       type: object
       required: [refreshed]

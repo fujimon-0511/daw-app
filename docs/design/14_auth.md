@@ -478,6 +478,9 @@ flowchart TD
 | JWT（HS256）・bcrypt（強さ 12、アカウントが無いときのダミー計算） | `backend/internal/infrastructure/auth` |
 | Cookie の名前と付け方（3.2） | `backend/internal/interface/handler/cookie.go` |
 | トークンの更新・使い回しの検知・自分の情報（3.3・3.5） | `usecase/auth/refresh.go`、`interface/handler/me.go` |
+| メール確認・再送・パスワード再設定（4.1・4.3・4.4・6.3、A-07〜A-10）とメールの文章（9.2） | `usecase/auth/email.go`・`mails.go`、`interface/handler/email.go`、`infrastructure/persistence/email_token_repository.go` |
+| メール送信（9.1。net/smtp、STARTTLS、本番は暗号化必須） | `backend/internal/infrastructure/mail/smtp.go`（設定は `infrastructure/config` の `SMTP`） |
+| S-08〜S-10 の画面 | `frontend/src/features/auth/VerifyEmailScreen.tsx`・`ForgotPasswordForm.tsx`・`ResetPasswordForm.tsx`（リファラーを送らない設定は各 `page.tsx` と `next.config.ts`） |
 | アクセストークンの確認・ログインが要る API の守り | `interface/middleware/authenticate.go` |
 | 画面の API 呼び出し（401 なら 1 回だけ更新してやり直す） | `frontend/src/lib/api/client.ts`（型は `npm run api:types` で作る `schema.d.ts`） |
 | ログインが要るページの守り（未ログインは `/login?next=`、規約未同意は `/terms/agree?next=`） | `frontend/src/lib/guards/RequireLogin.tsx`、`src/app/(app)/layout.tsx` |

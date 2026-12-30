@@ -97,7 +97,7 @@ func TestVerifyEmail_Success(t *testing.T) {
 	row, _ := e.emailTokens.FindByHash(context.Background(), sha(token))
 	require.NotNil(t, row.UsedAt)
 	_, err = e.svc.VerifyEmail(context.Background(), token)
-	assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
+	_ = assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
 }
 
 func TestVerifyEmail_Expired(t *testing.T) {
@@ -107,7 +107,7 @@ func TestVerifyEmail_Expired(t *testing.T) {
 
 	_, err := e.svc.VerifyEmail(context.Background(), token)
 
-	assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
+	_ = assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
 	saved, _ := e.users.FindByID(context.Background(), reg.User.ID)
 	assert.False(t, saved.IsVerified())
 }
@@ -116,7 +116,7 @@ func TestVerifyEmail_UnknownOrEmpty(t *testing.T) {
 	e := newEnv(t)
 	for _, token := range []string{"", "no-such-token"} {
 		_, err := e.svc.VerifyEmail(context.Background(), token)
-		assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
+		_ = assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
 	}
 }
 
@@ -129,7 +129,7 @@ func TestVerifyEmail_WrongPurpose(t *testing.T) {
 
 	_, err := e.svc.VerifyEmail(context.Background(), resetToken)
 
-	assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
+	_ = assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
 }
 
 // ---- A-08 確認メールの再送（14 の 4.4） ----
@@ -149,7 +149,7 @@ func TestResendVerification_Success(t *testing.T) {
 	// 古い未使用のトークンは消す（03 の 4.5）
 	assert.Equal(t, 1, e.emailTokens.count(reg.User.ID, port.EmailPurposeVerify))
 	_, err = e.svc.VerifyEmail(context.Background(), oldToken)
-	assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
+	_ = assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
 	_, err = e.svc.VerifyEmail(context.Background(), newToken)
 	require.NoError(t, err)
 	// 同じアドレスへのメールとして数える（13 の 7.1）
@@ -181,7 +181,7 @@ func TestResendVerification_RateLimited(t *testing.T) {
 
 	_, err := e.svc.ResendVerification(context.Background(), reg.User.ID)
 
-	assertAppErr(t, err, apperror.KindRateLimited, apperror.CodeRateLimited)
+	_ = assertAppErr(t, err, apperror.KindRateLimited, apperror.CodeRateLimited)
 	assert.Equal(t, 4, e.mailer.count(), "登録の 1 通＋再送 3 通")
 }
 
@@ -280,7 +280,7 @@ func TestForgotPassword_InvalidEmail(t *testing.T) {
 	e := newEnv(t)
 	for _, email := range []string{"", "not-an-email"} {
 		err := e.svc.ForgotPassword(context.Background(), email)
-		assertAppErr(t, err, apperror.KindInvalid, apperror.CodeValidation)
+		_ = assertAppErr(t, err, apperror.KindInvalid, apperror.CodeValidation)
 	}
 	assert.Empty(t, e.limiter.hits)
 }
@@ -321,7 +321,7 @@ func TestResetPassword_Success(t *testing.T) {
 	_, err = e.svc.Login(context.Background(), LoginInput{Email: "user@example.com", Password: "new-password", ClientIP: "203.0.113.6"})
 	require.NoError(t, err)
 	err = e.svc.ResetPassword(context.Background(), token, "another-password")
-	assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
+	_ = assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
 }
 
 // 確認済みの人の確認の日時は変えない
@@ -345,7 +345,7 @@ func TestResetPassword_Expired(t *testing.T) {
 
 	err := e.svc.ResetPassword(context.Background(), token, "new-password")
 
-	assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
+	_ = assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
 	saved, _ := e.users.FindByID(context.Background(), u.ID)
 	assert.Equal(t, "hash:oldpassword", *saved.PasswordHash, "変えない")
 }
@@ -357,7 +357,7 @@ func TestResetPassword_WrongPurpose(t *testing.T) {
 
 	err := e.svc.ResetPassword(context.Background(), verifyToken, "new-password")
 
-	assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
+	_ = assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
 }
 
 // パスワードの決まり（14 の 6.1）に合わなければ VALIDATION_ERROR。トークンは使わずに残す
