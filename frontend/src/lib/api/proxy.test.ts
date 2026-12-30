@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Next.js から Go への転送（13 の 4章、#55）のテスト。本物の Go は使わず、fetch を偽物にする。
 import { describe, expect, it, vi } from "vitest";
-import { forwardToGo, type ProxyOptions } from "./proxy";
+import { forwardToGo, MAX_BODY_BYTES, type ProxyOptions } from "./proxy";
 
 const SECRET = "test-proxy-secret-0123456789abcdef"; // テスト用（本物ではない）
 const GO = "http://backend:8080";
@@ -31,6 +31,19 @@ function browserRequest(path: string, init: RequestInit = {}) {
 }
 
 describe("forwardToGo", () => {
+  it("大きすぎる本文は、Go へ送らずに 413 を返す（#94）", async () => {
+    const { calls, options } = setup(new Response(null, { status: 204 }));
+    const send = (length: string) =>
+      forwardToGo(browserRequest("/api/v1/songs/a/data", { method: "PUT", body: "{}", headers: { "content-length": length } }), options);
+
+    const res = await send(String(MAX_BODY_BYTES + 1));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toMatchObject({ error: { code: "REQUEST_TOO_LARGE" } });
+    expect(calls).toHaveLength(0);
+
+    expect((await send(String(MAX_BODY_BYTES))).status).toBe(204);
+  });
+
   it("同じパスとクエリで Go へ送り、合言葉・リクエストID を付ける", async () => {
     const { calls, options } = setup(new Response('{"status":"ok"}', { status: 200 }));
 
