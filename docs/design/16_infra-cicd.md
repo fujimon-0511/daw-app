@@ -366,6 +366,8 @@ Vercel CLI で `vercel pull`（設定を取得）→ `vercel build --prod`（Act
 - Workload Identity のプロバイダは GitHub（`https://token.actions.githubusercontent.com`）を受け入れ、条件を `assertion.repository == 'fujimon-0511/daw-app' && assertion.ref == 'refs/heads/main'` に絞る（6.4）
 - デプロイ用のサービスアカウントに付ける権限：Cloud Run の更新（`roles/run.developer`）、イメージの登録（そのリポジトリへの `roles/artifactregistry.writer`）、実行用サービスアカウントとして動かす権限（実行用サービスアカウントへの `roles/iam.serviceAccountUser`）。GitHub のプロバイダからこのアカウントを使えるよう `roles/iam.workloadIdentityUser` を付ける
 - 初回だけ、Cloud Run のサービスを手で作っておく（環境変数を登録するため。イメージは仮のものでよい）。`deploy.yml` は今の設定を読んで書き換えるので、サービスが無いと失敗する
+- 通信の割り振り（トラフィック）は「最新のリビジョンに 100%」のままにする。特定のリビジョンに固定すると、新しく出した版に通信が向かない
+- Vercel の本番 URL に Deployment Protection（ログインしないと見られない設定）をかけない。かけると動作確認（`/api/v1/health/db`）が 401 で失敗する
 
 **Vercel 側で必要なこと**
 

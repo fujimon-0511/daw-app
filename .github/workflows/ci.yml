@@ -1,5 +1,5 @@
 # CI（16 の 6.2・6.3）：PR と main への push のたびに、Go と Next.js をチェックする
-# E2E は #50 で追加（本物の Go・DB を使う通しは #70）。デプロイ（deploy.yml）・OpenAPI の生成チェック・カバレッジの警告は S2 で足す
+# E2E は #50 で追加（本物の Go・DB を使う通しは #70）。deploy.yml からも呼ぶ（#68）
 name: CI
 
 on:

@@ -163,13 +163,13 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: 設定を取得（vercel pull）
-        run: npx --yes "$VERCEL_CLI" pull --yes --environment=production --token="$VERCEL_TOKEN"
+        run: npx --yes "$VERCEL_CLI" pull --yes --environment=production
 
       - name: 作る（vercel build --prod）
-        run: npx --yes "$VERCEL_CLI" build --prod --token="$VERCEL_TOKEN"
+        run: npx --yes "$VERCEL_CLI" build --prod
 
       - name: 出す（vercel deploy --prebuilt --prod）
-        run: npx --yes "$VERCEL_CLI" deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+        run: npx --yes "$VERCEL_CLI" deploy --prebuilt --prod
 
   # 5. 動作確認：Vercel → Go → DB までつながるか（/api/v1/health/db。16 の 6.1・8.1）
   verify:
@@ -205,5 +205,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           name="deploy-$(TZ=Asia/Tokyo date +%Y%m%d-%H%M)"
+          # 同じ分に 2 回出したときは、先のタグを残して成功にする（デプロイは済んでいるため）
+          if gh api "repos/${{ github.repository }}/git/ref/tags/$name" > /dev/null 2>&1; then
+            echo "::warning::タグ $name はもうあるので付けませんでした"
+            exit 0
+          fi
           gh api "repos/${{ github.repository }}/git/refs" -f ref="refs/tags/$name" -f sha="${{ github.sha }}"
           echo "::notice::タグ $name を付けました"
