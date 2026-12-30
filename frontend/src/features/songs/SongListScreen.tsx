@@ -146,8 +146,12 @@ function SongRow({ song, onDelete }: { song: SongSummary; onDelete: () => void }
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
 
-  // Esc で閉じて「…」に戻る。上下の矢印で項目を移る（端まで行ったら反対の端へ）
+  // Esc で閉じて「…」に戻る。Tab で外へ移るときも閉じる。上下の矢印で項目を移る（端まで行ったら反対の端へ）
   const onMenuKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Tab") {
+      setOpen(false);
+      return;
+    }
     if (e.key === "Escape") {
       e.preventDefault();
       setOpen(false);
@@ -191,7 +195,7 @@ function SongRow({ song, onDelete }: { song: SongSummary; onDelete: () => void }
           <div
             ref={menu}
             role="menu"
-            aria-label={`${song.title} のメニュー`}
+            aria-label={`${song.title} の操作`}
             onKeyDown={onMenuKeyDown}
             className="absolute right-0 z-10 mt-1 rounded border border-zinc-300 bg-white py-1 shadow"
           >
@@ -218,9 +222,8 @@ function SongRow({ song, onDelete }: { song: SongSummary; onDelete: () => void }
 function CreateDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
-  const initial = createInitialSong();
-  const [key, setKey] = useState<SongKey>(initial.key);
-  const [tempoText, setTempoText] = useState(String(initial.tempo));
+  const [key, setKey] = useState<SongKey>(() => createInitialSong().key);
+  const [tempoText, setTempoText] = useState(() => String(createInitialSong().tempo));
   const tempo = parseTempo(tempoText);
   const tempoOk = tempo !== null && isValidTempo(tempo);
   const [busy, setBusy] = useState(false);
