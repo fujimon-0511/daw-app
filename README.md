@@ -16,7 +16,7 @@
 |---|---|---|
 | 画面 | Next.js（App Router）＋ TypeScript ＋ Tailwind CSS | Vercel |
 | API | Go（Echo、クリーンアーキテクチャ） | Google Cloud Run |
-| DB | PostgreSQL 17 | Neon |
+| DB | PostgreSQL 18 | Neon |
 | CI/CD | GitHub Actions | GitHub |
 
 ブラウザは Next.js にだけつなぎ、`/api/*` は Next.js が Go へ転送します（`docs/design/00_architecture.md`）。
@@ -87,6 +87,7 @@ docker compose down      # 止める（DB の中身は残る）
 docker compose down -v   # DB の中身とコンテナ用の node_modules も消して、最初からやり直す
 ```
 
+- 2026-12-30 に DB を PostgreSQL 17 から 18 に変えた（#116）。17 のときの DB のボリュームは使わなくなったので、`docker volume rm daw-app_db-data` で消してよい（中身は 18 では読めない）
 - Go のコードを変えたら `docker compose up --build backend` で作り直す。Next.js は保存すると自動で画面に反映される
 - Next.js のコンテナは `frontend/` をそのまま使い、利用者番号 1000（WSL の最初の利用者と同じ）で動く。`node_modules` はコンテナ用のボリュームに、ビルドは `.next-docker/` に入れるので、手元の `node_modules`・`.next` とはぶつからない
 - テストデータ（`backend/testdata/seed.sql`）を入れるコマンドは、曲の API を作るときに足します

@@ -33,8 +33,8 @@ MVP ＝ 最小限の機能で動く最初の版（Minimum Viable Product）。�
 
 | 環境 | 何に使う | 画面 | API | DB | メール |
 |---|---|---|---|---|---|
-| 手元（ローカル） | 開発、手での確認 | Docker の Next.js（`localhost:3000`） | Docker の Go（`localhost:8080`） | Docker の PostgreSQL 17 | Mailpit（`localhost:8025`） |
-| CI | 自動テスト | GitHub Actions の中で起動 | 同左 | Actions の中の PostgreSQL 17（毎回空から作る） | Mailpit |
+| 手元（ローカル） | 開発、手での確認 | Docker の Next.js（`localhost:3000`） | Docker の Go（`localhost:8080`） | Docker の PostgreSQL 18 | Mailpit（`localhost:8025`） |
+| CI | 自動テスト | GitHub Actions の中で起動 | 同左 | Actions の中の PostgreSQL 18（毎回空から作る） | Mailpit |
 | 本番 | 公開 | Vercel（`xxx.vercel.app`） | Cloud Run | Neon | Gmail の SMTP |
 
 - Mailpit：送ったメールを外に出さず画面で見られる道具
@@ -104,7 +104,7 @@ Vercel は PR ごとに試しの URL（プレビュー）を作れるが、**使
 | Vercel（Hobby プラン） | Functions の地域 `sin1`。Git 連携なし。`/api/*` を転送する Route Handler の最大実行時間は 60 秒（AI の応答を待つため。18 で見直す） |
 | Cloud Run | 地域 `asia-southeast1`。**最小 0 台・最大 2 台**。メモリ 512MiB・CPU 1。CPU は「リクエストの処理中だけ」（リクエスト課金）。タイムアウト 60 秒。誰でもアクセス可（合言葉で守る。4.2）。実行用のサービスアカウントは専用のものを作り、権限を付けない |
 | Artifact Registry | 地域 `asia-southeast1`。Go の Docker イメージを置く。**新しい 5 つだけ残す**（自動削除の設定） |
-| Neon（Free プラン） | 地域 `aws-ap-southeast-1`、PostgreSQL 17。ブランチ（DB のコピー）は本番の 1 本だけ |
+| Neon（Free プラン） | 地域 `aws-ap-southeast-1`、PostgreSQL 18。ブランチ（DB のコピー）は本番の 1 本だけ |
 | Cloud Logging（Cloud Run のログ） | 初期設定のまま |
 | GitHub Actions | 5章・6章 |
 | Gmail（アプリ専用アカウント） | 2 段階認証をオンにして、アプリパスワードを作る。`smtp.gmail.com`、ポート 587 |
@@ -183,6 +183,8 @@ AI の回数の上限など、S3 以降で増える環境変数は 18・19 で�
 | `VERCEL_TOKEN` | Secrets（秘密） | Vercel CLI でデプロイするための鍵 |
 | `VERCEL_ORG_ID` / `VERCEL_PROJECT_ID` | Variables（秘密でない） | デプロイ先の Vercel プロジェクト |
 | `GCP_PROJECT_ID` / `GCP_REGION` / `CLOUD_RUN_SERVICE` | Variables | デプロイ先（地域は `asia-southeast1`） |
+| `GCP_ARTIFACT_REPO` | Variables | Go のイメージを置く Artifact Registry のリポジトリ名（#68 で追加） |
+| `DEPLOY_ENABLED` | Variables | `true` のときだけ `deploy.yml` がデプロイする。本番の用意（12章）が終わるまでは入れない（#68 で追加。6.7） |
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` / `GCP_DEPLOY_SERVICE_ACCOUNT` | Variables | Workload Identity 連携の設定（6.4）。鍵ではないので秘密にしなくてよい |
 | `APP_URL` | Variables | デプロイ後の動作確認で開く URL |
 | `DB_SIZE_ALERT_MB` | Variables | 容量の通知の境目（800） |
@@ -295,10 +297,10 @@ flowchart TD
 
 | ジョブ | 行うこと | 失敗の扱い |
 |---|---|---|
-| Go | `go vet`、golangci-lint（書き方のチェック）、`go test -race`（単体テスト。PostgreSQL 17 を Actions の中で起動し、マイグレーションのテストも流す）、カバレッジ集計 | テスト・lint の失敗で止める |
+| Go | `go vet`、golangci-lint（書き方のチェック）、`go test -race`（単体テスト。PostgreSQL 18 を Actions の中で起動し、マイグレーションのテストも流す）、カバレッジ集計 | テスト・lint の失敗で止める |
 | Next.js | ESLint、TypeScript の型チェック、Vitest（部品のテスト）、カバレッジ集計、`next build` | 同上 |
 | OpenAPI | `openapi.yaml` から Go と TypeScript の型を作り直し、コミットされているものと同じか確かめる（00 の 8章） | 違えば止める（作り直し忘れを防ぐ） |
-| E2E | PostgreSQL 17 と Mailpit を Actions の中で起動 → マイグレーション → テストデータ（03 の 9章）→ Go と Next.js を起動 → Playwright（Chromium）で「ログイン → 打ち込み → 保存」などを通す（N-10） | 止める。失敗時は画面の写真と記録を Actions に残す |
+| E2E | PostgreSQL 18 と Mailpit を Actions の中で起動 → マイグレーション → テストデータ（03 の 9章）→ Go と Next.js を起動 → Playwright（Chromium）で「ログイン → 打ち込み → 保存」などを通す（N-10） | 止める。失敗時は画面の写真と記録を Actions に残す |
 | 脆弱性検査 | 6.3 | 6.3 |
 
 - E2E は #50 で作成した。今は Next.js だけを起動して `npm run e2e` を流す（Go・DB が要るテストを足すときに PostgreSQL などを起動する。17 の 2章）
@@ -324,7 +326,11 @@ Dependabot の更新 PR は、小さな更新（パッチ・マイナー）を�
    - 受け入れる条件を「このリポジトリの main ブランチ」に絞る
    - デプロイ用のサービスアカウントには、Cloud Run の更新・イメージの登録に必要な権限だけを付ける
 2. Go の Docker イメージを作り、Artifact Registry に置く（タグはコミットの ID）
-3. `gcloud run deploy` で新しいイメージに切り替える（地域・台数などの設定と環境変数はそのまま）
+3. 新しいイメージに切り替える。出し方は `gcloud run deploy` ではなく **`gcloud run services replace`**（2026-12-30 決定、#68）
+   - 理由：probe（Cloud Run が「動いているか」を確かめる呼び出し）は Go に直接届くので、合言葉のヘッダーを付けないと断られる（8.1）。`gcloud run deploy` では probe にヘッダーを付けられない
+   - 手順：今の設定を `gcloud run services describe --format export` でファイルに読み出し、**イメージと probe だけ**書き換えて `gcloud run services replace` で出す。地域・台数・環境変数などはそのまま引き継ぐ
+   - 合言葉は Cloud Run に登録済みの `PROXY_SHARED_SECRET` を使い、GitHub には置かない
+   - **注意**：イメージと probe の設定は `deploy.yml`（ファイル）で変える。Cloud Run の画面で変えても、次のデプロイで `deploy.yml` の内容に戻る
 
 ### 6.5 Vercel へのデプロイ
 
@@ -339,6 +345,40 @@ Vercel CLI で `vercel pull`（設定を取得）→ `vercel build --prod`（Act
 | DB | **自動では戻さない**。マイグレーションは「戻す SQL（down）」を用意するが、本番では原則使わず、直す SQL を新しく足して前に進める（データを消す危険を避ける）。データが壊れたときは Neon の復元（9章、6 時間以内） |
 
 戻したら、原因を直して PR からやり直す（main の内容と本番がずれたままにしない）。
+
+### 6.7 `deploy.yml` を動かすための設定（#68）
+
+`deploy.yml` は、リポジトリ変数 `DEPLOY_ENABLED` が `true` になるまでデプロイを飛ばす（CI だけ流れ、「デプロイは止めています」と表示される）。本番の用意（12章、#67）が終わったら、次を入れてから `DEPLOY_ENABLED` を `true` にする。
+
+**入れ方**：GitHub のリポジトリの Settings → Secrets and variables → Actions。秘密は「Secrets」タブ、それ以外は「Variables」タブに入れる（どちらも Repository の方）。値はこの設計書・コード・チャットに書かない。
+
+| 名前 | 種類 | 入れる値（例） |
+|---|---|---|
+| `DATABASE_URL` | Secret | Neon の直接接続の URL（4.3） |
+| `VERCEL_TOKEN` | Secret | Vercel の Account Settings → Tokens で作った鍵（期限付きにする） |
+| `VERCEL_ORG_ID` / `VERCEL_PROJECT_ID` | Variable | 手元で `vercel link` したときの `.vercel/project.json` の `orgId`・`projectId` |
+| `GCP_PROJECT_ID` / `GCP_REGION` | Variable | Google Cloud のプロジェクト ID ／ `asia-southeast1` |
+| `CLOUD_RUN_SERVICE` | Variable | Cloud Run のサービス名 |
+| `GCP_ARTIFACT_REPO` | Variable | Artifact Registry のリポジトリ名（Docker 形式） |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | Variable | `projects/<番号>/locations/global/workloadIdentityPools/<プール>/providers/<プロバイダ>` |
+| `GCP_DEPLOY_SERVICE_ACCOUNT` | Variable | デプロイ用のサービスアカウントのメールアドレス |
+| `APP_URL` | Variable | 本番の画面の URL（例：`https://xxx.vercel.app`。最後の `/` は付けない） |
+| `DEPLOY_ENABLED` | Variable | 上をすべて入れてから `true` |
+
+**Google Cloud 側で必要なこと**
+
+- Workload Identity のプロバイダは GitHub（`https://token.actions.githubusercontent.com`）を受け入れ、条件を `assertion.repository == 'fujimon-0511/daw-app' && assertion.ref == 'refs/heads/main'` に絞る（6.4）
+- デプロイ用のサービスアカウントに付ける権限：Cloud Run の更新（`roles/run.developer`）、イメージの登録（そのリポジトリへの `roles/artifactregistry.writer`）、実行用サービスアカウントとして動かす権限（実行用サービスアカウントへの `roles/iam.serviceAccountUser`）。GitHub のプロバイダからこのアカウントを使えるよう `roles/iam.workloadIdentityUser` を付ける
+- 初回だけ、Cloud Run のサービスを手で作っておく（環境変数を登録するため。イメージは仮のものでよい）。`deploy.yml` は今の設定を読んで書き換えるので、サービスが無いと失敗する
+- 通信の割り振り（トラフィック）は「最新のリビジョンに 100%」のままにする。特定のリビジョンに固定すると、新しく出した版に通信が向かない
+- Vercel の本番 URL に Deployment Protection（ログインしないと見られない設定）をかけない。かけると動作確認（`/api/v1/health/db`）が 401 で失敗する
+
+**Vercel 側で必要なこと**
+
+- プロジェクトの Root Directory は空のままにする（`deploy.yml` は `frontend` の中で Vercel CLI を動かすため）。Git 連携はしない（2.3）
+- 環境変数（4.1 の Next.js の表）を Production に登録する
+
+**失敗の知らせ**：失敗は GitHub からメールで届く（6.1）。GitHub の Settings → Notifications → System → Actions で「失敗したワークフローだけ」のメールをオンにしておく（main に push した人、つまり PR をマージした人に届く）。
 
 ## 7. 毎日の片付けと容量確認（03 の未決事項）
 
@@ -397,7 +437,7 @@ Neon の Free プランは **5 分使われないと止まり、動いている�
 
 | サービス | イメージ・中身 | ポート |
 |---|---|---|
-| db | `postgres:17.12-alpine3.25` | 5432 |
+| db | `postgres:18.7-alpine3.25` | 5432 |
 | mailpit | Mailpit（送ったメールを受け止めて画面で見せる） | 1025（SMTP）、8025（画面） |
 | backend | Go（起動時にマイグレーションを流す） | 8080 |
 | frontend | Next.js（開発モード） | 3000 |
@@ -434,7 +474,7 @@ Neon の Free プランは **5 分使われないと止まり、動いている�
 
 - [ ] GitHub の公開リポジトリを作る。`.gitignore`、main のブランチ保護、Secret scanning・Push protection、Dependabot（5.1。**ここだけ S1 の初めに先に行う**）。Actions の Secrets・Variables（4.1）は S2
 - [ ] Google Cloud：プロジェクト作成、カード登録、予算アラート（月 500 円）、Cloud Run・Artifact Registry をシンガポールで用意、Workload Identity 連携、サービスアカウント 2 つ（デプロイ用・実行用）
-- [ ] Neon：プロジェクトをシンガポール（`aws-ap-southeast-1`）・PostgreSQL 17 で作成
+- [ ] Neon：プロジェクトをシンガポール（`aws-ap-southeast-1`）・PostgreSQL 18 で作成
 - [ ] Vercel：プロジェクト作成（Git 連携なし）、地域 `sin1`、環境変数
 - [ ] アプリ専用の Gmail：作成、2 段階認証、アプリパスワード
 - [ ] Google ログイン：本番用と手元用の OAuth クライアント、同意画面を本番に切り替え
