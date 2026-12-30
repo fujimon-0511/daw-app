@@ -1,19 +1,22 @@
 # CI（16 の 6.2・6.3）：PR と main への push のたびに、Go と Next.js をチェックする
-# E2E は #50 で追加（本物の Go・DB を使う通しは #70）。デプロイ（deploy.yml）・OpenAPI の生成チェック・カバレッジの警告は S2 で足す
+# E2E は #50 で追加（本物の Go・DB を使う通しは #70）。deploy.yml からも呼ぶ（#68）
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
+  # deploy.yml から呼んで、デプロイの前に同じテストをする（16 の 6.1）
+  workflow_call:
 
 # 必要最小限の権限（コードを読むだけ）
 permissions:
   contents: read
 
 # 同じブランチで新しく push されたら、古い実行は止める
+# 呼び出し元の名前（github.workflow）を入れて、deploy.yml から呼んだ分と main への push の分が互いに止め合わないようにする
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

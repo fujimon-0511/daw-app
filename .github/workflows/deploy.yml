@@ -1,0 +1,214 @@
+# デプロイ（16 の 6章、#68）：main へのマージ → CI → マイグレーション → Cloud Run → Vercel → 動作確認 → タグ
+# 本番の用意（#67）が終わってリポジトリ変数 DEPLOY_ENABLED を "true" にするまで、デプロイの部分は飛ばす（CI だけ流れる）
+# 入れる Secrets・Variables と入れ方は 16 の 6.7
+# 失敗したら、そこより後は行わない。失敗は GitHub からメールで届く（16 の 6.1）
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  # 入れ直した設定で試すときなど、手で動かす（main のときだけデプロイする）
+  workflow_dispatch:
+
+# 基本は読むだけ。必要なジョブだけ足す
+permissions:
+  contents: read
+
+# デプロイは 1 つずつ（16 の 6.1）。途中のものは止めない
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  # 1. CI をもう一度（main の内容で。ci.yml を呼ぶ）
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  # 用意ができていないときに、飛ばしたことを画面に残す
+  disabled:
+    name: デプロイは止めています
+    if: vars.DEPLOY_ENABLED != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: echo "::notice::リポジトリ変数 DEPLOY_ENABLED が true でないので、デプロイを飛ばしました（16 の 6.7）"
+
+  # 2. マイグレーション（Neon のテーブルを更新）。プログラムより先に出す
+  migrate:
+    name: マイグレーション
+    needs: ci
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: マイグレーションを流す
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: go run ./cmd/migrate up
+
+  # 3. Go を Cloud Run へ（16 の 6.4）
+  cloud-run:
+    name: Cloud Run
+    needs: migrate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Workload Identity 連携（鍵ファイルを使わない）のために、GitHub の短時間の証明書を受け取る
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GCP_ARTIFACT_REPO }}/api:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Google Cloud にログイン（Workload Identity 連携）
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: イメージを作って Artifact Registry に置く（タグはコミットの ID）
+        run: |
+          gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
+          docker build -t "$IMAGE" backend
+          docker push "$IMAGE"
+
+      # 今の設定を読み、イメージと probe だけ差し替えて出す（環境変数・台数などはそのまま）
+      # probe は Go に直接届き合言葉が無いので、httpHeaders で合言葉を付ける（16 の 8.1）。
+      # 合言葉は Cloud Run に登録済みの PROXY_SHARED_SECRET をそのまま使う（GitHub に秘密を増やさない。4.1）
+      - name: Cloud Run を新しいイメージに切り替える
+        env:
+          SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
+          REGION: ${{ vars.GCP_REGION }}
+        run: |
+          svc="$RUNNER_TEMP/service.yaml"
+          gcloud run services describe "$SERVICE" --region "$REGION" --format export > "$svc"
+
+          PROXY_SECRET="$(yq '.spec.template.spec.containers[0].env[] | select(.name == "PROXY_SHARED_SECRET") | .value' "$svc")"
+          if [ "$PROXY_SECRET" = "null" ]; then PROXY_SECRET=""; fi
+          if [ -n "$PROXY_SECRET" ]; then echo "::add-mask::$PROXY_SECRET"; fi
+          export PROXY_SECRET
+
+          # 前のリビジョンの名前は消す（同じ名前では出せないため）
+          yq -i '
+            del(.spec.template.metadata.name) |
+            .spec.template.spec.containers[0].image = strenv(IMAGE)
+          ' "$svc"
+
+          if [ -n "$PROXY_SECRET" ]; then
+            # 起動の確認と、動き続けているかの確認。どちらも DB を見ない /api/v1/health（8.1）
+            yq -i '
+              .spec.template.spec.containers[0].startupProbe = {
+                "httpGet": {"path": "/api/v1/health", "httpHeaders": [{"name": "X-Proxy-Secret", "value": strenv(PROXY_SECRET)}]},
+                "periodSeconds": 5, "timeoutSeconds": 3, "failureThreshold": 12
+              } |
+              .spec.template.spec.containers[0].livenessProbe = {
+                "httpGet": {"path": "/api/v1/health", "httpHeaders": [{"name": "X-Proxy-Secret", "value": strenv(PROXY_SECRET)}]},
+                "periodSeconds": 30, "timeoutSeconds": 3, "failureThreshold": 3
+              }
+            ' "$svc"
+          else
+            # 合言葉が読めないときは、起動の確認を TCP（初期設定）にし、動き続けているかの確認は付けない（8.1）
+            echo "::warning::Cloud Run に PROXY_SHARED_SECRET が見つからないので、probe は初期設定（TCP）のままにします"
+            yq -i '
+              del(.spec.template.spec.containers[0].startupProbe) |
+              del(.spec.template.spec.containers[0].livenessProbe)
+            ' "$svc"
+          fi
+
+          gcloud run services replace "$svc" --region "$REGION" --quiet
+          rm -f "$svc"
+
+  # 4. Next.js を Vercel へ（16 の 6.5）。Actions の中で作って、作ったものを出す
+  vercel:
+    name: Vercel
+    needs: cloud-run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      # Vercel CLI の版（latest は使わない。16 の 11章）
+      VERCEL_CLI: vercel@58.4.4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 設定を取得（vercel pull）
+        run: npx --yes "$VERCEL_CLI" pull --yes --environment=production
+
+      - name: 作る（vercel build --prod）
+        run: npx --yes "$VERCEL_CLI" build --prod
+
+      - name: 出す（vercel deploy --prebuilt --prod）
+        run: npx --yes "$VERCEL_CLI" deploy --prebuilt --prod
+
+  # 5. 動作確認：Vercel → Go → DB までつながるか（/api/v1/health/db。16 の 6.1・8.1）
+  verify:
+    name: 動作確認
+    needs: vercel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      URL: ${{ vars.APP_URL }}/api/v1/health/db
+    steps:
+      # Neon は止まっていると起きるまで数秒かかる（503 になることがある）ので、何回かやり直す
+      - name: health/db を呼ぶ
+        run: |
+          for i in $(seq 1 6); do
+            if curl -fsS --max-time 15 "$URL"; then echo; exit 0; fi
+            echo "まだ OK になりません（${i} 回目）。10 秒待ってやり直します"
+            sleep 10
+          done
+          echo "::error::デプロイ後の動作確認に失敗しました（$URL）。戻し方は 16 の 6.6"
+          exit 1
+
+  # 6. タグを付けて完了（16 の 5章：deploy-YYYYMMDD-HHMM、日本時間）
+  tag:
+    name: タグ
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: デプロイしたコミットにタグを付ける
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="deploy-$(TZ=Asia/Tokyo date +%Y%m%d-%H%M)"
+          # 同じ分に 2 回出したときは、先のタグを残して成功にする（デプロイは済んでいるため）
+          if gh api "repos/${{ github.repository }}/git/ref/tags/$name" > /dev/null 2>&1; then
+            echo "::warning::タグ $name はもうあるので付けませんでした"
+            exit 0
+          fi
+          gh api "repos/${{ github.repository }}/git/refs" -f ref="refs/tags/$name" -f sha="${{ github.sha }}"
+          echo "::notice::タグ $name を付けました"
