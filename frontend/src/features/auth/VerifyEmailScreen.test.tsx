@@ -76,6 +76,18 @@ describe("VerifyEmailScreen（リンクから開いたとき）", () => {
   });
 });
 
+describe("VerifyEmailScreen（ログインしていないとき。#134）", () => {
+  it.each(["/verify-email", "/verify-email?token=old"])("%s：再送のボタンの代わりに、先にログインを案内する", async (path) => {
+    vi.mocked(authApi.verifyEmail).mockRejectedValue(new ApiError(400, "EMAIL_TOKEN_INVALID"));
+    vi.mocked(authApi.getMe).mockRejectedValue(new ApiError(401, REFRESH_INVALID));
+    openAt(path);
+    render(<VerifyEmailScreen />);
+
+    expect(await screen.findByRole("link", { name: "ログイン" })).toHaveAttribute("href", "/login?next=%2Fverify-email");
+    expect(screen.queryByRole("button", { name: /送/ })).not.toBeInTheDocument();
+  });
+});
+
 describe("VerifyEmailScreen（登録のあと・送りました）", () => {
   it("送ったアドレスと、迷惑メールの案内、「先に曲を作り始める」を出す", async () => {
     openAt("/verify-email");

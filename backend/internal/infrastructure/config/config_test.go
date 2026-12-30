@@ -139,6 +139,7 @@ func TestLoad_RateLimits(t *testing.T) {
 		LoginEmailPer15Min: 5,
 		RegisterIPPerHour:  5,
 		MailPerHour:        3,
+		MailIPPerHour:      10,
 		ReauthPer15Min:     5,
 		GeneralPerMin:      120,
 	}, cfg.RateLimits)
