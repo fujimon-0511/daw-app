@@ -337,6 +337,26 @@ API ごとのコードは 11 の 3章に書く。ここにはどの API でも�
 
 公開曲の API（A-29）も、非公開に戻したらすぐ見えなくするため `no-store` にする（MVP では表示の速さより確実さを取る）。
 
+### 9.1 N-01〜N-05 の確認（2026-12-30、#66）
+
+| 要件 | 結果 | 残り |
+|---|---|---|
+| N-01 パスワードの保存 | ✅ | — |
+| N-02 HTTPS | 作りは ✅ | 本番で確かめる（#67） |
+| N-03 他人の曲を触らせない | ✅ | — |
+| N-04 秘密情報 | ✅ | 本番の値の置き場所を確かめる（#67） |
+| N-05 レート制限 | ✅ | 細かい残り（#96・#99） |
+
+**確かめたこと**
+
+- **N-01**：bcrypt（強さ 12）のハッシュだけを保存する。強さのテストがある（`infrastructure/auth/auth_test.go`）。API の返事・ログにパスワードを出さない
+- **N-02**：本番の `APP_ORIGIN` は https でなければ起動しない。本番の Cookie は `Secure`。メールは STARTTLS（TLS 1.2 以上）で送る。**画面のヘッダー（上の表の HSTS・`X-Frame-Options`・`nosniff`・リファラー・`no-store`）が付いていなかったので足した**（`next.config.ts`、`e2e/security-headers.spec.ts`）
+- **N-03**：曲の API の読む・変える・消すのすべてで、他人の曲は 404 になるテストがある（`usecase/song/service_test.go` の `TestNotOwner_AllOperationsReturnNotFound`、本物の DB では `persistence/song_repository_test.go`）。ログインしていなければ 401（`router/song_test.go`）
+- **N-04**：Git の全履歴を gitleaks で調べた。見つかった 4 件は、すべてテスト用の作り物の値（`config_test.go`・`proxy_secret_test.go`）。GitHub の秘密の検出（push を止める設定も）は有効で、警告は 0 件。画面に渡る環境変数（`NEXT_PUBLIC_`）は使っていない
+- **N-05**：7.1・7.2 の上限が、ログイン・登録・メール・全 API で動いている（テストあり）。AI の分は S3 で作る（18）
+
+`Content-Security-Policy` を付けるかは #152 で決める。
+
 ## 10. 定期作業（片付けと容量の確認）
 
 2026-12-18 に「GitHub Actions で1日1回」と決めた。動かし方（時刻・Issue の作り方・DB への接続情報の置き方）は 16 の 7章。Actions から **Go のコマンド `backend/cmd/maintenance`** を動かし、その中で次の SQL を実行する（ネイティブSQLなので 00 の 6章のとおり `.sql` ファイルに置く）。アプリに管理用の API は作らない。
