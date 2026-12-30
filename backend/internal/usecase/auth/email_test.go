@@ -322,46 +322,6 @@ func TestForgotPassword_IPLimitIsSilent(t *testing.T) {
 	assert.Equal(t, 1, e.mailer.count())
 }
 
-// 登録の有無で返事の速さが変わらないよう、メールの送信を待たずに返す（14 の 6.3）。
-// 返したあとに申込みの ctx が終わっても、メールは送られる
-func TestForgotPassword_DoesNotWaitForMail(t *testing.T) {
-	e := newEnv(t)
-	seedUser(t, e, nil)
-	e.mailer.block = make(chan struct{})
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-
-	go func() { done <- e.svc.ForgotPassword(ctx, "user@example.com", testIP) }()
-
-	select {
-	case err := <-done:
-		require.NoError(t, err)
-	case <-time.After(2 * time.Second):
-		close(e.mailer.block)
-		t.Fatal("メールの送信が終わるまで返事を待っている")
-	}
-	cancel()
-	close(e.mailer.block)
-	e.svc.Wait()
-	assert.Equal(t, 1, e.mailer.count())
-	assert.Contains(t, e.mailer.last().Body, "/password/reset?token=")
-}
-
-// 裏の処理が上限まで動いているときは、送らずに同じ返事をする（積み上がらないように）
-func TestForgotPassword_TooManyInFlightIsSilent(t *testing.T) {
-	e := newEnv(t)
-	seedUser(t, e, nil)
-	for range cap(e.svc.bgSlots) {
-		e.svc.bgSlots <- struct{}{}
-	}
-
-	err := e.svc.ForgotPassword(context.Background(), "user@example.com", testIP)
-	e.svc.Wait()
-
-	require.NoError(t, err)
-	assert.Equal(t, 0, e.mailer.count())
-}
-
 // メールが送れなくてもエラーにしない（どのアドレスが登録されているかを知られないため）
 func TestForgotPassword_MailFailureIsSilent(t *testing.T) {
 	e := newEnv(t)

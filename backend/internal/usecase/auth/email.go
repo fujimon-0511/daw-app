@@ -18,10 +18,15 @@ const (
 	ResetPasswordTokenTTL = time.Hour
 )
 
-// A-09 の裏の処理（探す・作る・送る）の上限
+// DefaultForgotPasswordWait は、A-09 の返事までの時間（14 の 6.3、#148）。
+// 登録の有無・送信の成否に関係なく、いつもこの時間を待つ。ふつうはこの間にメールを送り終わる。
+const DefaultForgotPasswordWait = 5 * time.Second
+
 const (
-	forgotPasswordTimeout     = 30 * time.Second // 1 件にかける時間
-	forgotPasswordMaxInFlight = 32               // 同時に動かす数
+	// A-09 のメールの処理（探す・作る・送る）にかけてよい時間。返事までの時間を超えた分は、できるところまで続ける
+	forgotPasswordTimeout = 15 * time.Second
+	// A-09 を同時に扱う数（1 台ごと）。Cloud Run の 1 台の同時リクエスト数（初期値 80）を A-09 だけで埋めないようにする
+	forgotPasswordMaxInFlight = 32
 )
 
 // VerifyEmail は、確認メールのトークンを確かめて確認済みにし、その人でログインした状態にする（A-07、14 の 4.3）。
@@ -90,49 +95,79 @@ func (s *Service) ResendVerification(ctx context.Context, userID string) (alread
 
 // ForgotPassword は、パスワード再設定のメールを送る（A-09、14 の 6.3）。
 // どのアドレスが登録されているかを知られないよう、登録が無いとき・回数の上限を超えたとき・送れなかったときも
-// エラーにしない（画面にはいつも同じ「送りました」）。登録の有無で返事の速さが変わらないよう、メールは裏で送る。
+// エラーにせず、いつも同じ時間（ForgotPasswordWait）待ってから返す。
 // メールアドレスの形がおかしいときだけ 400 VALIDATION_ERROR。
 func (s *Service) ForgotPassword(ctx context.Context, email, clientIP string) error {
 	email = user.NormalizeEmail(email)
 	if err := user.ValidateEmail(email); err != nil {
 		return err
 	}
-	// 登録の有無に関係なく数える（13 の 7.1）。数えられない（DB の不調）ときは通さずにエラー（13 の 7.3）。
-	// IP を先に数え、超えていたらアドレスのほうは数えない（1 つの IP から、ほかの人の枠をたくさん使わせない）
-	for _, l := range []struct {
-		key   string
-		limit int
-	}{
-		{"mail:ip:" + clientIP, s.cfg.Limits.MailIPPerHour},
-		{mailLimitKey(email), s.cfg.Limits.MailPerHour},
-	} {
-		res, err := s.d.Limiter.Hit(ctx, l.key, l.limit, time.Hour)
-		if err != nil {
-			return err
-		}
-		if !res.Allowed {
-			return nil
-		}
+	// 回数は登録の有無に関係なく数える（13 の 7.1）。数えられない（DB の不調）ときは通さずにエラー（13 の 7.3）。
+	// IP を先に数え、超えていたらアドレスのほうは数えない（1 つの IP から、ほかの人の枠をたくさん使わせない）。
+	// ここで返すときは待たない：アドレスのことは何も分からず、待たせるとリクエストが積み上がるため
+	allowed, err := s.allowMail(ctx, "mail:ip:"+clientIP, s.cfg.Limits.MailIPPerHour)
+	if err != nil || !allowed {
+		return err
 	}
 
-	// 登録の有無で返事の速さが変わらないよう、ここから先（ユーザーを探す・トークンを作る・送る）は裏で動かす。
-	// 申込みの ctx は返事のあとに終わるので切り離し、長く止まらないよう時間の上限を付ける。
-	// 同時に動かす数にも上限を付け、あふれたら送らずにログだけ残す（アドレスを変えた大量の申込みで積み上がらないように）
+	// 同時に扱う数にも上限を付け、あふれたら送らずにすぐ返す（アドレスを変えた大量の申込みで積み上がらないように）
 	select {
 	case s.bgSlots <- struct{}{}:
 	default:
 		s.warn(ctx, "password reset mail skipped: too many in flight")
 		return nil
 	}
+	handedOff := false // 席を空ける役を、下のメールの処理に渡したか
+	defer func() {
+		if !handedOff {
+			<-s.bgSlots
+		}
+	}()
+
+	wait := time.NewTimer(s.cfg.ForgotPasswordWait)
+	defer wait.Stop()
+	allowed, err = s.allowMail(ctx, mailLimitKey(email), s.cfg.Limits.MailPerHour)
+	if err != nil {
+		return err
+	}
+
+	replied := make(chan struct{})
+	defer close(replied)
+	// 申込みの ctx は返事のあとに終わるので切り離し、長く止まらないよう時間の上限を付ける
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), forgotPasswordTimeout)
+	handedOff = true
 	s.bg.Go(func() {
+		// 席は、返事とメールの処理の両方が終わったら空ける（登録の有無で、席の空く早さが変わらないように。
+		// 送信が返事までの時間を超えたときだけは、その分長く使う）
 		defer func() { <-s.bgSlots }()
+		defer func() { <-replied }()
 		defer cancel()
+		if !allowed {
+			return
+		}
 		if err := s.sendResetMail(bg, email); err != nil {
 			s.warn(bg, "password reset mail failed", slog.String("error", err.Error()))
 		}
+		select {
+		case <-replied:
+			// Cloud Run では返事のあとの処理が止まることがある。たびたび出るなら、待つ時間を見直す
+			s.warn(bg, "password reset mail finished after reply")
+		default:
+		}
 	})
+
+	// 相手が接続を切っても待つ（切ったときの席の空く早さで、登録の有無が分からないように）
+	<-wait.C
 	return nil
+}
+
+// allowMail は、メールの回数（1 時間の枠）を数え、上限の中なら true を返す。
+func (s *Service) allowMail(ctx context.Context, key string, limit int) (bool, error) {
+	res, err := s.d.Limiter.Hit(ctx, key, limit, time.Hour)
+	if err != nil {
+		return false, err
+	}
+	return res.Allowed, nil
 }
 
 // sendResetMail は A-09 の裏の処理：登録があれば再設定のメール（Google の人には案内）を送る。
