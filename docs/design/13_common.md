@@ -124,7 +124,7 @@ frontend/
 | 1 | 復旧 | 処理の途中で落ちても（panic）、500 を返してサーバーを止めない | すべて |
 | 2 | リクエストID | `X-Request-Id` を受け取る（無ければ作る） | すべて |
 | 3 | アクセスログ | 8.1 の項目を1行で出す | すべて |
-| 4 | 合言葉 | 4.1 | すべて（`/api/v1/health` も） |
+| 4 | 合言葉 | 4.1 | すべて（`/api/v1/health`・`/api/v1/health/db` も） |
 | 5 | 本文の大きさ | 曲データを送る API は 1MB、それ以外は 16KB まで。超えたら 413 `REQUEST_TOO_LARGE` | 本文のある API |
 | 6 | Origin の確認 | POST・PUT・PATCH・DELETE で、Origin が `APP_ORIGIN` と同じでなければ（無いときも）403 `ORIGIN_NOT_ALLOWED`（00 の 4.2） | データを変える API |
 | 7 | 一般のレート制限 | 7.2 のメモリでの制限 | すべて |

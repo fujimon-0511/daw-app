@@ -15,10 +15,21 @@ paths:
   /health:
     get:
       operationId: getHealth
-      summary: A-35 動作確認
+      summary: A-35 動作確認（DB は見ない。Cloud Run の probe 用）
       responses:
         "200":
           description: 動いている
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /health/db:
+    get:
+      operationId: getHealthDB
+      summary: A-36 動作確認（DB までつながるか。外部の監視からたまに呼ぶ）
+      responses:
+        "200":
+          description: DB までつながる
           content:
             application/json:
               schema:

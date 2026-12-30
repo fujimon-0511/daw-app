@@ -47,8 +47,8 @@
 ### A. 土台（Go・DB）
 
 **A1. DB のマイグレーションと Go の DB 接続・health**
-- やること：users・songs・refresh_tokens・rate_limits の表を作る（03）。Go から DB につなぎ、A-35 health で DB まで確かめる。
-- 完了条件：手元と CI でマイグレーションが通る。health が DB の状態を返す。
+- やること：users・songs・refresh_tokens・rate_limits の表を作る（03）。Go から DB につなぎ、health で DB まで確かめる（2026-12-30 に A-35 は DB を見ない・A-36 `/health/db` で DB を確かめる形に分けた。#103）。
+- 完了条件：手元と CI でマイグレーションが通る。health/db（A-36）が DB の状態を返す。
 - ラベル案：`infra` `Must` `F-05` `F-07`
 
 **A2. Next.js から Go への転送と合言葉**
@@ -125,12 +125,12 @@
 
 **F1. 本番の用意と、手で 1 回出す**
 - やること：Neon・Cloud Run・Vercel を作り、環境変数を登録（16 の 4章）。手順を 16 に残す。
-- 完了条件：本番の URL で health が ok になる。
+- 完了条件：本番の URL で health/db（A-36）が ok になる。
 - ラベル案：`infra` `Must` `N-12`
 - 人の作業が多い（4章）。
 
 **F2. deploy.yml（自動デプロイ）**
-- やること：main へのマージ → マイグレーション → Cloud Run → Vercel → health → タグ（16 の 6章）。
+- やること：main へのマージ → マイグレーション → Cloud Run → Vercel → health/db → タグ（16 の 6章）。
 - 完了条件：マージすると本番が新しくなる。失敗したら知らせが出る。
 - ラベル案：`infra` `Must` `N-12`
 
