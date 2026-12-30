@@ -348,7 +348,7 @@ API ごとのコードは 11 の 3章に書く。ここにはどの API でも�
 
 - **N-01**：bcrypt（強さ 12）のハッシュだけを保存する。強さのテストがある（`infrastructure/auth/auth_test.go`）。API の返事・ログにパスワードを出さない
 - **N-02**：本番の `APP_ORIGIN` は https でなければ起動しない。本番の Cookie は `Secure`。メールは STARTTLS（TLS 1.2 以上）で送る。**画面のヘッダー（上の表の HSTS・`X-Frame-Options`・`nosniff`・リファラー・`no-store`）が付いていなかったので足した**（`next.config.ts`、`e2e/security-headers.spec.ts`）
-- **N-03**：曲の API の読む・変える・消すのすべてで、他人の曲は 404 になるテストがある（`usecase/song/service_test.go` の `TestNotOwner_AllOperationsReturnNotFound`）。ログインしていなければ 401（`router/song_test.go`）
+- **N-03**：曲の API の読む・変える・消すのすべてで、他人の曲は 404 になるテストがある（`usecase/song/service_test.go` の `TestNotOwner_AllOperationsReturnNotFound`、本物の DB では `persistence/song_repository_test.go`）。ログインしていなければ 401（`router/song_test.go`）
 - **N-04**：Git の全履歴を gitleaks で調べた。見つかった 4 件は、すべてテスト用の作り物の値（`config_test.go`・`proxy_secret_test.go`）。GitHub の秘密の検出（push を止める設定も）は有効で、警告は 0 件。画面に渡る環境変数（`NEXT_PUBLIC_`）は使っていない
 - **N-05**：7.1・7.2 の上限が、ログイン・登録・メール・全 API で動いている（テストあり）。AI の分は S3 で作る（18）
 

@@ -19,7 +19,7 @@ for (const path of ["/verify-email", "/password/reset"]) {
   });
 }
 
-for (const path of ["/songs", "/songs/0193f6a2-0000-7000-8000-000000000001"]) {
+for (const path of ["/songs", "/songs/0193f6a2-0000-7000-8000-000000000001", "/terms/agree"]) {
   test(`ログインが必要な画面 ${path} は、ブラウザに残さない`, async ({ request }) => {
     expect((await request.get(path)).headers()["cache-control"]).toContain("no-store");
   });
