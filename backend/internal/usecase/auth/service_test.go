@@ -68,7 +68,7 @@ func newEnv(t *testing.T) *env {
 		AppOrigin:    testAppOrigin,
 		// テストを速くするため短くする（待つ時間そのもののテストは email_wait_test.go）
 		ForgotPasswordWait: time.Millisecond,
-		Limits:             Limits{LoginIPPerMin: 10, LoginEmailPer15Min: 5, RegisterIPPerHour: 5, MailPerHour: 3, MailIPPerHour: 10},
+		Limits:             Limits{LoginIPPerMin: 10, LoginEmailPer15Min: 5, RegisterIPPerHour: 5, MailPerHour: 3, MailIPPerHour: 10, ReauthPer15Min: 5},
 	})
 	return e
 }

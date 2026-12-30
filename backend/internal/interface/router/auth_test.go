@@ -51,6 +51,14 @@ type fakeAuth struct {
 	googleIn     auth.GoogleCallbackInput
 	googleResult *auth.GoogleResult
 	agreedName   *string
+	// 失敗したときに返す結果（無ければ戻り先だけ）
+	googleErrResult *auth.GoogleResult
+
+	// 本人確認のやり直し・退会（#143）
+	reauthUserID   string
+	reauthPassword string
+	deletedUserID  string
+	deleteCookie   string
 }
 
 func (f *fakeAuth) Register(_ context.Context, in auth.RegisterInput) (*auth.Result, error) {
