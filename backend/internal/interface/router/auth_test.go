@@ -42,6 +42,7 @@ type fakeAuth struct {
 	resendUserID    string
 	alreadyVerified bool
 	forgotEmail     string
+	forgotIP        string
 	resetToken      string
 	resetPassword   string
 }

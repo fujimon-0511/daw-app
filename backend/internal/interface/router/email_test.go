@@ -26,8 +26,9 @@ func (f *fakeAuth) ResendVerification(_ context.Context, userID string) (bool, e
 	return f.alreadyVerified, f.err
 }
 
-func (f *fakeAuth) ForgotPassword(_ context.Context, email, _ string) error {
+func (f *fakeAuth) ForgotPassword(_ context.Context, email, clientIP string) error {
 	f.forgotEmail = email
+	f.forgotIP = clientIP
 	return f.err
 }
 
@@ -119,6 +120,7 @@ func TestForgotPassword_Accepted(t *testing.T) {
 
 	require.Equal(t, http.StatusAccepted, rec.Code, rec.Body.String())
 	assert.Equal(t, "user@example.com", svc.forgotEmail)
+	assert.Equal(t, "203.0.113.5", svc.forgotIP, "利用者の IP で数える（空だと全員が 1 つの枠を分け合う）")
 	assert.NotContains(t, logs.String(), "user@example.com", "メールアドレスはログに出さない")
 }
 

@@ -113,7 +113,20 @@ func TestVerifyEmail_SessionInSameTx(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, calls+1, e.tx.calls)
+	assert.True(t, e.emailTokens.markedInTx, "使用済みの印も同じトランザクションで付ける")
 	assert.True(t, e.tokens.createdInTx, "ログインのトークンも同じトランザクションで作る")
+}
+
+// ログインのトークンが作れなければ、全体をエラーにする（トランザクションが取り消される）
+func TestVerifyEmail_SessionFailureIsError(t *testing.T) {
+	e := newEnv(t)
+	_, token := registered(t, e)
+	e.tokens.createErr = errors.New("db down")
+
+	_, err := e.svc.VerifyEmail(context.Background(), token)
+
+	require.ErrorIs(t, err, e.tokens.createErr)
+	assert.True(t, e.tokens.createdInTx)
 }
 
 func TestVerifyEmail_Expired(t *testing.T) {
