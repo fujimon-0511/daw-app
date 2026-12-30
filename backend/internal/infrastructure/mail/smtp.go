@@ -114,7 +114,9 @@ func (s *SMTP) Send(ctx context.Context, m port.Mail) error {
 	if err := w.Close(); err != nil {
 		return fmt.Errorf("SMTP の本文の終わり: %w", err)
 	}
-	return c.Quit()
+	// 本文は受け取られているので、終わりの挨拶（QUIT）の失敗は送れなかったことにしない
+	_ = c.Quit()
+	return nil
 }
 
 // checkRecipient は、宛先が「アドレス 1 つだけ」の形かを確かめる（改行でヘッダーを足されるのを防ぐ）。
