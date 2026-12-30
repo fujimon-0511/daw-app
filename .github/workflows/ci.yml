@@ -89,6 +89,10 @@ jobs:
       - name: 単体テスト（go test -race）
         run: go test -race ./...
 
+      # terms.ts は backend の外にあり、変わっても go test の結果の使い回しに気づかれないので、毎回流し直す（#104）
+      - name: 規約の版が画面と同じか
+        run: go test -count=1 -run TermsVersion ./internal/infrastructure/config/
+
       # 脆弱性検査（16 の 6.3）：実際に呼んでいる部分に脆弱性があれば止める
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
