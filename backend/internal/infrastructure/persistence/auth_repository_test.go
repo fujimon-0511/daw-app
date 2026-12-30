@@ -66,6 +66,16 @@ func TestUserRepository(t *testing.T) {
 	got, _ = repo.FindByID(ctx, userA)
 	assert.Equal(t, "新しい名前", got.DisplayName)
 
+	// 規約への同意（A-15）：版と日時を記録する
+	agreedAt := time.Date(2026, 12, 30, 1, 2, 3, 0, time.UTC)
+	require.NoError(t, repo.UpdateTermsAgreement(ctx, userA, "2.0", agreedAt))
+	got, _ = repo.FindByID(ctx, userA)
+	require.NotNil(t, got.TermsVersion)
+	assert.Equal(t, "2.0", *got.TermsVersion)
+	require.NotNil(t, got.TermsAgreedAt)
+	assert.True(t, got.TermsAgreedAt.Equal(agreedAt))
+	assert.Error(t, repo.UpdateTermsAgreement(ctx, "0193f6a2-0000-7000-8000-00000000dead", "2.0", agreedAt))
+
 	// 曲を数え、ユーザーを消す（トランザクションの中で）
 	require.NoError(t, db.Gorm().Exec(`INSERT INTO songs (id, user_id, title, data) VALUES ('0193f6a2-0000-7000-8000-0000000000c1', ?, '曲', '{}')`, userA).Error)
 	tx := persistence.NewTransactor(db)

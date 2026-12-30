@@ -180,3 +180,34 @@ func TestRefresh_ServerErrorKeepsCookies(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, rec.Code)
 	assert.Empty(t, rec.Result().Cookies())
 }
+
+func (f *fakeAuth) AgreeToTerms(_ context.Context, userID, version string) (*auth.Me, error) {
+	f.meUserID = userID
+	f.agreedVersion = version
+	if f.err != nil {
+		return nil, f.err
+	}
+	return testMe(), nil
+}
+
+// A-15：規約の今の版に同意する。ログインが要る
+func TestAgreeToTerms(t *testing.T) {
+	svc := &fakeAuth{}
+	e, _ := newAuthServer(t, svc, true)
+
+	rec := request(e, http.MethodPost, "/api/v1/me/terms-agreement", `{"termsVersion":"1.0"}`, accessCookie(t, time.Now()))
+
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, "1.0", svc.agreedVersion)
+	assert.Equal(t, "0193f6a2-0000-7000-8000-000000000001", svc.meUserID)
+	var me map[string]any
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &me))
+	assert.Equal(t, true, me["termsAgreed"])
+
+	rec = request(e, http.MethodPost, "/api/v1/me/terms-agreement", `{"termsVersion":"1.0"}`)
+	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+
+	// 本文に版が無いときは 400
+	rec = request(e, http.MethodPost, "/api/v1/me/terms-agreement", `{}`, accessCookie(t, time.Now()))
+	assert.Equal(t, http.StatusBadRequest, rec.Code)
+}
