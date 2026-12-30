@@ -36,6 +36,14 @@ type fakeAuth struct {
 	meUserID      string
 	newName       string
 	agreedVersion string
+
+	// メール確認・再設定（#61）
+	verifyToken     string
+	resendUserID    string
+	alreadyVerified bool
+	forgotEmail     string
+	resetToken      string
+	resetPassword   string
 }
 
 func (f *fakeAuth) Register(_ context.Context, in auth.RegisterInput) (*auth.Result, error) {
