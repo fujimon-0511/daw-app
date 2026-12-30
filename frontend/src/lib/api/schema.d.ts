@@ -218,6 +218,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/reauth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A-11 本人確認のやり直し（パスワード。14 の 7章）
+         * @description 正しければ、10 分有効の印の Cookie を付ける。Google の人は A-05 の purpose=reauth を使う
+         */
+        post: operations["reauth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -229,7 +249,8 @@ export interface paths {
         get: operations["getMe"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** A-16 退会する（曲もすべて消える。元に戻せない。14 の 7章、03 の 4.8） */
+        delete: operations["deleteMe"];
         options?: never;
         head?: never;
         /** A-13 表示名を変える */
@@ -377,9 +398,13 @@ export interface components {
             isAdmin: boolean;
             /**
              * Format: date-time
-             * @description 本人確認のやり直しの印の期限。無ければ null（S2 では常に null）
+             * @description 本人確認のやり直しの印の期限。無ければ null（退会の画面で本人確認を飛ばしてよいか。14 の 7章）
              */
             reauthValidUntil: string | null;
+        };
+        ReauthRequest: {
+            /** @description 今のパスワード */
+            password: string;
         };
         UpdateMeRequest: {
             displayName: string;
@@ -654,6 +679,8 @@ export interface operations {
     startGoogleLogin: {
         parameters: {
             query?: {
+                /** @description reauth なら、退会の前の本人確認のやり直し（ログイン中だけ。戻り先は /settings/delete に決まっている。14 の 7章） */
+                purpose?: "login" | "reauth";
                 /** @description ログインしたあとの戻り先（自分のサイトの中のパスだけ。使えなければ /songs） */
                 next?: string;
             };
@@ -687,7 +714,8 @@ export interface operations {
         responses: {
             /**
              * @description 成功：ログインの Cookie を設定し、戻り先か /terms/agree へ。
-             *     失敗：/login?error= へ（GOOGLE_AUTH_FAILED・GOOGLE_EMAIL_NOT_VERIFIED・EMAIL_USES_PASSWORD・RATE_LIMITED）
+             *     失敗：/login?error= へ（GOOGLE_AUTH_FAILED・GOOGLE_EMAIL_NOT_VERIFIED・EMAIL_USES_PASSWORD・RATE_LIMITED）。
+             *     本人確認のやり直し（purpose=reauth）は、成功なら /settings/delete へ、失敗なら /settings/delete?error= へ（別の人なら REAUTH_MISMATCH）
              */
             302: {
                 headers: {
@@ -822,6 +850,55 @@ export interface operations {
             };
         };
     };
+    reauth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReauthRequest"];
+            };
+        };
+        responses: {
+            /** @description 確かめた */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PASSWORD_NOT_SET（Google の人）・VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description INVALID_CREDENTIALS（パスワードが違う）・UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED（同じユーザー 5 回/15 分。13 の 7.1） */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getMe: {
         parameters: {
             query?: never;
@@ -841,6 +918,34 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    deleteMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 退会した。Cookie もすべて消す */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            /** @description REAUTH_REQUIRED（本人確認のやり直しが無い・10 分たった） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     updateMe: {
