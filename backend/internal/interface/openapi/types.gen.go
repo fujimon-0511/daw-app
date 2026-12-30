@@ -184,6 +184,12 @@ type SongSummary struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
+// TermsAgreementRequest defines model for TermsAgreementRequest.
+type TermsAgreementRequest struct {
+	// TermsVersion Example: 1.0
+	TermsVersion string `json:"termsVersion"`
+}
+
 // UpdateMeRequest defines model for UpdateMeRequest.
 type UpdateMeRequest struct {
 	DisplayName string `json:"displayName"`
@@ -210,6 +216,9 @@ type RegisterJSONRequestBody = RegisterRequest
 
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UpdateMeRequest
+
+// AgreeToTermsJSONRequestBody defines body for AgreeToTerms for application/json ContentType.
+type AgreeToTermsJSONRequestBody = TermsAgreementRequest
 
 // CreateSongJSONRequestBody defines body for CreateSong for application/json ContentType.
 type CreateSongJSONRequestBody = CreateSongRequest

@@ -21,6 +21,7 @@ type AuthService interface {
 	Logout(ctx context.Context, accessToken string) error
 	Refresh(ctx context.Context, refreshToken string) (*auth.RefreshResult, error)
 	GetMe(ctx context.Context, userID string) (*auth.Me, error)
+	AgreeToTerms(ctx context.Context, userID, version string) (*auth.Me, error)
 	UpdateDisplayName(ctx context.Context, userID, displayName string) (*auth.Me, error)
 }
 

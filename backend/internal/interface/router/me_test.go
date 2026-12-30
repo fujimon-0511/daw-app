@@ -207,7 +207,5 @@ func TestAgreeToTerms(t *testing.T) {
 	rec = request(e, http.MethodPost, "/api/v1/me/terms-agreement", `{"termsVersion":"1.0"}`)
 	assert.Equal(t, http.StatusUnauthorized, rec.Code)
 
-	// 本文に版が無いときは 400
-	rec = request(e, http.MethodPost, "/api/v1/me/terms-agreement", `{}`, accessCookie(t, time.Now()))
-	assert.Equal(t, http.StatusBadRequest, rec.Code)
+	// 版が無い・違うときの 400 は usecase で返す（TestAgreeToTerms_VersionMismatch）
 }

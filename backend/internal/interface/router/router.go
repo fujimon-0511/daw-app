@@ -63,6 +63,7 @@ func New(logger *slog.Logger, deps Deps) *echo.Echo {
 	requireLogin := middleware.RequireLogin()
 	v1.GET("/me", authH.GetMe, requireLogin)
 	v1.PATCH("/me", authH.UpdateMe, requireLogin)
+	v1.POST("/me/terms-agreement", authH.AgreeToTerms, requireLogin)
 
 	// 曲（A-19〜A-24）。持ち主の確認は usecase（14 の 8.2）
 	songH := handler.NewSongs(deps.Songs)

@@ -155,6 +155,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /me/terms-agreement:
+    post:
+      operationId: agreeToTerms
+      summary: A-15 規約の今の版に同意する
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TermsAgreementRequest"
+      responses:
+        "200":
+          description: 同意したあとの自分の情報
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "400":
+          description: VALIDATION_ERROR・TERMS_VERSION_MISMATCH（今の版と違う）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Error"
   /songs:
     get:
       operationId: listSongs
@@ -440,6 +465,13 @@ components:
       properties:
         displayName:
           type: string
+    TermsAgreementRequest:
+      type: object
+      required: [termsVersion]
+      properties:
+        termsVersion:
+          type: string
+          example: "1.0"
     ErrorResponse:
       type: object
       required: [error]
