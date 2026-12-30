@@ -68,19 +68,29 @@ export function HeaderAuth() {
       </nav>
       <div className="flex-1 sm:hidden" />
       {state.status === "in" && (
-        <div className="relative mr-2 text-sm sm:hidden">
+        <div
+          className="relative mr-2 text-sm sm:hidden"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setNavOpen(false);
+          }}
+        >
           <button
             type="button"
             aria-label="メニュー"
             aria-expanded={navOpen}
-            onClick={() => setNavOpen((o) => !o)}
-            className="rounded border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
+            aria-controls="header-mobile-nav"
+            onClick={() => {
+              setMenuOpen(false);
+              setNavOpen((o) => !o);
+            }}
+            className="min-h-11 min-w-11 rounded border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
           >
             ≡
           </button>
           {navOpen && (
             <nav
-              aria-label="メニュー"
+              id="header-mobile-nav"
+              aria-label="メインメニュー"
               className="absolute right-0 z-10 mt-1 w-44 rounded border border-zinc-200 bg-white py-1 shadow"
             >
               <Link href="/songs" className="block px-3 py-2 hover:bg-zinc-100" onClick={() => setNavOpen(false)}>
@@ -114,7 +124,10 @@ export function HeaderAuth() {
             type="button"
             aria-expanded={menuOpen}
             aria-haspopup="menu"
-            onClick={() => setMenuOpen((o) => !o)}
+            onClick={() => {
+              setNavOpen(false);
+              setMenuOpen((o) => !o);
+            }}
             className="rounded border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
           >
             {state.me.displayName} ▼

@@ -91,16 +91,22 @@ describe("HeaderAuth のスマホ表示（640px 未満は ≡ メニュー。06 
     // 広い画面のリンクは 640px 未満で隠す
     expect(screen.getByRole("navigation", { name: "メイン" })).toHaveClass("hidden", "sm:flex");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("navigation", { name: "メニュー" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "メインメニュー" })).not.toBeInTheDocument();
 
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    const menu = screen.getByRole("navigation", { name: "メニュー" });
+    const menu = screen.getByRole("navigation", { name: "メインメニュー" });
     expect(within(menu).getByRole("link", { name: "マイページ" })).toHaveAttribute("href", "/songs");
     expect(within(menu).getByRole("link", { name: "管理者画面" })).toHaveAttribute("href", "/admin");
 
     await userEvent.click(within(menu).getByRole("link", { name: "マイページ" }));
-    expect(screen.queryByRole("navigation", { name: "メニュー" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "メインメニュー" })).not.toBeInTheDocument();
+
+    // Escape でも閉じる
+    await userEvent.click(toggle);
+    expect(screen.getByRole("navigation", { name: "メインメニュー" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("navigation", { name: "メインメニュー" })).not.toBeInTheDocument();
   });
 
   it("ログインしていなければ ≡ ボタンは出さない（まとめるリンクが無いため）", async () => {
