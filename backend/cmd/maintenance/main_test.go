@@ -94,8 +94,8 @@ func TestRun_Rejects(t *testing.T) {
 		want string
 	}{
 		"DATABASE_URL が無い": {nil, "DATABASE_URL"},
-		"境目が数字でない":        {map[string]string{"DATABASE_URL": dsn, "DB_SIZE_ALERT_MB": "800MB"}, "DB_SIZE_ALERT_MB"},
-		"境目が 0":           {map[string]string{"DATABASE_URL": dsn, "DB_SIZE_ALERT_MB": "0"}, "DB_SIZE_ALERT_MB"},
+		"境目が数字でない":         {map[string]string{"DATABASE_URL": dsn, "DB_SIZE_ALERT_MB": "800MB"}, "DB_SIZE_ALERT_MB"},
+		"境目が 0":            {map[string]string{"DATABASE_URL": dsn, "DB_SIZE_ALERT_MB": "0"}, "DB_SIZE_ALERT_MB"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			assert.ErrorContains(t, run(context.Background(), env(tt.env), &bytes.Buffer{}), tt.want)

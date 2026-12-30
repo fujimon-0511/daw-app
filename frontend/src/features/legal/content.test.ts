@@ -47,11 +47,15 @@ describe("プライバシーポリシーの中身", () => {
     expect(textOf(privacyPolicy, "third-party")).toMatch(/シンガポール[\s\S]*アメリカ/);
   });
 
+  it("使えなくなった記録を消すまでの期間を書く（毎日の片付け、#144）", () => {
+    expect(textOf(privacyPolicy, "retention").match(/おおむね 1 日以内に消します/g)).toHaveLength(2);
+  });
+
   it("ブラウザの中に曲が残ることがあると書く", () => {
     expect(textOf(privacyPolicy, "cookie")).toContain("ブラウザの中に一時的に残す");
   });
 
   it("まだ無い機能を書かない", () => {
-    expect(textOf(privacyPolicy)).not.toMatch(/AI|MIDI|公開の設定|書き出|YouTube|Anthropic|バージョン履歴|毎日の片付け/);
+    expect(textOf(privacyPolicy)).not.toMatch(/AI|MIDI|公開の設定|書き出|YouTube|Anthropic|バージョン履歴/);
   });
 });
