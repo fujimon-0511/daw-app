@@ -24,3 +24,16 @@ for (const path of ["/songs", "/songs/0193f6a2-0000-7000-8000-000000000001"]) {
     expect((await request.get(path)).headers()["cache-control"]).toContain("no-store");
   });
 }
+
+test("API の返事にも、ヘッダーが 1 つずつ付く", async ({ request }) => {
+  test.skip(!process.env.E2E_REAL_API, "Go を起動しているときだけ");
+  const res = await request.get("/api/v1/health");
+  expect(res.status()).toBe(200);
+  const values = (name: string) =>
+    res
+      .headersArray()
+      .filter((h) => h.name.toLowerCase() === name)
+      .map((h) => h.value);
+  expect(values("x-content-type-options")).toEqual(["nosniff"]);
+  expect(values("cache-control")).toEqual(["no-store"]);
+});
