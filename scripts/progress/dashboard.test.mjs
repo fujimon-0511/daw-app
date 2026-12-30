@@ -120,6 +120,36 @@ describe("itemStatus：機能 1 つの状態", () => {
   });
 });
 
+describe("itemStatus：完了を止めない Issue（#47 の Must の数のずれ）", () => {
+  const epic = (number, opts = {}) => ({ ...issue(number, opts), title: `【大枠】Issue ${number}` });
+
+  test("【大枠】の Issue が開いたままでも、ほかが全部閉じていれば完了", () => {
+    assert.equal(itemStatus([epic(1), issue(2, { state: "closed" })], new Set(), "Must"), "done");
+  });
+
+  test("Must の機能に付いた Should・Could の残りが開いていても完了", () => {
+    const list = [issue(2, { state: "closed" }), issue(3, { labels: ["Could"] }), issue(4, { labels: ["Should"] })];
+    assert.equal(itemStatus(list, new Set(), "Must"), "done");
+  });
+
+  test("Should の機能では、Should の残りは完了を止める（Could は止めない）", () => {
+    assert.equal(itemStatus([issue(2, { state: "closed" }), issue(3, { labels: ["Should"] })], new Set(), "Should"), "doing");
+    assert.equal(itemStatus([issue(2, { state: "closed" }), issue(3, { labels: ["Could"] })], new Set(), "Should"), "done");
+  });
+
+  test("Must の残りが開いていれば作業中のまま", () => {
+    assert.equal(itemStatus([epic(1), issue(2, { state: "closed" }), issue(3, { labels: ["Must"] })], new Set(), "Must"), "doing");
+  });
+
+  test("【大枠】だけなら、それで決める（未着手）", () => {
+    assert.equal(itemStatus([epic(1)], new Set(), "Must"), "todo");
+  });
+
+  test("【大枠】と低い優先度の Issue だけなら完了にしない", () => {
+    assert.equal(itemStatus([epic(1), issue(2, { state: "closed", labels: ["Could"] })], new Set(), "Must"), "doing");
+  });
+});
+
 describe("toSprints：マイルストーンからスプリントの期間を作る", () => {
   const sprints = toSprints([
     milestone("S2", "2027-01-04", "ログイン・保存（12/29〜1/4）"),
