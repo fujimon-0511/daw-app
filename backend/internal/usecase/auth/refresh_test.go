@@ -182,3 +182,41 @@ func TestUpdateDisplayName_TermsNotAgreed(t *testing.T) {
 
 	_ = assertAppErr(t, err, apperror.KindForbidden, user.CodeTermsNotAgreed)
 }
+
+// A-15：規約の今の版に同意すると、版と日時を記録し、同意済みの自分の情報を返す（14 の 2.2）
+func TestAgreeToTerms(t *testing.T) {
+	e := newEnv(t)
+	old := "0.9"
+	u := seedUser(t, e, func(u *user.User) { u.TermsVersion = &old })
+
+	me, err := e.svc.AgreeToTerms(context.Background(), u.ID, termsVersion)
+
+	require.NoError(t, err)
+	assert.True(t, me.TermsAgreed)
+	saved, _ := e.users.FindByID(context.Background(), u.ID)
+	require.NotNil(t, saved.TermsVersion)
+	assert.Equal(t, termsVersion, *saved.TermsVersion)
+	require.NotNil(t, saved.TermsAgreedAt)
+	assert.True(t, saved.TermsAgreedAt.Equal(e.clock.Now().UTC()))
+}
+
+// 今の版と違う版への同意は 400 TERMS_VERSION_MISMATCH（画面が古いまま送ったとき）
+func TestAgreeToTerms_VersionMismatch(t *testing.T) {
+	e := newEnv(t)
+	u := seedUser(t, e, nil)
+
+	_, err := e.svc.AgreeToTerms(context.Background(), u.ID, "0.9")
+
+	_ = assertAppErr(t, err, apperror.KindInvalid, user.CodeTermsVersionMismatch)
+	saved, _ := e.users.FindByID(context.Background(), u.ID)
+	assert.False(t, saved.AgreedTo(termsVersion))
+}
+
+// ユーザーがもういなければ 401
+func TestAgreeToTerms_UserGone(t *testing.T) {
+	e := newEnv(t)
+
+	_, err := e.svc.AgreeToTerms(context.Background(), "0193f6a2-0000-7000-8000-00000000dead", termsVersion)
+
+	_ = assertAppErr(t, err, apperror.KindUnauthenticated, apperror.CodeUnauthenticated)
+}

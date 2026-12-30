@@ -68,3 +68,16 @@ func toMe(me *auth.Me) openapi.Me {
 		ReauthValidUntil: nil,
 	}
 }
+
+// AgreeToTerms は A-15：規約の今の版に同意する。
+func (h *Auth) AgreeToTerms(c *echo.Context) error {
+	var req openapi.TermsAgreementRequest
+	if err := bindJSON(c, &req); err != nil {
+		return err
+	}
+	me, err := h.svc.AgreeToTerms(c.Request().Context(), middleware.UserID(c), req.TermsVersion)
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, toMe(me))
+}
