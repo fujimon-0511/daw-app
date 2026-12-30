@@ -507,3 +507,4 @@ flowchart TD
 - 登録の確認メールを送るのは #61（メール確認）で足す。#57 では users と Cookie だけを作る
 - 返す JSON：A-01・A-02 は `{id, email, displayName, emailVerified}`（OpenAPI の `AuthUser`）
 - 手元で `TERMS_VERSION` が空なら `1.0`（画面の `terms.ts` の版）。本番は必須
+- 版のずれに気づくしくみ（#104）：Go のテストが `terms.ts` と `config.go` の版を比べる。本番の `TERMS_VERSION` は `deploy.yml` が出す前に `terms.ts` と比べ、違えば止める。版を上げるときは、①`terms.ts`・`config.go` を直した PR をマージ（デプロイは止まる）→ ②Cloud Run の `TERMS_VERSION` を変える → ③Deploy をもう一度動かす、の順。②から③が終わるまでは新規登録と同意ができないので、続けて行う
