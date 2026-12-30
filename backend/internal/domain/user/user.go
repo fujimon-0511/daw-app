@@ -18,6 +18,8 @@ const (
 	CodeRefreshInvalid       = "REFRESH_INVALID"
 	CodeTermsNotAgreed       = "TERMS_NOT_AGREED"
 	CodeEmailNotVerified     = "EMAIL_NOT_VERIFIED"
+	// メールのリンクのトークンが、期限切れ・使用済み・見つからない（A-07・A-10。11 の 3.1）
+	CodeEmailTokenInvalid = "EMAIL_TOKEN_INVALID"
 )
 
 // 入力の決まり（13 の 6章、14 の 6.1、03 の 4.1）
@@ -89,6 +91,22 @@ func ValidateRegistration(email, password, displayName string) error {
 	details = appendIf(details, "displayName", displayNameReason(displayName))
 	if len(details) > 0 {
 		return apperror.Validation(details...)
+	}
+	return nil
+}
+
+// ValidateEmail はメールアドレスだけをチェックする（A-09）。そろえたものを渡す。
+func ValidateEmail(email string) error {
+	if r := emailReason(email); r != "" {
+		return apperror.Validation(apperror.Detail{Field: "email", Reason: r})
+	}
+	return nil
+}
+
+// ValidatePassword はパスワードだけをチェックする（A-10。14 の 6.1）。
+func ValidatePassword(password string) error {
+	if r := passwordReason(password); r != "" {
+		return apperror.Validation(apperror.Detail{Field: "password", Reason: r})
 	}
 	return nil
 }

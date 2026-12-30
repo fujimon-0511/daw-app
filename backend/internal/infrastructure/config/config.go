@@ -1,10 +1,11 @@
 // Package config は環境変数を読み込む（16 の 4.1）。
-// 使う Issue ごとに足していく（今は起動・DB・合言葉・画面の URL）。
+// 使う Issue ごとに足していく（今は起動・DB・合言葉・画面の URL・メール送信など）。
 package config
 
 import (
 	"fmt"
 	"log/slog"
+	"net/mail"
 	"net/url"
 	"strconv"
 	"strings"
@@ -24,6 +25,14 @@ const localAppOrigin = "http://localhost:3000"
 
 // 手元の規約の版の初期値。画面の frontend/src/features/legal/terms.ts の version と同じにする
 const localTermsVersion = "1.0"
+
+// 手元のメールの送り先（docker compose の Mailpit。16 の 10章）と送り主
+const (
+	localSMTPHost      = "localhost"
+	localSMTPPort      = 1025
+	localMailFrom      = "作曲支援アプリ <noreply@localhost.example>"
+	productionSMTPPort = 587 // 本番（Gmail の SMTP、STARTTLS。14 の 9.1）
+)
 
 // 規約の版の長さの上限（03 の 4.1 の terms_version は varchar(20)）
 const maxTermsVersionLength = 20
@@ -50,6 +59,19 @@ type Config struct {
 	AdminEmails []string
 	// MAX_SONGS_PER_USER：1 人の曲数の上限（初期値 50。03 の 7章）
 	MaxSongsPerUser int
+	// SMTP_*・MAIL_FROM：メール送信（14 の 9.1）
+	SMTP SMTP
+}
+
+// SMTP はメール送信の設定（14 の 9.1・11章、16 の 4.1）。
+type SMTP struct {
+	Host     string // SMTP_HOST：本番は smtp.gmail.com、手元は Mailpit
+	Port     int    // SMTP_PORT：本番は 587、手元は 1025
+	Username string // SMTP_USERNAME：アプリ専用 Gmail のアドレス（手元は空）
+	Password string // SMTP_PASSWORD：Gmail のアプリパスワード（秘密。ログやエラーに出さない）
+	From     string // MAIL_FROM：送り主（例：作曲支援アプリ <app@example.com>）
+	// RequireTLS：本番は true（暗号化できないサーバーへは送らない）
+	RequireTLS bool
 }
 
 // RateLimits はレート制限の上限の回数。枠の長さは名前のとおりで、変えられない（13 の 7.1・7.2）。
@@ -132,6 +154,12 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 	cfg.MaxSongsPerUser = maxSongs
 
+	smtpCfg, err := loadSMTP(getenv, isProduction)
+	if err != nil {
+		return nil, err
+	}
+	cfg.SMTP = smtpCfg
+
 	for _, e := range strings.Split(getenv("ADMIN_EMAILS"), ",") {
 		if e = strings.ToLower(strings.TrimSpace(e)); e != "" {
 			cfg.AdminEmails = append(cfg.AdminEmails, e)
@@ -189,6 +217,45 @@ func loadMaxSongs(getenv func(string) string) (int, error) {
 		return 0, fmt.Errorf("MAX_SONGS_PER_USER は 1〜%d の数にしてください", maxSongsLimit)
 	}
 	return n, nil
+}
+
+// loadSMTP はメール送信の設定を読む。本番は SMTP_HOST・SMTP_USERNAME・SMTP_PASSWORD・MAIL_FROM が必須。
+// 手元は何も入れなければ Mailpit（localhost:1025）へ、ログインも暗号化もなしで送る。
+func loadSMTP(getenv func(string) string, isProduction bool) (SMTP, error) {
+	c := SMTP{
+		Host:       getenv("SMTP_HOST"),
+		Username:   getenv("SMTP_USERNAME"),
+		Password:   getenv("SMTP_PASSWORD"),
+		From:       getenv("MAIL_FROM"),
+		RequireTLS: isProduction,
+	}
+	if isProduction {
+		for _, it := range []struct{ name, value string }{
+			{"SMTP_HOST", c.Host}, {"SMTP_USERNAME", c.Username}, {"SMTP_PASSWORD", c.Password}, {"MAIL_FROM", c.From},
+		} {
+			if it.value == "" {
+				return SMTP{}, fmt.Errorf("本番では %s を入れてください（メール送信。14 の 9.1）", it.name)
+			}
+		}
+	}
+	c.Host = valueOr(c.Host, localSMTPHost)
+	c.From = valueOr(c.From, localMailFrom)
+
+	c.Port = localSMTPPort
+	if isProduction {
+		c.Port = productionSMTPPort
+	}
+	if v := getenv("SMTP_PORT"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 65535 {
+			return SMTP{}, fmt.Errorf("SMTP_PORT は 1〜65535 の数にしてください")
+		}
+		c.Port = n
+	}
+	if _, err := mail.ParseAddress(c.From); err != nil {
+		return SMTP{}, fmt.Errorf("MAIL_FROM は「名前 <アドレス>」かアドレスだけの形にしてください")
+	}
+	return c, nil
 }
 
 // loadProxySecrets は合言葉を読む。今の合言葉は必須、古い合言葉は取り替えの間だけ（ふだんは空）。

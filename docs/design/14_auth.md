@@ -278,7 +278,7 @@ Google の人には欄を出さない。API を直接呼ばれたら 400 `PASSWO
 
 | 手順 | 内容 |
 |---|---|
-| ① 申込み（A-09） | メールアドレスを送る。**登録されていてもいなくても同じ 202「送りました」を返す**（05 の 4.2）。メールの人なら再設定メール（期限 1 時間）、Google の人なら 2.3 の案内メールを送り、どちらでもなければ何もしない。回数の上限を超えたときも 202 を返し、送らない |
+| ① 申込み（A-09） | メールアドレスを送る。**登録されていてもいなくても同じ 202「送りました」を返す**（05 の 4.2）。メールの人なら再設定メール（期限 1 時間）、Google の人なら 2.3 の案内メールを送り、どちらでもなければ何もしない。回数の上限を超えたときも 202 を返し、送らない。**登録の有無で返事の速さが変わらないよう**、回数を数えたら 202 を返し、ユーザーを探す・トークンを作る・送るは裏で動かす（#61） |
 | ② リンクを開く | `{APP_ORIGIN}/password/reset?token=...`。S-10 が開く。トークンは 4.3 と同じく本文で送る |
 | ③ 設定（A-10） | トークンと新しいパスワードを送る。正しければハッシュを書き換え、トークンを使用済みにし、**すべての端末をログアウト**（3.4）、`email_verified_at` が NULL なら今の時刻を入れる（4.5）、「パスワードが変更されました」メールを送る → S-06（TR-19） |
 | 期限切れ・使用済み | 400 `EMAIL_TOKEN_INVALID` → S-10 に「もう一度申し込む」（TR-20） |
@@ -478,6 +478,9 @@ flowchart TD
 | JWT（HS256）・bcrypt（強さ 12、アカウントが無いときのダミー計算） | `backend/internal/infrastructure/auth` |
 | Cookie の名前と付け方（3.2） | `backend/internal/interface/handler/cookie.go` |
 | トークンの更新・使い回しの検知・自分の情報（3.3・3.5） | `usecase/auth/refresh.go`、`interface/handler/me.go` |
+| メール確認・再送・パスワード再設定（4.1・4.3・4.4・6.3、A-07〜A-10）とメールの文章（9.2） | `usecase/auth/email.go`・`mails.go`、`interface/handler/email.go`、`infrastructure/persistence/email_token_repository.go` |
+| メール送信（9.1。net/smtp、STARTTLS、本番は暗号化必須） | `backend/internal/infrastructure/mail/smtp.go`（設定は `infrastructure/config` の `SMTP`） |
+| S-08〜S-10 の画面 | `frontend/src/features/auth/VerifyEmailScreen.tsx`・`ForgotPasswordForm.tsx`・`ResetPasswordForm.tsx`（リファラーを送らない設定は各 `page.tsx` と `next.config.ts`） |
 | アクセストークンの確認・ログインが要る API の守り | `interface/middleware/authenticate.go` |
 | 画面の API 呼び出し（401 なら 1 回だけ更新してやり直す） | `frontend/src/lib/api/client.ts`（型は `npm run api:types` で作る `schema.d.ts`） |
 | ログインが要るページの守り（未ログインは `/login?next=`、規約未同意は `/terms/agree?next=`） | `frontend/src/lib/guards/RequireLogin.tsx`、`src/app/(app)/layout.tsx` |

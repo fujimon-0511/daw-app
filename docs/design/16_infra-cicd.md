@@ -183,6 +183,8 @@ AI の回数の上限など、S3 以降で増える環境変数は 18・19 で�
 | `VERCEL_TOKEN` | Secrets（秘密） | Vercel CLI でデプロイするための鍵 |
 | `VERCEL_ORG_ID` / `VERCEL_PROJECT_ID` | Variables（秘密でない） | デプロイ先の Vercel プロジェクト |
 | `GCP_PROJECT_ID` / `GCP_REGION` / `CLOUD_RUN_SERVICE` | Variables | デプロイ先（地域は `asia-southeast1`） |
+| `GCP_ARTIFACT_REPO` | Variables | Go のイメージを置く Artifact Registry のリポジトリ名（#68 で追加） |
+| `DEPLOY_ENABLED` | Variables | `true` のときだけ `deploy.yml` がデプロイする。本番の用意（12章）が終わるまでは入れない（#68 で追加。6.7） |
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` / `GCP_DEPLOY_SERVICE_ACCOUNT` | Variables | Workload Identity 連携の設定（6.4）。鍵ではないので秘密にしなくてよい |
 | `APP_URL` | Variables | デプロイ後の動作確認で開く URL |
 | `DB_SIZE_ALERT_MB` | Variables | 容量の通知の境目（800） |
@@ -324,7 +326,11 @@ Dependabot の更新 PR は、小さな更新（パッチ・マイナー）を�
    - 受け入れる条件を「このリポジトリの main ブランチ」に絞る
    - デプロイ用のサービスアカウントには、Cloud Run の更新・イメージの登録に必要な権限だけを付ける
 2. Go の Docker イメージを作り、Artifact Registry に置く（タグはコミットの ID）
-3. `gcloud run deploy` で新しいイメージに切り替える（地域・台数などの設定と環境変数はそのまま）
+3. 新しいイメージに切り替える。出し方は `gcloud run deploy` ではなく **`gcloud run services replace`**（2026-12-30 決定、#68）
+   - 理由：probe（Cloud Run が「動いているか」を確かめる呼び出し）は Go に直接届くので、合言葉のヘッダーを付けないと断られる（8.1）。`gcloud run deploy` では probe にヘッダーを付けられない
+   - 手順：今の設定を `gcloud run services describe --format export` でファイルに読み出し、**イメージと probe だけ**書き換えて `gcloud run services replace` で出す。地域・台数・環境変数などはそのまま引き継ぐ
+   - 合言葉は Cloud Run に登録済みの `PROXY_SHARED_SECRET` を使い、GitHub には置かない
+   - **注意**：イメージと probe の設定は `deploy.yml`（ファイル）で変える。Cloud Run の画面で変えても、次のデプロイで `deploy.yml` の内容に戻る
 
 ### 6.5 Vercel へのデプロイ
 
@@ -339,6 +345,40 @@ Vercel CLI で `vercel pull`（設定を取得）→ `vercel build --prod`（Act
 | DB | **自動では戻さない**。マイグレーションは「戻す SQL（down）」を用意するが、本番では原則使わず、直す SQL を新しく足して前に進める（データを消す危険を避ける）。データが壊れたときは Neon の復元（9章、6 時間以内） |
 
 戻したら、原因を直して PR からやり直す（main の内容と本番がずれたままにしない）。
+
+### 6.7 `deploy.yml` を動かすための設定（#68）
+
+`deploy.yml` は、リポジトリ変数 `DEPLOY_ENABLED` が `true` になるまでデプロイを飛ばす（CI だけ流れ、「デプロイは止めています」と表示される）。本番の用意（12章、#67）が終わったら、次を入れてから `DEPLOY_ENABLED` を `true` にする。
+
+**入れ方**：GitHub のリポジトリの Settings → Secrets and variables → Actions。秘密は「Secrets」タブ、それ以外は「Variables」タブに入れる（どちらも Repository の方）。値はこの設計書・コード・チャットに書かない。
+
+| 名前 | 種類 | 入れる値（例） |
+|---|---|---|
+| `DATABASE_URL` | Secret | Neon の直接接続の URL（4.3） |
+| `VERCEL_TOKEN` | Secret | Vercel の Account Settings → Tokens で作った鍵（期限付きにする） |
+| `VERCEL_ORG_ID` / `VERCEL_PROJECT_ID` | Variable | 手元で `vercel link` したときの `.vercel/project.json` の `orgId`・`projectId` |
+| `GCP_PROJECT_ID` / `GCP_REGION` | Variable | Google Cloud のプロジェクト ID ／ `asia-southeast1` |
+| `CLOUD_RUN_SERVICE` | Variable | Cloud Run のサービス名 |
+| `GCP_ARTIFACT_REPO` | Variable | Artifact Registry のリポジトリ名（Docker 形式） |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | Variable | `projects/<番号>/locations/global/workloadIdentityPools/<プール>/providers/<プロバイダ>` |
+| `GCP_DEPLOY_SERVICE_ACCOUNT` | Variable | デプロイ用のサービスアカウントのメールアドレス |
+| `APP_URL` | Variable | 本番の画面の URL（例：`https://xxx.vercel.app`。最後の `/` は付けない） |
+| `DEPLOY_ENABLED` | Variable | 上をすべて入れてから `true` |
+
+**Google Cloud 側で必要なこと**
+
+- Workload Identity のプロバイダは GitHub（`https://token.actions.githubusercontent.com`）を受け入れ、条件を `assertion.repository == 'fujimon-0511/daw-app' && assertion.ref == 'refs/heads/main'` に絞る（6.4）
+- デプロイ用のサービスアカウントに付ける権限：Cloud Run の更新（`roles/run.developer`）、イメージの登録（そのリポジトリへの `roles/artifactregistry.writer`）、実行用サービスアカウントとして動かす権限（実行用サービスアカウントへの `roles/iam.serviceAccountUser`）。GitHub のプロバイダからこのアカウントを使えるよう `roles/iam.workloadIdentityUser` を付ける
+- 初回だけ、Cloud Run のサービスを手で作っておく（環境変数を登録するため。イメージは仮のものでよい）。`deploy.yml` は今の設定を読んで書き換えるので、サービスが無いと失敗する
+- 通信の割り振り（トラフィック）は「最新のリビジョンに 100%」のままにする。特定のリビジョンに固定すると、新しく出した版に通信が向かない
+- Vercel の本番 URL に Deployment Protection（ログインしないと見られない設定）をかけない。かけると動作確認（`/api/v1/health/db`）が 401 で失敗する
+
+**Vercel 側で必要なこと**
+
+- プロジェクトの Root Directory は空のままにする（`deploy.yml` は `frontend` の中で Vercel CLI を動かすため）。Git 連携はしない（2.3）
+- 環境変数（4.1 の Next.js の表）を Production に登録する
+
+**失敗の知らせ**：失敗は GitHub からメールで届く（6.1）。GitHub の Settings → Notifications → System → Actions で「失敗したワークフローだけ」のメールをオンにしておく（main に push した人、つまり PR をマージした人に届く）。
 
 ## 7. 毎日の片付けと容量確認（03 の未決事項）
 

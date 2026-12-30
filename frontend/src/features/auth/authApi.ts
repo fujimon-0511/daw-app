@@ -28,3 +28,23 @@ export function register(input: RegisterInput): Promise<AuthUser> {
 export async function agreeToTerms(termsVersion: string): Promise<void> {
   await api.request<Me>("/me/terms-agreement", { method: "POST", body: { termsVersion } });
 }
+
+/** A-07 確認メールのトークンを確かめ、確認済みにしてログインする（確認した人に切り替わる） */
+export function verifyEmail(token: string): Promise<AuthUser> {
+  return api.request<AuthUser>("/auth/email/verify", { method: "POST", body: { token } });
+}
+
+/** A-08 確認メールを再送する（ログイン中の人の自分のアドレスへ）。確認済みなら alreadyVerified が true */
+export function resendVerification(): Promise<{ alreadyVerified: boolean }> {
+  return api.request<{ alreadyVerified: boolean }>("/auth/email/verify/resend", { method: "POST" });
+}
+
+/** A-09 パスワード再設定のメールを送る（登録の有無にかかわらず、いつも成功する） */
+export async function forgotPassword(email: string): Promise<void> {
+  await api.request<void>("/auth/password/forgot", { method: "POST", body: { email } });
+}
+
+/** A-10 新しいパスワードを設定する（すべての端末がログアウトされる） */
+export async function resetPassword(token: string, password: string): Promise<void> {
+  await api.request<void>("/auth/password/reset", { method: "POST", body: { token, password } });
+}

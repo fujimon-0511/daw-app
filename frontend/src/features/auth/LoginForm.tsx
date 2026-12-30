@@ -1,20 +1,30 @@
 "use client";
 // S-06 ログイン（06 の 8.1）。ログインできたら戻り先（next。同じサイトの中だけ）かマイページへ「置き換え」で移る（05 の 3.1）
+// パスワードの再設定（S-10）のあとは reset で開き、新しいパスワードでログインするようお知らせを出す（05 の 4.2）
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
+import { useToast } from "@/components/Toast";
 import { login } from "./authApi";
 import { AuthCard, FormMessage, GoogleButton, TextField } from "./fields";
 import { type FormError, toFormError } from "./messages";
 import { safeNext } from "./safeNext";
 
-export function LoginForm({ next }: { next?: string }) {
+export function LoginForm({ next, reset }: { next?: string; reset?: boolean }) {
   const router = useRouter();
+  const toast = useToast();
+  const notified = useRef(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<FormError>({ message: "", fields: {} });
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!reset || notified.current) return;
+    notified.current = true;
+    toast("すべての端末からログアウトしました。新しいパスワードでログインしてください。");
+  }, [reset, toast]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -61,7 +71,11 @@ export function LoginForm({ next }: { next?: string }) {
           error={error.fields.password}
           autoComplete="current-password"
         />
-        {/* パスワードを忘れたとき（S-09）は #61 で作る */}
+        <p className="-mt-1 mb-3 text-right text-sm">
+          <Link href="/password/forgot" className="underline">
+            パスワードを忘れた
+          </Link>
+        </p>
         <Button type="submit" disabled={busy} className="w-full">
           ログイン
         </Button>

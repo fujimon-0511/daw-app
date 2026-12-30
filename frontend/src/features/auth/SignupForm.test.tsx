@@ -49,7 +49,7 @@ describe("SignupForm", () => {
     expect(privacy).toHaveAttribute("target", "_blank");
   });
 
-  it("登録すると、今の規約の版を送り、マイページへ移る", async () => {
+  it("登録すると、今の規約の版を送り、確認メールの画面（S-08）へ移る", async () => {
     vi.mocked(authApi.register).mockResolvedValue(user);
     render(<SignupForm />);
     await fill();
@@ -62,7 +62,16 @@ describe("SignupForm", () => {
       displayName: "たろう",
       termsVersion: termsOfService.version,
     });
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/songs"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/verify-email"));
+  });
+
+  it("next があれば、確認メールの画面へ引き継ぐ（「先に曲を作り始める」の行き先）", async () => {
+    vi.mocked(authApi.register).mockResolvedValue(user);
+    render(<SignupForm next="/songs/abc" />);
+    await fill();
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: "登録する" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/verify-email?next=%2Fsongs%2Fabc"));
   });
 
   it("パスワードが 8 文字未満・表示名が 30 文字超なら、API を呼ばずに入力欄の下へ出す", async () => {

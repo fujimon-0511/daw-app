@@ -26,6 +26,10 @@ type UserRepository interface {
 	UpdateDisplayName(ctx context.Context, id, displayName string) error
 	// UpdateTermsAgreement は、同意した規約の版と日時を記録する（A-15）。ユーザーがいなければエラー。
 	UpdateTermsAgreement(ctx context.Context, id, version string, at time.Time) error
+	// MarkEmailVerified は、まだ確認していなければ確認した日時を入れる（確認済みなら変えない）。ユーザーがいなければエラー。
+	MarkEmailVerified(ctx context.Context, id string, at time.Time) error
+	// UpdatePasswordHash はパスワードのハッシュを書き換える（A-10）。ユーザーがいなければエラー。
+	UpdatePasswordHash(ctx context.Context, id, hash string) error
 }
 
 // RefreshToken は更新用トークンの 1 行（03 の 4.4）。トークンそのものは持たず、SHA-256 のハッシュだけ。
@@ -49,6 +53,36 @@ type RefreshTokenRepository interface {
 	DeleteFamily(ctx context.Context, userID, familyID string) error
 	// DeleteExpired は、その人の期限切れの行を消す。
 	DeleteExpired(ctx context.Context, userID string, now time.Time) error
+	// DeleteAllForUser は、その人の行をすべて消す（パスワードの再設定ですべての端末をログアウト。14 の 3.4）。
+	DeleteAllForUser(ctx context.Context, userID string) error
+}
+
+// メールのリンクのトークンの目的（03 の 4.5 の email_tokens.purpose）
+const (
+	EmailPurposeVerify = "verify_email"
+	EmailPurposeReset  = "reset_password"
+)
+
+// EmailToken は、確認メール・再設定メールのリンクのトークンの 1 行（03 の 4.5）。トークンそのものは持たず、SHA-256 のハッシュだけ。
+type EmailToken struct {
+	ID        string
+	UserID    string
+	Purpose   string // EmailPurposeVerify か EmailPurposeReset
+	TokenHash string // 16 進数 64 文字
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+}
+
+// EmailTokenRepository は email_tokens の読み書き。
+type EmailTokenRepository interface {
+	// Create は作る。同じハッシュがあれば ErrDuplicate。
+	Create(ctx context.Context, t EmailToken) error
+	// FindByHash は、ハッシュで探す。無ければ (nil, nil)。
+	FindByHash(ctx context.Context, hash string) (*EmailToken, error)
+	// MarkUsed は、まだ使っていなければ使用済みにして true。すでに使用済み（同時に来たほかの呼び出しが先）なら false。
+	MarkUsed(ctx context.Context, id string, at time.Time) (bool, error)
+	// DeleteUnused は、その人のその目的の、まだ使っていない行を消す（新しいトークンを作る前。03 の 4.5）。
+	DeleteUnused(ctx context.Context, userID, purpose string) error
 }
 
 // Transactor は、いくつかの読み書きを 1 つのトランザクションにまとめる。

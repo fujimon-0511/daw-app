@@ -16,7 +16,9 @@ test("新規登録して曲を作り、テンポを変えて保存すると、�
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "登録する" }).click();
 
-  // マイページ（曲はまだ無い）→ 曲を作る
+  // 確認メールの画面（S-08。#61）→ 確認は後回しにして、マイページ（曲はまだ無い）→ 曲を作る
+  await expect(page).toHaveURL(/\/verify-email$/);
+  await page.getByRole("link", { name: "先に曲を作り始める" }).click();
   await expect(page).toHaveURL(/\/songs$/);
   await expect(page.getByText("まだ曲がありません")).toBeVisible();
   await page.getByRole("button", { name: "＋ 最初の曲を作る" }).click();
@@ -46,4 +48,22 @@ test("新規登録して曲を作り、テンポを変えて保存すると、�
   await page.getByRole("link", { name: "← マイページ" }).click();
   await expect(page).toHaveURL(/\/songs$/);
   await expect(page.getByRole("link", { name: "通しの歌" })).toBeVisible();
+});
+
+test("ログイン中にログイン・新規登録の画面を開くと、マイページへ移る（05 の 4.7、#110）", async ({ page }) => {
+  const email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
+
+  await page.goto("/signup");
+  await page.getByLabel("表示名").fill("移動テスト");
+  await page.getByLabel("メールアドレス").fill(email);
+  await page.getByLabel("パスワード", { exact: true }).fill("password-for-e2e");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "登録する" }).click();
+  // 登録後の移動先（マイページ、#61 のあとはメール確認）に移るまで待つ
+  await expect(page).not.toHaveURL(/\/signup/);
+
+  await page.goto("/login");
+  await expect(page).toHaveURL(/\/songs$/);
+  await page.goto("/signup?next=%2Fsongs");
+  await expect(page).toHaveURL(/\/songs$/);
 });

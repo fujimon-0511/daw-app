@@ -8,7 +8,6 @@ import { termsOfService } from "@/features/legal";
 import { register } from "./authApi";
 import { AuthCard, FormMessage, GoogleButton, TermsLinks, TextField } from "./fields";
 import { type FormError, toFormError } from "./messages";
-import { safeNext } from "./safeNext";
 
 const textBytes = (s: string) => new TextEncoder().encode(s).length;
 
@@ -51,8 +50,8 @@ export function SignupForm({ next }: { next?: string }) {
         displayName: displayName.trim(),
         termsVersion: termsOfService.version,
       });
-      // 確認メールの画面（S-08）は #61 で作る。それまではマイページへ移す
-      router.replace(safeNext(next));
+      // 確認メールの画面（S-08。05 の 4.1）へ。戻り先は「先に曲を作り始める」の行き先として引き継ぐ
+      router.replace(next ? `/verify-email?next=${encodeURIComponent(next)}` : "/verify-email");
     } catch (err) {
       setError(toFormError(err));
       setBusy(false);
