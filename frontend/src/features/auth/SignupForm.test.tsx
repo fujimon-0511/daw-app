@@ -119,9 +119,9 @@ describe("SignupForm", () => {
     expect(await screen.findByLabelText("メールアドレス")).toHaveAccessibleDescription(/メールアドレスの形/);
   });
 
-  it("Google ボタンは押せない。ログインへのリンクがある", () => {
+  it("「Google で登録」は A-05 への移動。ログインへのリンクがある", () => {
     render(<SignupForm />);
-    expect(screen.getByRole("button", { name: /Google/ })).toBeDisabled();
+    expect(screen.getByRole("link", { name: /Google で登録/ })).toHaveAttribute("href", "/api/v1/auth/google/start");
     expect(screen.getByRole("link", { name: "ログイン" })).toHaveAttribute("href", "/login");
   });
 });

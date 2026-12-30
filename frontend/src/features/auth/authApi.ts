@@ -23,10 +23,11 @@ export function register(input: RegisterInput): Promise<AuthUser> {
 }
 
 /**
- * A-15 規約の今の版に同意する（同意したあとの自分の情報が返る）
+ * A-15 規約の今の版に同意する（同意したあとの自分の情報が返る）。
+ * displayName は、Google で初めて来た人が直した表示名（14 の 2.2）
  */
-export async function agreeToTerms(termsVersion: string): Promise<void> {
-  await api.request<Me>("/me/terms-agreement", { method: "POST", body: { termsVersion } });
+export async function agreeToTerms(termsVersion: string, displayName?: string): Promise<void> {
+  await api.request<Me>("/me/terms-agreement", { method: "POST", body: { termsVersion, displayName } });
 }
 
 /** A-07 確認メールのトークンを確かめ、確認済みにしてログインする（確認した人に切り替わる） */

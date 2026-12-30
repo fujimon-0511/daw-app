@@ -14,18 +14,20 @@ export function AuthCard({ title, children }: { title: string; children: ReactNo
   );
 }
 
-/** 「G Google で…」のボタン。Google ログイン（#60）ができるまで押せない */
-export function GoogleButton({ label }: { label: string }) {
+/**
+ * 「G Google で…」のボタン（A-05）。Google の画面へ移るので、API を呼ぶのではなくページの移動にする。
+ * next/link は先読みで API を呼んでしまうので使わない
+ */
+export function GoogleButton({ label, next }: { label: string; next?: string }) {
+  const href = `/api/v1/auth/google/start${next ? `?next=${encodeURIComponent(next)}` : ""}`;
   return (
     <div className="mb-4">
-      <button
-        type="button"
-        disabled
-        className="w-full cursor-not-allowed rounded border border-zinc-300 px-4 py-2 text-sm opacity-50"
+      <a
+        href={href}
+        className="block w-full rounded border border-zinc-300 px-4 py-2 text-center text-sm hover:bg-zinc-50"
       >
         G {label}
-      </button>
-      <p className="mt-1 text-xs text-zinc-500">Google での操作は準備中です。</p>
+      </a>
       <p className="my-3 text-center text-sm text-zinc-500">― または ―</p>
     </div>
   );

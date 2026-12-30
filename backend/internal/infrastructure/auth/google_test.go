@@ -117,12 +117,12 @@ func TestGoogle_ExchangeRejected(t *testing.T) {
 	other, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
 	tests := map[string]func(f *fakeGoogleServer){
-		"署名の鍵が違う":         func(f *fakeGoogleServer) { f.signKey = other },
-		"宛先が違う":           func(f *fakeGoogleServer) { f.claims["aud"] = "other-client" },
-		"発行元が違う":          func(f *fakeGoogleServer) { f.claims["iss"] = "https://evil.example.com" },
-		"期限切れ":            func(f *fakeGoogleServer) { f.claims["exp"] = time.Now().Add(-time.Minute).Unix() },
-		"nonce が違う":       func(f *fakeGoogleServer) { f.claims["nonce"] = "other" },
-		"nonce が無い":       func(f *fakeGoogleServer) { delete(f.claims, "nonce") },
+		"署名の鍵が違う":           func(f *fakeGoogleServer) { f.signKey = other },
+		"宛先が違う":             func(f *fakeGoogleServer) { f.claims["aud"] = "other-client" },
+		"発行元が違う":            func(f *fakeGoogleServer) { f.claims["iss"] = "https://evil.example.com" },
+		"期限切れ":              func(f *fakeGoogleServer) { f.claims["exp"] = time.Now().Add(-time.Minute).Unix() },
+		"nonce が違う":         func(f *fakeGoogleServer) { f.claims["nonce"] = "other" },
+		"nonce が無い":         func(f *fakeGoogleServer) { delete(f.claims, "nonce") },
 		"Google が code を断る": func(f *fakeGoogleServer) { f.tokenCode = http.StatusBadRequest },
 	}
 	for name, edit := range tests {

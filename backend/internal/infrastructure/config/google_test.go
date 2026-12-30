@@ -17,17 +17,6 @@ func googleEnv() map[string]string {
 	return env
 }
 
-func productionEnv() map[string]string {
-	env := googleEnv()
-	for k, v := range map[string]string{
-		"APP_ENV": "production", "APP_ORIGIN": "https://example.vercel.app", "TERMS_VERSION": "1.0",
-		"SMTP_HOST": "smtp.example.com", "SMTP_USERNAME": "app@example.com", "SMTP_PASSWORD": "test-app-password", "MAIL_FROM": "app@example.com",
-	} {
-		env[k] = v
-	}
-	return env
-}
-
 func TestLoad_Google(t *testing.T) {
 	cfg, err := Load(fakeEnv(googleEnv()))
 	require.NoError(t, err)
