@@ -117,12 +117,17 @@ func (s *Service) ForgotPassword(ctx context.Context, email, clientIP string) er
 		s.warn(ctx, "password reset mail skipped: too many in flight")
 		return nil
 	}
+	handedOff := false // 席を空ける役を、下のメールの処理に渡したか
+	defer func() {
+		if !handedOff {
+			<-s.bgSlots
+		}
+	}()
 
 	wait := time.NewTimer(s.cfg.ForgotPasswordWait)
 	defer wait.Stop()
 	allowed, err = s.allowMail(ctx, mailLimitKey(email), s.cfg.Limits.MailPerHour)
 	if err != nil {
-		<-s.bgSlots
 		return err
 	}
 
@@ -130,8 +135,10 @@ func (s *Service) ForgotPassword(ctx context.Context, email, clientIP string) er
 	defer close(replied)
 	// 申込みの ctx は返事のあとに終わるので切り離し、長く止まらないよう時間の上限を付ける
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), forgotPasswordTimeout)
+	handedOff = true
 	s.bg.Go(func() {
-		// 席は、返事とメールの処理の両方が終わったら空ける（登録の有無で、席の空く早さが変わらないように）
+		// 席は、返事とメールの処理の両方が終わったら空ける（登録の有無で、席の空く早さが変わらないように。
+		// 送信が返事までの時間を超えたときだけは、その分長く使う）
 		defer func() { <-s.bgSlots }()
 		defer func() { <-replied }()
 		defer cancel()
@@ -149,10 +156,8 @@ func (s *Service) ForgotPassword(ctx context.Context, email, clientIP string) er
 		}
 	})
 
-	select {
-	case <-wait.C:
-	case <-ctx.Done(): // 相手が接続を切った。返事は届かないので、待つのをやめる
-	}
+	// 相手が接続を切っても待つ（切ったときの席の空く早さで、登録の有無が分からないように）
+	<-wait.C
 	return nil
 }
 

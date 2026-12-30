@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fujimon-0511/daw-app/backend/internal/domain/user"
+	"github.com/fujimon-0511/daw-app/backend/internal/usecase/port"
 )
 
 // A-09 の返事までの時間（#148、14 の 6.3）のテスト。synctest の中では時計が作り物なので、実際には待たない。
@@ -100,8 +102,8 @@ func TestForgotPassword_SlowMailContinuesAfterReply(t *testing.T) {
 	})
 }
 
-// 相手が接続を切ったら待つのをやめる。メールは送る
-func TestForgotPassword_StopsWaitingWhenCanceled(t *testing.T) {
+// 相手が接続を切っても、同じ時間だけ席を使う（席の空く早さで登録の有無を知られないため）。メールも送る
+func TestForgotPassword_KeepsWaitingWhenCanceled(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newWaitEnv(t)
 		seedUser(t, e, nil)
@@ -109,7 +111,7 @@ func TestForgotPassword_StopsWaitingWhenCanceled(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
 
-		assert.Equal(t, time.Second, forgotElapsed(t, e, ctx, "user@example.com", testIP))
+		assert.Equal(t, DefaultForgotPasswordWait, forgotElapsed(t, e, ctx, "user@example.com", testIP))
 		e.svc.Wait()
 		assert.Equal(t, 1, e.mailer.count())
 	})
@@ -152,4 +154,24 @@ func TestForgotPassword_InFlightLimit(t *testing.T) {
 			})
 		})
 	}
+}
+
+// 回数を数えられない（DB の不調）ときはエラーを返し、席も空ける
+func TestForgotPassword_LimiterErrorFreesSlot(t *testing.T) {
+	e := newWaitEnv(t)
+	e.svc.d.Limiter = failOnMailKey{}
+
+	require.Error(t, e.svc.ForgotPassword(context.Background(), "user@example.com", testIP))
+
+	assert.Empty(t, e.svc.bgSlots)
+}
+
+// failOnMailKey は、IP の回数は通し、アドレスの回数でエラーを返す。
+type failOnMailKey struct{}
+
+func (failOnMailKey) Hit(_ context.Context, key string, _ int, _ time.Duration) (port.RateResult, error) {
+	if strings.HasPrefix(key, "mail:email:") {
+		return port.RateResult{}, errors.New("db down")
+	}
+	return port.RateResult{Allowed: true}, nil
 }
