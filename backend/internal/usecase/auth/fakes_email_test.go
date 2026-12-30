@@ -88,9 +88,12 @@ type fakeMailer struct {
 	block chan struct{}
 }
 
-func (f *fakeMailer) Send(_ context.Context, m port.Mail) error {
+func (f *fakeMailer) Send(ctx context.Context, m port.Mail) error {
 	if f.block != nil {
 		<-f.block
+	}
+	if err := ctx.Err(); err != nil {
+		return err // 終わった ctx では送れない（本物の SMTP と同じ）
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()

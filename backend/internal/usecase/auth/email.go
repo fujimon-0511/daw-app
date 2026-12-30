@@ -15,9 +15,13 @@ import (
 // メールのリンクのトークンの期限（14 の 4.1・6.3）
 const (
 	VerifyEmailTokenTTL   = 24 * time.Hour
-	// forgotPasswordTimeout は、A-09 の裏の処理（探す・作る・送る）にかける時間の上限
-	forgotPasswordTimeout = 30 * time.Second
 	ResetPasswordTokenTTL = time.Hour
+)
+
+// A-09 の裏の処理（探す・作る・送る）の上限
+const (
+	forgotPasswordTimeout     = 30 * time.Second // 1 件にかける時間
+	forgotPasswordMaxInFlight = 32               // 同時に動かす数
 )
 
 // VerifyEmail は、確認メールのトークンを確かめて確認済みにし、その人でログインした状態にする（A-07、14 の 4.3）。
@@ -101,9 +105,17 @@ func (s *Service) ForgotPassword(ctx context.Context, email string) error {
 	}
 
 	// 登録の有無で返事の速さが変わらないよう、ここから先（ユーザーを探す・トークンを作る・送る）は裏で動かす。
-	// 申込みの ctx は返事のあとに終わるので切り離し、長く止まらないよう時間の上限を付ける
+	// 申込みの ctx は返事のあとに終わるので切り離し、長く止まらないよう時間の上限を付ける。
+	// 同時に動かす数にも上限を付け、あふれたら送らずにログだけ残す（アドレスを変えた大量の申込みで積み上がらないように）
+	select {
+	case s.bgSlots <- struct{}{}:
+	default:
+		s.warn(ctx, "password reset mail skipped: too many in flight")
+		return nil
+	}
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), forgotPasswordTimeout)
 	s.bg.Go(func() {
+		defer func() { <-s.bgSlots }()
 		defer cancel()
 		if err := s.sendResetMail(bg, email); err != nil {
 			s.warn(bg, "password reset mail failed", slog.String("error", err.Error()))

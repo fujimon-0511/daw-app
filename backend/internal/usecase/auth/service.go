@@ -62,9 +62,10 @@ type Deps struct {
 
 // Service は、登録・ログイン・ログアウト・更新など、ログインまわりの流れ（14 の 3章・4章・6章）。
 type Service struct {
-	d   Deps
-	cfg Config
-	bg  sync.WaitGroup // 裏で動かしている処理（A-09 のメール送信）
+	d       Deps
+	cfg     Config
+	bg      sync.WaitGroup // 裏で動かしている処理（A-09 のメール送信）
+	bgSlots chan struct{}  // 裏で同時に動かせる数（forgotPasswordMaxInFlight）
 }
 
 // NewService は Service を作る。
@@ -75,7 +76,7 @@ func NewService(d Deps, cfg Config) *Service {
 	if d.NewID == nil {
 		d.NewID = func() string { return uuid.Must(uuid.NewV7()).String() }
 	}
-	return &Service{d: d, cfg: cfg}
+	return &Service{d: d, cfg: cfg, bgSlots: make(chan struct{}, forgotPasswordMaxInFlight)}
 }
 
 // Session は、ログインした状態を表すトークン（Cookie に入れる）。
