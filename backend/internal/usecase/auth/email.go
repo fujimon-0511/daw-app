@@ -32,6 +32,7 @@ func (s *Service) VerifyEmail(ctx context.Context, rawToken string) (*Result, er
 	if err != nil {
 		return nil, err
 	}
+	var res *Result
 	err = s.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
 		if err := s.useEmailToken(ctx, t.ID, now); err != nil {
 			return err
@@ -39,25 +40,26 @@ func (s *Service) VerifyEmail(ctx context.Context, rawToken string) (*Result, er
 		if err := s.d.Users.MarkEmailVerified(ctx, t.UserID, now); err != nil {
 			return fmt.Errorf("確認済みにする: %w", err)
 		}
+		// ログインまで同じトランザクションで行う。途中で失敗したらトークンは未使用のままで、同じリンクでやり直せる
+		u, err := s.d.Users.FindByID(ctx, t.UserID)
+		if err != nil {
+			return fmt.Errorf("ユーザーの読み込み: %w", err)
+		}
+		if u == nil {
+			// 確かめている間に退会した
+			return invalidEmailToken()
+		}
+		session, err := s.startSession(ctx, u.ID, now)
+		if err != nil {
+			return err
+		}
+		res = &Result{User: u, Session: session}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-
-	u, err := s.d.Users.FindByID(ctx, t.UserID)
-	if err != nil {
-		return nil, fmt.Errorf("ユーザーの読み込み: %w", err)
-	}
-	if u == nil {
-		// 確かめている間に退会した
-		return nil, invalidEmailToken()
-	}
-	session, err := s.startSession(ctx, u.ID, now)
-	if err != nil {
-		return nil, err
-	}
-	return &Result{User: u, Session: session}, nil
+	return res, nil
 }
 
 // ResendVerification は、ログイン中の人の確認メールを送り直す（A-08、14 の 4.4）。
@@ -90,18 +92,27 @@ func (s *Service) ResendVerification(ctx context.Context, userID string) (alread
 // どのアドレスが登録されているかを知られないよう、登録が無いとき・回数の上限を超えたとき・送れなかったときも
 // エラーにしない（画面にはいつも同じ「送りました」）。登録の有無で返事の速さが変わらないよう、メールは裏で送る。
 // メールアドレスの形がおかしいときだけ 400 VALIDATION_ERROR。
-func (s *Service) ForgotPassword(ctx context.Context, email string) error {
+func (s *Service) ForgotPassword(ctx context.Context, email, clientIP string) error {
 	email = user.NormalizeEmail(email)
 	if err := user.ValidateEmail(email); err != nil {
 		return err
 	}
-	// 登録の有無に関係なく数える（13 の 7.1）。数えられない（DB の不調）ときは通さずにエラー（13 の 7.3）
-	res, err := s.d.Limiter.Hit(ctx, mailLimitKey(email), s.cfg.Limits.MailPerHour, time.Hour)
-	if err != nil {
-		return err
-	}
-	if !res.Allowed {
-		return nil
+	// 登録の有無に関係なく数える（13 の 7.1）。数えられない（DB の不調）ときは通さずにエラー（13 の 7.3）。
+	// IP を先に数え、超えていたらアドレスのほうは数えない（1 つの IP から、ほかの人の枠をたくさん使わせない）
+	for _, l := range []struct {
+		key   string
+		limit int
+	}{
+		{"mail:ip:" + clientIP, s.cfg.Limits.MailIPPerHour},
+		{mailLimitKey(email), s.cfg.Limits.MailPerHour},
+	} {
+		res, err := s.d.Limiter.Hit(ctx, l.key, l.limit, time.Hour)
+		if err != nil {
+			return err
+		}
+		if !res.Allowed {
+			return nil
+		}
 	}
 
 	// 登録の有無で返事の速さが変わらないよう、ここから先（ユーザーを探す・トークンを作る・送る）は裏で動かす。

@@ -89,6 +89,7 @@ func run() error {
 			LoginEmailPer15Min: cfg.RateLimits.LoginEmailPer15Min,
 			RegisterIPPerHour:  cfg.RateLimits.RegisterIPPerHour,
 			MailPerHour:        cfg.RateLimits.MailPerHour,
+			MailIPPerHour:      cfg.RateLimits.MailIPPerHour,
 		},
 	})
 

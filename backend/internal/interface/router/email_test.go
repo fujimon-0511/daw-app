@@ -26,7 +26,7 @@ func (f *fakeAuth) ResendVerification(_ context.Context, userID string) (bool, e
 	return f.alreadyVerified, f.err
 }
 
-func (f *fakeAuth) ForgotPassword(_ context.Context, email string) error {
+func (f *fakeAuth) ForgotPassword(_ context.Context, email, _ string) error {
 	f.forgotEmail = email
 	return f.err
 }

@@ -42,7 +42,7 @@ func (h *Auth) ForgotPassword(c *echo.Context) error {
 	if err := bindJSON(c, &req); err != nil {
 		return err
 	}
-	if err := h.svc.ForgotPassword(c.Request().Context(), req.Email); err != nil {
+	if err := h.svc.ForgotPassword(c.Request().Context(), req.Email, middleware.RateLimitIP(middleware.ClientIP(c))); err != nil {
 		return err
 	}
 	return c.NoContent(http.StatusAccepted)

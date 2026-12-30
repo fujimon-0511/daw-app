@@ -234,7 +234,7 @@ func TestForgotPassword_PasswordUser(t *testing.T) {
 	assert.Equal(t, u.ID, row.UserID)
 	assert.Equal(t, port.EmailPurposeReset, row.Purpose)
 	assert.Equal(t, e.clock.Now().Add(time.Hour), row.ExpiresAt, "期限は 1 時間")
-	assert.Equal(t, []string{mailKey("user@example.com")}, e.limiter.hits)
+	assert.Equal(t, []string{"mail:ip:" + testIP, mailKey("user@example.com")}, e.limiter.hits)
 
 	// もう一度申し込むと、古い未使用のトークンは消える
 	require.NoError(t, e.svc.ForgotPassword(context.Background(), "user@example.com", testIP))
@@ -251,7 +251,7 @@ func TestForgotPassword_UnknownEmail(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, 0, e.mailer.count())
-	assert.Equal(t, []string{mailKey("nobody@example.com")}, e.limiter.hits, "無いアドレスも同じように数える")
+	assert.Equal(t, []string{"mail:ip:" + testIP, mailKey("nobody@example.com")}, e.limiter.hits, "無いアドレスも同じように数える")
 }
 
 // Google の人には「Google でログインしてください」の案内を送る（トークンは作らない）
