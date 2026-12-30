@@ -50,13 +50,29 @@ export function linkedIssueNumbers(body) {
   return [...(body ?? "").matchAll(re)].map((m) => Number(m[1]));
 }
 
-// 機能 1 つの状態。issues はその機能のラベルが付いた Issue、linked は開いている PR が紐づく Issue 番号
-export function itemStatus(issues, linked) {
+// 機能の完了を止めない Issue：
+// - 【大枠】の Issue（子の Issue をまとめるだけで、PR では閉じないため）
+// - 機能より低い優先度のラベルが付いた残り（Must の機能に付いた Should・Could の細かい残りなど）
+const isEpic = (item) => (item.title ?? "").startsWith("【大枠】");
+const isLowerPriority = (item, priority) => {
+  const rank = PRIORITIES.indexOf(priority);
+  if (rank < 0) return false;
+  const own = labelNames(item)
+    .map((name) => PRIORITIES.indexOf(name))
+    .filter((r) => r >= 0);
+  return own.length > 0 && Math.min(...own) > rank;
+};
+
+// 機能 1 つの状態。issues はその機能のラベルが付いた Issue、linked は開いている PR が紐づく Issue 番号、
+// priority はその機能の優先度（省くと、すべての Issue で決める）
+export function itemStatus(issues, linked, priority) {
   const list = issues.filter(counts);
   if (list.length === 0) return "todo";
-  const closed = list.filter((i) => i.state === "closed").length;
-  if (closed === list.length) return "done";
-  if (closed > 0) return "doing";
+  const main = list.filter((i) => !isEpic(i) && !isLowerPriority(i, priority));
+  const closedAll = list.filter((i) => i.state === "closed").length;
+  // 完了の判定は、完了を止めない Issue を除いた残りで行う（残りが無ければ全部で）
+  if (main.length > 0 ? main.every((i) => i.state === "closed") : closedAll === list.length) return "done";
+  if (closedAll > 0) return "doing";
   return list.some((i) => linked.has(i.number)) ? "doing" : "todo";
 }
 
@@ -119,7 +135,7 @@ export function buildDashboard({ issues, milestones, labels, now }) {
     .sort((a, b) => a.id.localeCompare(b.id))
     .map((item) => {
       const related = realIssues.filter((i) => labelNames(i).includes(item.id)).sort((a, b) => a.number - b.number);
-      return { ...item, related, status: itemStatus(related, linked) };
+      return { ...item, related, status: itemStatus(related, linked, item.priority) };
     });
 
   const mustF = items.filter((i) => i.priority === "Must" && i.kind === "F");
@@ -169,7 +185,7 @@ export function buildDashboard({ issues, milestones, labels, now }) {
     "<details><summary>状態の決め方</summary>",
     "",
     "- 機能 ID のラベル（`F-01` など）が付いた Issue から決めます。",
-    "- ✅：その Issue が全部閉じている。作業中：一部が閉じている、または PR が紐づいている。未着手：それ以外。",
+    "- ✅：その Issue が全部閉じている。ただし【大枠】の Issue と、機能より低い優先度のラベルが付いた残り（Must の機能の Should・Could など）は、開いていても完了を止めない。作業中：一部が閉じている、または PR が紐づいている。未着手：それ以外。",
     "- 「やらない」で閉じた Issue と PR は数えません。スプリントの数はマイルストーンに入った Issue の数です。",
     "",
     "</details>",
