@@ -124,6 +124,23 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/me/terms-agreement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A-15 規約の今の版に同意する */
+        post: operations["agreeToTerms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/songs": {
         parameters: {
             query?: never;
@@ -235,6 +252,10 @@ export interface components {
         };
         UpdateMeRequest: {
             displayName: string;
+        };
+        TermsAgreementRequest: {
+            /** @example 1.0 */
+            termsVersion: string;
         };
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
@@ -551,6 +572,40 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+        };
+    };
+    agreeToTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermsAgreementRequest"];
+            };
+        };
+        responses: {
+            /** @description 同意したあとの自分の情報 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description VALIDATION_ERROR・TERMS_VERSION_MISMATCH（今の版と違う） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
     listSongs: {

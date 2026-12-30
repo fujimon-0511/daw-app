@@ -124,6 +124,27 @@ func (s *Service) UpdateDisplayName(ctx context.Context, userID, displayName str
 	return me, nil
 }
 
+// AgreeToTerms は規約の今の版に同意する（A-15、14 の 2.2）。規約の判定はしない（同意するための API なので）。
+// 今の版と違えば 400 TERMS_VERSION_MISMATCH（画面が古い版を出したまま送ったとき）。
+// Google で初めて来た人の表示名（14 の 2.2）は #60 で足す。
+func (s *Service) AgreeToTerms(ctx context.Context, userID, version string) (*Me, error) {
+	me, err := s.GetMe(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if version != s.cfg.TermsVersion {
+		return nil, apperror.Invalid(user.CodeTermsVersionMismatch, "規約の版が今の版と違います")
+	}
+	now := s.d.Now().UTC()
+	if err := s.d.Users.UpdateTermsAgreement(ctx, userID, version, now); err != nil {
+		return nil, fmt.Errorf("規約への同意の記録: %w", err)
+	}
+	me.User.TermsVersion = &version
+	me.User.TermsAgreedAt = &now
+	me.TermsAgreed = true
+	return me, nil
+}
+
 func (s *Service) toMe(u *user.User) *Me {
 	return &Me{
 		User:                u,

@@ -35,6 +35,7 @@ type fakeAuth struct {
 	refreshResult *auth.RefreshResult
 	meUserID      string
 	newName       string
+	agreedVersion string
 }
 
 func (f *fakeAuth) Register(_ context.Context, in auth.RegisterInput) (*auth.Result, error) {

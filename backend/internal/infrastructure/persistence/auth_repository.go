@@ -153,6 +153,19 @@ func (r *UserRepository) UpdateDisplayName(ctx context.Context, id, displayName 
 	return nil
 }
 
+// UpdateTermsAgreement は、同意した規約の版と日時を記録する（A-15）。
+func (r *UserRepository) UpdateTermsAgreement(ctx context.Context, id, version string, at time.Time) error {
+	res := r.db.conn(ctx).Model(&userRow{}).Where("id = ?", id).
+		Updates(map[string]any{"terms_version": version, "terms_agreed_at": at})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("規約への同意の記録: ユーザーが見つからない")
+	}
+	return nil
+}
+
 // ---- refresh_tokens（03 の 4.4） ----
 
 type refreshTokenRow struct {

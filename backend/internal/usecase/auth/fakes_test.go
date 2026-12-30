@@ -102,6 +102,18 @@ func (f *fakeUsers) UpdateDisplayName(_ context.Context, id, name string) error 
 	return nil
 }
 
+func (f *fakeUsers) UpdateTermsAgreement(_ context.Context, id, version string, at time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	u, ok := f.byID[id]
+	if !ok {
+		return errors.New("ユーザーが見つからない")
+	}
+	u.TermsVersion = &version
+	u.TermsAgreedAt = &at
+	return nil
+}
+
 type fakeTokens struct {
 	mu   sync.Mutex
 	rows map[string]*port.RefreshToken // ID → 行

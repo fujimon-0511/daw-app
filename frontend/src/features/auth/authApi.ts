@@ -1,5 +1,5 @@
 // 認証の画面から使う API の呼び出し（lib/api を通す。13 の 5.4）
-import { api, type AuthUser } from "@/lib/api/client";
+import { api, type AuthUser, type Me } from "@/lib/api/client";
 
 export { getMe, logout } from "@/lib/api/client";
 export type { AuthUser };
@@ -23,9 +23,8 @@ export function register(input: RegisterInput): Promise<AuthUser> {
 }
 
 /**
- * A-15 規約の今の版に同意する。
- * ※ Go 側はまだ無い（Issue で追う）。openapi.yaml に入るまで、型はここで持つ
+ * A-15 規約の今の版に同意する（同意したあとの自分の情報が返る）
  */
 export async function agreeToTerms(termsVersion: string): Promise<void> {
-  await api.request<unknown>("/me/terms-agreement", { method: "POST", body: { termsVersion } });
+  await api.request<Me>("/me/terms-agreement", { method: "POST", body: { termsVersion } });
 }

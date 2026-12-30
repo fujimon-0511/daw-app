@@ -24,6 +24,8 @@ type UserRepository interface {
 	// CountSongs は、その人の曲の数（トランザクションの中で呼ぶ）。
 	CountSongs(ctx context.Context, userID string) (int64, error)
 	UpdateDisplayName(ctx context.Context, id, displayName string) error
+	// UpdateTermsAgreement は、同意した規約の版と日時を記録する（A-15）。ユーザーがいなければエラー。
+	UpdateTermsAgreement(ctx context.Context, id, version string, at time.Time) error
 }
 
 // RefreshToken は更新用トークンの 1 行（03 の 4.4）。トークンそのものは持たず、SHA-256 のハッシュだけ。
