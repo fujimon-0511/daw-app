@@ -44,6 +44,12 @@ type CreateSongRequest struct {
 	Title string `json:"title"`
 }
 
+// EmailTokenRequest defines model for EmailTokenRequest.
+type EmailTokenRequest struct {
+	// Token メールのリンク（?token=）のトークン
+	Token string `json:"token"`
+}
+
 // ErrorBody defines model for ErrorBody.
 type ErrorBody struct {
 	// Code エラーコード（13 の 5.3、11 の 3章）。画面はこれで動きを決める
@@ -66,6 +72,11 @@ type ErrorDetail struct {
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	Error ErrorBody `json:"error"`
+}
+
+// ForgotPasswordRequest defines model for ForgotPasswordRequest.
+type ForgotPasswordRequest struct {
+	Email string `json:"email"`
 }
 
 // HealthResponse defines model for HealthResponse.
@@ -119,6 +130,21 @@ type RegisterRequest struct {
 
 	// TermsVersion 同意した利用規約の版。今の版（TERMS_VERSION）と違えば TERMS_VERSION_MISMATCH
 	TermsVersion string `json:"termsVersion"`
+}
+
+// ResendVerificationResponse defines model for ResendVerificationResponse.
+type ResendVerificationResponse struct {
+	// AlreadyVerified true なら確認済みなので送らなかった
+	AlreadyVerified bool `json:"alreadyVerified"`
+}
+
+// ResetPasswordRequest defines model for ResetPasswordRequest.
+type ResetPasswordRequest struct {
+	// Password 新しいパスワード（8 文字以上・72 バイト以下。14 の 6.1）
+	Password string `json:"password"`
+
+	// Token 再設定メールのリンク（?token=）のトークン
+	Token string `json:"token"`
 }
 
 // SaveSongDataRequest defines model for SaveSongDataRequest.
@@ -208,8 +234,17 @@ type SongId = openapi_types.UUID
 // Error defines model for Error.
 type Error = ErrorResponse
 
+// VerifyEmailJSONRequestBody defines body for VerifyEmail for application/json ContentType.
+type VerifyEmailJSONRequestBody = EmailTokenRequest
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
+
+// ForgotPasswordJSONRequestBody defines body for ForgotPassword for application/json ContentType.
+type ForgotPasswordJSONRequestBody = ForgotPasswordRequest
+
+// ResetPasswordJSONRequestBody defines body for ResetPassword for application/json ContentType.
+type ResetPasswordJSONRequestBody = ResetPasswordRequest
 
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = RegisterRequest

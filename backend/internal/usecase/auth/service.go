@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -32,6 +33,7 @@ type Limits struct {
 	LoginIPPerMin      int
 	LoginEmailPer15Min int
 	RegisterIPPerHour  int
+	MailPerHour        int // 同じアドレスへのメール（確認メールの再送・再設定メール）
 }
 
 // Config は auth の usecase の設定。
@@ -39,25 +41,31 @@ type Config struct {
 	TermsVersion string // 今の利用規約の版（TERMS_VERSION）
 	Limits       Limits
 	AdminEmails  []string // 管理者のメールアドレス（小文字にそろえたもの。ADMIN_EMAILS）
+	AppOrigin    string   // 画面の URL（APP_ORIGIN）。メールのリンクの頭に使う（14 の 9.2）
 }
 
 // Deps は auth の usecase が使う部品（cmd/api で本物を、テストでは偽物を入れる）。
 type Deps struct {
-	Users   port.UserRepository
-	Tokens  port.RefreshTokenRepository
-	Tx      port.Transactor
-	Hasher  port.PasswordHasher
-	Issuer  port.AccessTokenIssuer
-	Limiter port.RateLimiter
-	Now     func() time.Time // 無ければ time.Now
-	NewID   func() string    // 無ければ UUIDv7（03 の 1章）
-	Logger  *slog.Logger     // セキュリティに関わること（盗まれた疑い）を WARN で出す。無ければ出さない
+	Users  port.UserRepository
+	Tokens port.RefreshTokenRepository
+	// EmailTokens・Mailer はメール確認・再設定（#61）で使う
+	EmailTokens port.EmailTokenRepository
+	Mailer      port.Mailer
+	Tx          port.Transactor
+	Hasher      port.PasswordHasher
+	Issuer      port.AccessTokenIssuer
+	Limiter     port.RateLimiter
+	Now         func() time.Time // 無ければ time.Now
+	NewID       func() string    // 無ければ UUIDv7（03 の 1章）
+	Logger      *slog.Logger     // セキュリティに関わること（盗まれた疑い）を WARN で出す。無ければ出さない
 }
 
 // Service は、登録・ログイン・ログアウト・更新など、ログインまわりの流れ（14 の 3章・4章・6章）。
 type Service struct {
-	d   Deps
-	cfg Config
+	d       Deps
+	cfg     Config
+	bg      sync.WaitGroup // 裏で動かしている処理（A-09 のメール送信）
+	bgSlots chan struct{}  // 裏で同時に動かせる数（forgotPasswordMaxInFlight）
 }
 
 // NewService は Service を作る。
@@ -68,7 +76,7 @@ func NewService(d Deps, cfg Config) *Service {
 	if d.NewID == nil {
 		d.NewID = func() string { return uuid.Must(uuid.NewV7()).String() }
 	}
-	return &Service{d: d, cfg: cfg}
+	return &Service{d: d, cfg: cfg, bgSlots: make(chan struct{}, forgotPasswordMaxInFlight)}
 }
 
 // Session は、ログインした状態を表すトークン（Cookie に入れる）。
@@ -95,7 +103,7 @@ type RegisterInput struct {
 }
 
 // Register はメールで新規登録し、そのままログインした状態にする（A-01、14 の 4.1・4.5・2.3）。
-// 確認メールを送るのは #61（メール確認）で足す。
+// 確認メールも送る。送れなくても登録は成功にする（S-08 の再送で送り直せる。14 の 4.1）。
 func (s *Service) Register(ctx context.Context, in RegisterInput) (*Result, error) {
 	if err := s.hit(ctx, "register:ip:"+in.ClientIP, s.cfg.Limits.RegisterIPPerHour, time.Hour); err != nil {
 		return nil, err
@@ -127,6 +135,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (*Result, erro
 		CreatedAt:     now,
 	}
 
+	var verifyToken string
 	err = s.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
 		existing, err := s.d.Users.LockByEmail(ctx, email)
 		if err != nil {
@@ -148,11 +157,14 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (*Result, erro
 			}
 			return fmt.Errorf("ユーザーの作成: %w", err)
 		}
-		return nil
+		// 確認メールのトークンも同じトランザクションで作る（ユーザーだけ残ってトークンが無い、を防ぐ）
+		verifyToken, err = s.newEmailToken(ctx, u.ID, port.EmailPurposeVerify, now)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
+	s.sendMail(ctx, verifyEmailMail(u.Email, s.link("/verify-email", verifyToken)))
 
 	session, err := s.startSession(ctx, u.ID, now)
 	if err != nil {

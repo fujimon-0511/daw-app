@@ -14,6 +14,7 @@ import (
 	authinfra "github.com/fujimon-0511/daw-app/backend/internal/infrastructure/auth"
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/config"
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/logging"
+	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/mail"
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/persistence"
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/ratelimit"
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/router"
@@ -55,22 +56,39 @@ func run() error {
 	}
 	defer func() { _ = db.Close() }()
 
+	mailer, err := mail.NewSMTP(mail.Config{
+		Host:       cfg.SMTP.Host,
+		Port:       cfg.SMTP.Port,
+		Username:   cfg.SMTP.Username,
+		Password:   cfg.SMTP.Password,
+		From:       cfg.SMTP.From,
+		RequireTLS: cfg.SMTP.RequireTLS,
+	})
+	if err != nil {
+		logger.Error("mail config error", slog.String("error", err.Error()))
+		return err
+	}
+
 	jwt := authinfra.NewJWT(cfg.JWTSigningKey, authuc.AccessTokenTTL)
 	authSvc := authuc.NewService(authuc.Deps{
-		Users:   persistence.NewUserRepository(db),
-		Tokens:  persistence.NewRefreshTokenRepository(db),
-		Tx:      persistence.NewTransactor(db),
-		Hasher:  authinfra.NewBcrypt(authinfra.DefaultBcryptCost),
-		Issuer:  jwt,
-		Limiter: ratelimit.NewDB(db.Gorm(), time.Now),
-		Logger:  logger,
+		Users:       persistence.NewUserRepository(db),
+		Tokens:      persistence.NewRefreshTokenRepository(db),
+		EmailTokens: persistence.NewEmailTokenRepository(db),
+		Mailer:      mailer,
+		Tx:          persistence.NewTransactor(db),
+		Hasher:      authinfra.NewBcrypt(authinfra.DefaultBcryptCost),
+		Issuer:      jwt,
+		Limiter:     ratelimit.NewDB(db.Gorm(), time.Now),
+		Logger:      logger,
 	}, authuc.Config{
 		TermsVersion: cfg.TermsVersion,
 		AdminEmails:  cfg.AdminEmails,
+		AppOrigin:    cfg.AppOrigin,
 		Limits: authuc.Limits{
 			LoginIPPerMin:      cfg.RateLimits.LoginIPPerMin,
 			LoginEmailPer15Min: cfg.RateLimits.LoginEmailPer15Min,
 			RegisterIPPerHour:  cfg.RateLimits.RegisterIPPerHour,
+			MailPerHour:        cfg.RateLimits.MailPerHour,
 		},
 	})
 
@@ -98,7 +116,10 @@ func run() error {
 		HidePort:        true,
 		GracefulTimeout: 10 * time.Second,
 	}
-	if err := sc.Start(ctx, e); err != nil {
+	err = sc.Start(ctx, e)
+	// 裏で送っているメール（A-09）を送り終えてから止まる（長くても 30 秒）
+	authSvc.Wait()
+	if err != nil {
 		logger.Error("server stopped with error", slog.String("error", err.Error()))
 		return err
 	}

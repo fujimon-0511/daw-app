@@ -23,6 +23,11 @@ type AuthService interface {
 	GetMe(ctx context.Context, userID string) (*auth.Me, error)
 	AgreeToTerms(ctx context.Context, userID, version string) (*auth.Me, error)
 	UpdateDisplayName(ctx context.Context, userID, displayName string) (*auth.Me, error)
+	// メール確認・パスワード再設定（A-07〜A-10）
+	VerifyEmail(ctx context.Context, token string) (*auth.Result, error)
+	ResendVerification(ctx context.Context, userID string) (alreadyVerified bool, err error)
+	ForgotPassword(ctx context.Context, email string) error
+	ResetPassword(ctx context.Context, token, password string) error
 }
 
 // Auth は登録・ログイン・ログアウトのハンドラー（A-01・A-02・A-04）。
