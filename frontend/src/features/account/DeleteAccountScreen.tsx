@@ -3,7 +3,7 @@
 // ① 本人確認 → ② 確認 → 退会して S-18 へ
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { AuthCard, FormMessage, googleErrorMessage, TextField, toFormError } from "@/features/auth";
 import { ApiError } from "@/lib/api/client";
@@ -11,12 +11,29 @@ import { useMe } from "@/lib/guards";
 import { clearAllBackups } from "@/lib/unsavedSong";
 import { countSongs, deleteAccount, goToGoogleReauth, reauth } from "./accountApi";
 
+/** ログインが切れていて更新もできないときは、ログインし直してここへ戻る */
+const LOGIN_URL = `/login?next=${encodeURIComponent("/settings/delete")}`;
+
+/** Google での本人確認に失敗したときの文 */
+function reauthErrorMessage(code: string): string {
+  if (code === "REAUTH_MISMATCH" || code === "RATE_LIMITED") return googleErrorMessage(code);
+  return "Google での本人確認ができませんでした。もう一度お試しください。";
+}
+
 /** error は、Google での本人確認に失敗して戻ってきたときのコード（?error=、14 の 5.4） */
 export function DeleteAccountScreen({ error }: { error?: string }) {
   const me = useMe();
   // 本人確認の印の期限は Go が確かめ、切れていれば null が返る（ブラウザの時計とは比べない）
   const [confirmed, setConfirmed] = useState(me.reauthValidUntil !== null && !error);
-  const [message, setMessage] = useState(error ? googleErrorMessage(error) : "");
+  const [message, setMessage] = useState(error ? reauthErrorMessage(error) : "");
+  // ①・② が切り替わったら、フォーカスを新しい中身へ移す（押したボタンが消えて、場所が分からなくならないように）
+  const stepRef = useRef<HTMLDivElement>(null);
+  const shown = useRef(confirmed);
+  useEffect(() => {
+    if (shown.current === confirmed) return;
+    shown.current = confirmed;
+    stepRef.current?.focus();
+  }, [confirmed]);
 
   return (
     <AuthCard title="退会">
@@ -30,28 +47,31 @@ export function DeleteAccountScreen({ error }: { error?: string }) {
         <li>③ 完了</li>
       </ol>
       <FormMessage message={message} />
-      {confirmed ? (
-        <ConfirmStep
-          setMessage={setMessage}
-          onReauthRequired={() => {
-            setMessage("時間がたったため、もう一度、本人確認をしてください。");
-            setConfirmed(false);
-          }}
-        />
-      ) : (
-        <ReauthStep
-          setMessage={setMessage}
-          onConfirmed={() => {
-            setMessage("");
-            setConfirmed(true);
-          }}
-        />
-      )}
+      <div ref={stepRef} tabIndex={-1} className="outline-none">
+        {confirmed ? (
+          <ConfirmStep
+            setMessage={setMessage}
+            onReauthRequired={() => {
+              setMessage("時間がたったため、もう一度、本人確認をしてください。");
+              setConfirmed(false);
+            }}
+          />
+        ) : (
+          <ReauthStep
+            setMessage={setMessage}
+            onConfirmed={() => {
+              setMessage("");
+              setConfirmed(true);
+            }}
+          />
+        )}
+      </div>
     </AuthCard>
   );
 }
 
 function ReauthStep({ setMessage, onConfirmed }: { setMessage: (m: string) => void; onConfirmed: () => void }) {
+  const router = useRouter();
   const me = useMe();
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string>();
@@ -68,6 +88,7 @@ function ReauthStep({ setMessage, onConfirmed }: { setMessage: (m: string) => vo
       await reauth(password);
       onConfirmed();
     } catch (err) {
+      if (err instanceof ApiError && err.needsLogin) return router.replace(LOGIN_URL);
       if (err instanceof ApiError && err.code === "INVALID_CREDENTIALS") {
         setPasswordError("パスワードが違います");
       } else {
@@ -86,6 +107,7 @@ function ReauthStep({ setMessage, onConfirmed }: { setMessage: (m: string) => vo
     try {
       await goToGoogleReauth();
     } catch (err) {
+      if (err instanceof ApiError && err.needsLogin) return router.replace(LOGIN_URL);
       setMessage(toFormError(err).message);
       setBusy(false);
     }
@@ -145,6 +167,7 @@ function ConfirmStep({ setMessage, onReauthRequired }: { setMessage: (m: string)
     try {
       await deleteAccount();
     } catch (err) {
+      if (err instanceof ApiError && err.needsLogin) return router.replace(LOGIN_URL);
       if (err instanceof ApiError && err.code === "REAUTH_REQUIRED") return onReauthRequired();
       setMessage(toFormError(err).message);
       setBusy(false);

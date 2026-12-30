@@ -82,6 +82,11 @@ describe("① 本人確認", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("別の Google アカウント");
   });
 
+  it("Google で確認できなかったら、理由を出す", async () => {
+    open({ loginMethod: "google" }, "GOOGLE_AUTH_FAILED");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Google での本人確認ができませんでした");
+  });
+
   it("本人確認が済んでいれば ① を飛ばす", async () => {
     open({ loginMethod: "google", ...confirmed });
     expect(await deleteButton()).toBeInTheDocument();
@@ -135,6 +140,22 @@ describe("② 確認", () => {
     expect(localStorage.getItem("daw:unsaved:a")).toBe("1");
     expect(replace).not.toHaveBeenCalled();
     expect(await deleteButton()).toBeEnabled();
+  });
+
+  it("続けて押しても、退会は 1 回だけ送る", async () => {
+    vi.mocked(accountApi.deleteAccount).mockReturnValue(new Promise(() => {}));
+    open(confirmed);
+    await userEvent.click(await screen.findByRole("checkbox"));
+    await userEvent.dblClick(await deleteButton());
+    expect(accountApi.deleteAccount).toHaveBeenCalledOnce();
+  });
+
+  it("ログインが切れていたら、ログインし直してここへ戻る", async () => {
+    vi.mocked(accountApi.deleteAccount).mockRejectedValue(new ApiError(401, "REFRESH_INVALID"));
+    open(confirmed);
+    await userEvent.click(await screen.findByRole("checkbox"));
+    await userEvent.click(await deleteButton());
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/login?next=%2Fsettings%2Fdelete"));
   });
 
   it("本人確認の期限が切れていたら ① に戻す", async () => {

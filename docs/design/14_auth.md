@@ -253,7 +253,7 @@ A-06 は画面へのリダイレクトなので、JSON ではなく **URL の `?
 - 同じアドレスの、別の Google アカウントの人がいるとき（Google 側でアドレスが使い回されたなど。まれ）は `GOOGLE_AUTH_FAILED`。他人のアカウントには入れない
 - 戻り先（next）は、失敗してログイン画面へ戻るときも引き継ぐ
 - S-13 に表示名の欄を出すかは、A-12 の `termsAgreedBefore`（前の版も含めて同意したことがあるか）が false かで決める。A-15 に `displayName`（省略可）を足した
-- 今は `purpose=login` だけを作った。`reauth`・`__Host-reauth`・`REAUTH_MISMATCH` は、使う機能（退会、#143）と一緒に作る
+- `purpose=reauth`（退会の本人確認、#143）は、Google へ出る前・戻った後のどの失敗も `/settings/delete?error=コード` へ返す
 - 場所：`usecase/auth/google.go`・`next.go`、`infrastructure/auth/google.go`・`cookie_sealer.go`、`handler/google.go`。E2E は偽の Google（`frontend/e2e/fake-google.mjs`、`GOOGLE_ISSUER`）で通す
 
 ### 5.5 Google 側の設定（2026-12-18 決定）
@@ -318,6 +318,17 @@ Google の人には欄を出さない。API を直接呼ばれたら 400 `PASSWO
 - Google にもう一度ログインを求めるときは、もう一度ログインを求める指定（`max_age=0` など）を付ける。Google がそれに従わずに済ませた場合でも、`sub` が本人と同じことは必ず確かめる
 - ② で「退会する」を押したら A-16。users を消し（03 の 4.8）、Cookie をすべて消して 204 → S-18（TR-28）
 - 10 分以上 ② で止まっていたら A-16 が 403 `REAUTH_REQUIRED` を返すので、① に戻す
+
+**実装で決めたこと（2026-12-31、#143）**
+
+- A-11 が通ったら 204（本文なし）。Google の人が A-11 を呼んだら 400 `PASSWORD_NOT_SET`
+- 回数の制限は `reauth:user:{ユーザーID}`（5 回/15 分）。パスワードも Google も同じ数に入れ、成功も数える
+- `__Host-reauth` は、ログアウトやログインの失効で Cookie を消すときに一緒に消す。中のユーザーID が今ログイン中の人と違えば使えない
+- Google が本当に認証をやり直したか（`auth_time`）は確かめない。`max_age=0` と `prompt=select_account` を付け、`sub` が本人と同じことを確かめる。Google にログイン済みのブラウザでは、アカウントを選ぶだけで通ることがある
+- 退会できたら、ブラウザに残した曲データ（`daw:unsaved:` で始まるもの）を全部消す。どの人の分かの印が無いので、同じブラウザを使うほかの人の分も消える。編集画面を別のタブで開いたままだと、あとから書き直されることがある
+- ほかの端末のアクセストークンは最大 15 分残るが、users が無いので API は 401 を返す
+- `COOKIE_SIGNING_SECRET` が無い手元では、起動のたびに使い捨ての鍵を作る（本番では必須）
+
 - F-29 メールアドレスの変更（D-10）の本人確認も、同じしくみ（パスワード）を使う（S4〜S5 で詳しく）
 
 ## 8. 権限（N-03）

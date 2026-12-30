@@ -52,16 +52,17 @@ frontend/
   src/
     app/                       画面（URL ごとのフォルダ。App Router の決まり）
       (public)/                誰でも見られる画面：S-01・S-04・S-05・S-14〜S-18
-      (auth)/                  ログイン・登録の画面：S-06〜S-10・S-13
-      (app)/                   ログイン後の画面：S-02・S-03・S-11・S-12・S-19・S-20
+      (gate)/                  ログインは要るが、規約の同意は確かめない画面：S-12・S-13
+      (auth)/                  ログイン・登録の画面：S-06〜S-10
+      (app)/                   ログイン後の画面：S-02・S-03・S-11・S-19・S-20
       api/[...path]/route.ts   Go への転送（4章）
       not-found.tsx            S-16
       error.tsx                S-17
     features/                  機能ごとの部品・処理（画面の中身）
       editor/                  S-03 のピアノロール・再生・状態（Zustand）
       songs/                   S-02 とダイアログ D-01〜D-03
-      auth/                    ログイン・登録・メール確認・再設定
-      account/                 S-11・S-12・S-13
+      auth/                    ログイン・登録・メール確認・再設定・規約への同意（S-13）
+      account/                 S-11・S-12
       admin/                   S-20
     components/                どこでも使う見た目の部品（ボタン、ダイアログの枠、トースト、読み込み中）
     lib/
