@@ -71,7 +71,8 @@ test("再設定メールのリンクから新しいパスワードを決める�
   await expect(page).toHaveURL(/\/password\/forgot$/);
   await page.getByLabel("登録したメールアドレス").fill(email);
   await page.getByRole("button", { name: "再設定のメールを送る" }).click();
-  await expect(page.getByRole("heading", { name: "メールを送りました" })).toBeVisible();
+  // 返事はいつも 5 秒待ってから来る（14 の 6.3、#148）
+  await expect(page.getByRole("heading", { name: "メールを送りました" })).toBeVisible({ timeout: 15_000 });
 
   const link = await linkInMail(request, email, "パスワードの再設定", "/password/reset");
   await page.goto(link);
