@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import { createInitialSong, type Song } from "@/lib/song";
 import { EditorScreen } from "../components/EditorScreen";
+import { ToastProvider } from "@/components/Toast";
 import type { SongPersistence } from "./SaveProvider";
 
 // 本物の Tone はブラウザの音声を使うので、偽物に差しかえる（中身は audio/toneForTest.ts）
@@ -34,7 +35,11 @@ function setup(overrides: Partial<SongPersistence> = {}) {
     loadLatest: vi.fn(),
     ...overrides,
   };
-  render(<EditorScreen title="夏の歌" song={createInitialSong()} persistence={persistence} />);
+  render(
+    <ToastProvider>
+      <EditorScreen title="夏の歌" song={createInitialSong()} persistence={persistence} />
+    </ToastProvider>,
+  );
   return persistence;
 }
 
@@ -141,5 +146,37 @@ describe("編集画面の保存", () => {
     act(() => {
       fireEvent.keyDown(window, { key: "s", ctrlKey: true });
     });
+  });
+});
+
+describe("ログインの期限切れ（D-06）と保存のトースト（#118）", () => {
+  it("更新もできない 401 なら D-06 を出す。選ぶまで閉じず、「ログインする」でログインし直しへ", async () => {
+    const relogin = vi.fn();
+    setup({ save: vi.fn().mockRejectedValue(new ApiError(401, "REFRESH_INVALID")), relogin });
+
+    fireEvent.click(screen.getByRole("button", { name: "ベースを消音" }));
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+    const dialog = await screen.findByRole("dialog", { name: "ログインの期限が切れました" });
+    expect(dialog).toHaveTextContent("編集中の内容はこのブラウザに残っています。もう一度ログインすると保存を続けます。");
+    expect(status()).toHaveTextContent("⚠ ログインの期限が切れました");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(dialog).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "ログインする" }));
+    expect(relogin).toHaveBeenCalledTimes(1);
+  });
+
+  it("保存ボタン・Ctrl+S で保存できたら「保存しました」と知らせる（自動保存では知らせない）", async () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "ベースを消音" }));
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+    expect(await screen.findByText("保存しました")).toBeInTheDocument();
+  });
+
+  it("保存に失敗してやり直すときは「保存できませんでした。もう一度試します」と知らせる", async () => {
+    setup({ save: vi.fn().mockRejectedValueOnce(new ApiError(500, "INTERNAL_ERROR")).mockResolvedValue({ revision: 2 }) });
+    fireEvent.click(screen.getByRole("button", { name: "ベースを消音" }));
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+    expect(await screen.findByRole("alert")).toHaveTextContent("保存できませんでした。もう一度試します");
   });
 });
