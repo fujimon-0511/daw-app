@@ -96,6 +96,7 @@ type RateLimits struct {
 	LoginEmailPer15Min int // RL_LOGIN_EMAIL_PER_15MIN：ログイン・同じメールアドレスへ（15 分）
 	RegisterIPPerHour  int // RL_REGISTER_IP_PER_HOUR：新規登録・同じ IP から（1 時間）
 	MailPerHour        int // RL_MAIL_PER_HOUR：メール送信・同じメールアドレスへ（1 時間）
+	MailIPPerHour      int // RL_MAIL_IP_PER_HOUR：再設定メールの申込み・同じ IP から（1 時間）
 	ReauthPer15Min     int // RL_REAUTH_PER_15MIN：本人確認のやり直し・同じユーザー（15 分）
 	GeneralPerMin      int // RL_GENERAL_PER_MIN：すべての API（1 分。メモリで数える）
 }
@@ -203,6 +204,7 @@ func loadRateLimits(getenv func(string) string, rl *RateLimits) error {
 		{"RL_LOGIN_EMAIL_PER_15MIN", &rl.LoginEmailPer15Min, 5},
 		{"RL_REGISTER_IP_PER_HOUR", &rl.RegisterIPPerHour, 5},
 		{"RL_MAIL_PER_HOUR", &rl.MailPerHour, 3},
+		{"RL_MAIL_IP_PER_HOUR", &rl.MailIPPerHour, 10},
 		{"RL_REAUTH_PER_15MIN", &rl.ReauthPer15Min, 5},
 		{"RL_GENERAL_PER_MIN", &rl.GeneralPerMin, 120},
 	}

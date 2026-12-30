@@ -132,6 +132,8 @@ type fakeTokens struct {
 	deleteExpiredErr error
 	// markedInTx・createdInTx は、最後の MarkUsed・Create がトランザクションの中だったか
 	markedInTx, createdInTx bool
+	// createErr を入れると、Create がそのエラーを返す
+	createErr error
 }
 
 func newFakeTokens() *fakeTokens { return &fakeTokens{rows: map[string]*port.RefreshToken{}} }
@@ -140,6 +142,9 @@ func (f *fakeTokens) Create(ctx context.Context, t port.RefreshToken) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.createdInTx = inTx(ctx)
+	if f.createErr != nil {
+		return f.createErr
+	}
 	for _, r := range f.rows {
 		if r.TokenHash == t.TokenHash {
 			return port.ErrDuplicate

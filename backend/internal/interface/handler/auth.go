@@ -29,7 +29,7 @@ type AuthService interface {
 	// メール確認・パスワード再設定（A-07〜A-10）
 	VerifyEmail(ctx context.Context, token string) (*auth.Result, error)
 	ResendVerification(ctx context.Context, userID string) (alreadyVerified bool, err error)
-	ForgotPassword(ctx context.Context, email string) error
+	ForgotPassword(ctx context.Context, email, clientIP string) error
 	ResetPassword(ctx context.Context, token, password string) error
 }
 

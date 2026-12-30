@@ -34,6 +34,7 @@ type Limits struct {
 	LoginEmailPer15Min int
 	RegisterIPPerHour  int
 	MailPerHour        int // 同じアドレスへのメール（確認メールの再送・再設定メール）
+	MailIPPerHour      int // 同じ IP からの再設定メールの申込み
 }
 
 // Config は auth の usecase の設定。
