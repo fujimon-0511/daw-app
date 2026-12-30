@@ -116,7 +116,10 @@ func run() error {
 		HidePort:        true,
 		GracefulTimeout: 10 * time.Second,
 	}
-	if err := sc.Start(ctx, e); err != nil {
+	err = sc.Start(ctx, e)
+	// 裏で送っているメール（A-09）を送り終えてから止まる（長くても 30 秒）
+	authSvc.Wait()
+	if err != nil {
 		logger.Error("server stopped with error", slog.String("error", err.Error()))
 		return err
 	}

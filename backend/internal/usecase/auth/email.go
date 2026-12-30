@@ -15,6 +15,8 @@ import (
 // メールのリンクのトークンの期限（14 の 4.1・6.3）
 const (
 	VerifyEmailTokenTTL   = 24 * time.Hour
+	// forgotPasswordTimeout は、A-09 の裏の処理（探す・作る・送る）にかける時間の上限
+	forgotPasswordTimeout = 30 * time.Second
 	ResetPasswordTokenTTL = time.Hour
 )
 
@@ -82,7 +84,8 @@ func (s *Service) ResendVerification(ctx context.Context, userID string) (alread
 
 // ForgotPassword は、パスワード再設定のメールを送る（A-09、14 の 6.3）。
 // どのアドレスが登録されているかを知られないよう、登録が無いとき・回数の上限を超えたとき・送れなかったときも
-// エラーにしない（画面にはいつも同じ「送りました」）。メールアドレスの形がおかしいときだけ 400 VALIDATION_ERROR。
+// エラーにしない（画面にはいつも同じ「送りました」）。登録の有無で返事の速さが変わらないよう、メールは裏で送る。
+// メールアドレスの形がおかしいときだけ 400 VALIDATION_ERROR。
 func (s *Service) ForgotPassword(ctx context.Context, email string) error {
 	email = user.NormalizeEmail(email)
 	if err := user.ValidateEmail(email); err != nil {
@@ -97,6 +100,20 @@ func (s *Service) ForgotPassword(ctx context.Context, email string) error {
 		return nil
 	}
 
+	// 登録の有無で返事の速さが変わらないよう、ここから先（ユーザーを探す・トークンを作る・送る）は裏で動かす。
+	// 申込みの ctx は返事のあとに終わるので切り離し、長く止まらないよう時間の上限を付ける
+	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), forgotPasswordTimeout)
+	s.bg.Go(func() {
+		defer cancel()
+		if err := s.sendResetMail(bg, email); err != nil {
+			s.warn(bg, "password reset mail failed", slog.String("error", err.Error()))
+		}
+	})
+	return nil
+}
+
+// sendResetMail は A-09 の裏の処理：登録があれば再設定のメール（Google の人には案内）を送る。
+func (s *Service) sendResetMail(ctx context.Context, email string) error {
 	u, err := s.d.Users.FindByEmail(ctx, email)
 	if err != nil {
 		return fmt.Errorf("ユーザーの読み込み: %w", err)
@@ -233,6 +250,9 @@ func (s *Service) newEmailToken(ctx context.Context, userID, purpose string, now
 func (s *Service) link(path, token string) string {
 	return s.cfg.AppOrigin + path + "?token=" + token
 }
+
+// Wait は、裏で動かしている処理（A-09 のメール送信）が終わるのを待つ。止めるときとテストで使う。
+func (s *Service) Wait() { s.bg.Wait() }
 
 // sendMail はメールを送る。送れなくても呼び出し元の処理は成功にし、WARN のログだけ出す（14 の 9.1）。
 // ログには宛先を出さない（13 の 8.1）。

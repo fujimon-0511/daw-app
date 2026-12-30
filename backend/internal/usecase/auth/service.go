@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -63,6 +64,7 @@ type Deps struct {
 type Service struct {
 	d   Deps
 	cfg Config
+	bg  sync.WaitGroup // 裏で動かしている処理（A-09 のメール送信）
 }
 
 // NewService は Service を作る。
