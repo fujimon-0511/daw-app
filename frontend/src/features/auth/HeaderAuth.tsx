@@ -47,7 +47,11 @@ export function HeaderAuth() {
       if (!inside) close();
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key !== "Escape") return;
+      // メニューの中にフォーカスがあるまま消すと、フォーカスの場所が分からなくなるので、開閉のボタンへ戻す
+      const opened = [menuRef, navRef].find((r) => r.current?.contains(document.activeElement));
+      opened?.current?.querySelector("button")?.focus();
+      close();
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);

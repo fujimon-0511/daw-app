@@ -138,10 +138,13 @@ describe("HeaderAuth のスマホ表示（640px 未満は ≡ メニュー。06 
     render(<HeaderAuth />);
     const button = await screen.findByRole("button", { name: /たろう/ });
     await userEvent.click(button);
+    expect(screen.getByRole("button", { name: "ログアウト" })).toBeInTheDocument();
     await userEvent.click(document.body);
     expect(screen.queryByRole("button", { name: "ログアウト" })).not.toBeInTheDocument();
     await userEvent.click(button);
+    act(() => screen.getByRole("button", { name: "ログアウト" }).focus());
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("button", { name: "ログアウト" })).not.toBeInTheDocument();
+    expect(button).toHaveFocus(); // 開閉のボタンへ戻る
   });
 });
