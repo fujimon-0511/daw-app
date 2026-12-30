@@ -13,7 +13,7 @@ import {
 } from "@/lib/song";
 import { useEditorStore } from "../store/EditorStoreProvider";
 import { dangerButton, dialogButton, Modal, primaryButton } from "./Modal";
-import { KeySelects, parseTempo } from "./songSettingsFields";
+import { KeySelects, parseTempo } from "@/components/songSettingsFields";
 
 const BAR_OPTIONS = Array.from(
   { length: BARS_RANGE.max - BARS_RANGE.min + 1 },
