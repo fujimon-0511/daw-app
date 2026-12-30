@@ -1,0 +1,56 @@
+// 規約・ポリシーの中身が、レビューの結果（#84）とずれないようにするテスト
+import { describe, expect, it } from "vitest";
+
+import { CONTACT_EMAIL } from "./contact";
+import { privacyPolicy } from "./privacy";
+import { termsOfService } from "./terms";
+import type { LegalDocument } from "./types";
+
+const textOf = (doc: LegalDocument, id?: string) =>
+  doc.sections
+    .filter((s) => id === undefined || s.id === id)
+    .flatMap((s) => [s.heading, ...s.body.flat()])
+    .join("\n");
+
+describe("利用規約の中身", () => {
+  it("18 歳以上が使えると書く", () => {
+    expect(textOf(termsOfService, "account")).toContain("18 歳以上");
+  });
+
+  it("軽い過失の責任をすべて免除しない（消費者契約法 8 条）", () => {
+    const text = textOf(termsOfService, "disclaimer");
+    expect(text).toContain("通常生じる直接の損害に限って責任を負います");
+    expect(text).not.toContain("重大な過失がある場合を除き、責任を負いません");
+  });
+
+  it("退会はお問い合わせ先へのメールで受け付ける", () => {
+    expect(textOf(termsOfService, "withdrawal")).toContain(CONTACT_EMAIL);
+    expect(textOf(termsOfService)).not.toContain("アカウント設定の画面");
+  });
+
+  it("まだ無い機能は「今後追加する予定」の条だけに書く", () => {
+    const others = termsOfService.sections.filter((s) => s.id !== "planned");
+    expect(textOf({ ...termsOfService, sections: others })).not.toMatch(/AI|MIDI|公開/);
+  });
+});
+
+describe("プライバシーポリシーの中身", () => {
+  it("お問い合わせ先と、氏名・住所は求めに応じて知らせることを書く", () => {
+    const text = textOf(privacyPolicy, "contact");
+    expect(text).toContain(CONTACT_EMAIL);
+    expect(text).toContain("お求めがあれば");
+  });
+
+  it("開示などの請求と、情報を扱う国を書く", () => {
+    expect(textOf(privacyPolicy, "rights")).toContain("開示");
+    expect(textOf(privacyPolicy, "third-party")).toMatch(/シンガポール[\s\S]*アメリカ/);
+  });
+
+  it("ブラウザの中に曲が残ることがあると書く", () => {
+    expect(textOf(privacyPolicy, "cookie")).toContain("ブラウザの中に一時的に残す");
+  });
+
+  it("まだ無い機能を書かない", () => {
+    expect(textOf(privacyPolicy)).not.toMatch(/AI|MIDI|YouTube|Anthropic|バージョン履歴|アカウント設定|毎日の片付け/);
+  });
+});
