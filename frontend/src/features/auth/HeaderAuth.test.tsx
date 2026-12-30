@@ -1,5 +1,5 @@
 // ヘッダーの右側（ログイン状態の出し分け。06 の 3.2、05 の 3.2）のテスト（#59）
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type Me } from "@/lib/api/client";
@@ -114,5 +114,34 @@ describe("HeaderAuth のスマホ表示（640px 未満は ≡ メニュー。06 
     render(<HeaderAuth />);
     await screen.findByRole("link", { name: "ログイン" });
     expect(screen.queryByRole("button", { name: "メニュー" })).not.toBeInTheDocument();
+  });
+
+  it("メニューの外側を押す・ブラウザの戻るで閉じる。中を押しても閉じない（#137）", async () => {
+    vi.mocked(authApi.getMe).mockResolvedValue(me);
+    render(<HeaderAuth />);
+    const toggle = await screen.findByRole("button", { name: "メニュー" });
+    const nav = () => screen.queryByRole("navigation", { name: "メインメニュー" });
+
+    await userEvent.click(toggle);
+    await userEvent.pointer({ target: nav()!, keys: "[MouseLeft]" });
+    expect(nav()).toBeInTheDocument();
+    await userEvent.click(document.body);
+    expect(nav()).not.toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    act(() => void window.dispatchEvent(new PopStateEvent("popstate")));
+    expect(nav()).not.toBeInTheDocument();
+  });
+
+  it("表示名のメニューも、外側を押す・Escape で閉じる", async () => {
+    vi.mocked(authApi.getMe).mockResolvedValue(me);
+    render(<HeaderAuth />);
+    const button = await screen.findByRole("button", { name: /たろう/ });
+    await userEvent.click(button);
+    await userEvent.click(document.body);
+    expect(screen.queryByRole("button", { name: "ログアウト" })).not.toBeInTheDocument();
+    await userEvent.click(button);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("button", { name: "ログアウト" })).not.toBeInTheDocument();
   });
 });
