@@ -345,6 +345,13 @@ Vercel CLI で `vercel pull`（設定を取得）→ `vercel build --prod`（Act
 | Next.js | Vercel の画面で前の本番デプロイに戻す（Instant Rollback。Hobby で戻せる範囲は **要確認**） |
 | DB | **自動では戻さない**。マイグレーションは「戻す SQL（down）」を用意するが、本番では原則使わず、直す SQL を新しく足して前に進める（データを消す危険を避ける）。データが壊れたときは Neon の復元（9章、6 時間以内） |
 
+**マイグレーションが途中で失敗し、印（dirty）が付いたとき**：印を消すまで、次のデプロイも同じ所で止まる。Neon の SQL Editor で次の順に直す（人の作業）
+
+1. `SELECT version, dirty FROM schema_migrations;` で、失敗した番号を確かめる
+2. その番号の SQL が、どこまで DB に入ったかをテーブルを見て確かめる。途中まで入っていたら、手で元に戻す
+3. 1 つ前の番号に戻して印を消す：`UPDATE schema_migrations SET version = <1 つ前の番号>, dirty = false;`（最初の 1 つで失敗したときは `DELETE FROM schema_migrations;`）
+4. SQL のファイルを直して PR からやり直す（本番でまだ成功していない番号なので、同じファイルを直してよい）
+
 戻したら、原因を直して PR からやり直す（main の内容と本番がずれたままにしない）。
 
 ### 6.7 `deploy.yml` を動かすための設定（#68）
