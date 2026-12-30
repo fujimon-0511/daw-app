@@ -30,7 +30,7 @@ describe("利用規約の中身", () => {
 
   it("まだ無い機能は「今後追加する予定」の条だけに書く", () => {
     const others = termsOfService.sections.filter((s) => s.id !== "planned");
-    expect(textOf({ ...termsOfService, sections: others })).not.toMatch(/AI|MIDI|公開/);
+    expect(textOf({ ...termsOfService, sections: others })).not.toMatch(/AI|MIDI|公開|YouTube|バージョン履歴|アカウント設定/);
   });
 });
 
@@ -51,6 +51,6 @@ describe("プライバシーポリシーの中身", () => {
   });
 
   it("まだ無い機能を書かない", () => {
-    expect(textOf(privacyPolicy)).not.toMatch(/AI|MIDI|YouTube|Anthropic|バージョン履歴|アカウント設定|毎日の片付け/);
+    expect(textOf(privacyPolicy)).not.toMatch(/AI|MIDI|公開の設定|書き出|YouTube|Anthropic|バージョン履歴|アカウント設定|毎日の片付け/);
   });
 });
