@@ -22,7 +22,7 @@ func (blockingDB) Ping(ctx context.Context) error {
 }
 
 // DB の確認が 2 秒で終わらないときは、待ち続けずに 503 を返す（#80）
-func TestHealth_DBHangs_TimesOutWithServiceUnavailable(t *testing.T) {
+func TestHealthDB_DBHangs_TimesOutWithServiceUnavailable(t *testing.T) {
 	logs := &bytes.Buffer{}
 	e := New(slog.New(slog.NewJSONHandler(logs, nil)), Deps{
 		DB:             blockingDB{},
@@ -32,7 +32,7 @@ func TestHealth_DBHangs_TimesOutWithServiceUnavailable(t *testing.T) {
 	})
 
 	start := time.Now()
-	rec := serve(e, http.MethodGet, "/api/v1/health", nil)
+	rec := serve(e, http.MethodGet, "/api/v1/health/db", nil)
 	elapsed := time.Since(start)
 
 	assert.Equal(t, http.StatusServiceUnavailable, rec.Code)

@@ -11,8 +11,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A-35 動作確認 */
+        /** A-35 動作確認（DB は見ない。Cloud Run の probe 用） */
         get: operations["getHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health/db": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A-36 動作確認（DB までつながるか。外部の監視からたまに呼ぶ） */
+        get: operations["getHealthDB"];
         put?: never;
         post?: never;
         delete?: never;
@@ -325,6 +342,26 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description 動いている */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    getHealthDB: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description DB までつながる */
             200: {
                 headers: {
                     [name: string]: unknown;

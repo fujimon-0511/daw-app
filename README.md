@@ -61,7 +61,8 @@ docker compose up --build
 | 画面 | URL |
 |---|---|
 | アプリ（Next.js） | http://localhost:3000 |
-| Go の API（動いているかの確認） | http://localhost:3000/api/v1/health（Next.js を通す） |
+| Go の API（動いているかの確認。DB は見ない） | http://localhost:3000/api/v1/health（Next.js を通す） |
+| Go から DB までつながるかの確認 | http://localhost:3000/api/v1/health/db |
 | Mailpit（送ったメールを見る画面） | http://localhost:8025 |
 
 ポートは自分のパソコン（127.0.0.1）からだけ開けるようにしています。
@@ -73,6 +74,8 @@ docker compose up --build
 ```bash
 curl http://localhost:3000/api/v1/health
 # {"status":"ok"} と出れば OK
+curl http://localhost:3000/api/v1/health/db
+# DB までつながれば {"status":"ok"}、DB が止まっていれば 503
 curl http://localhost:8080/api/v1/health
 # Go に直接送ると、合言葉が無いので 404 になる（これで正しい）
 ```

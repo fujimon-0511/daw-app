@@ -25,7 +25,7 @@ type DB struct {
 }
 
 // Open は DB への接続を用意する。この時点ではまだつながない（DB が止まっていても起動はでき、
-// health が 503 を返して知らせる）。dsn は DATABASE_URL の値。エラーに dsn の中身（パスワード）は入れない。
+// health/db が 503 を返して知らせる）。dsn は DATABASE_URL の値。エラーに dsn の中身（パスワード）は入れない。
 func Open(_ context.Context, dsn string) (*DB, error) {
 	g, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
 		// GORM の SQL のログは出さない（曲データの中身などがログに出ないように。13 の 8.1）
@@ -51,7 +51,7 @@ func Open(_ context.Context, dsn string) (*DB, error) {
 // Gorm は、リポジトリの実装で使う GORM を返す。
 func (d *DB) Gorm() *gorm.DB { return d.gorm }
 
-// Ping は DB につながるかを確かめる（health で使う）。
+// Ping は DB につながるかを確かめる（health/db で使う）。
 func (d *DB) Ping(ctx context.Context) error {
 	sqlDB, err := d.gorm.DB()
 	if err != nil {

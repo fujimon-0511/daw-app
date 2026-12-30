@@ -152,7 +152,7 @@ func TestDB_Ping(t *testing.T) {
 	assert.NoError(t, db.Ping(context.Background()))
 }
 
-// つながらない接続先では Ping がエラーを返す（health が 503 を返すため）
+// つながらない接続先では Ping がエラーを返す（health/db が 503 を返すため）
 func TestDB_Ping_Unreachable(t *testing.T) {
 	// 127.0.0.1 の 1 番ポートは誰も待ち受けていない。Open は接続を作らないので成功する
 	db, err := Open(context.Background(), "postgres://app:pass@127.0.0.1:1/daw?sslmode=disable&connect_timeout=1")

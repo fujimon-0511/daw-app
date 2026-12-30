@@ -16,7 +16,7 @@ import (
 
 // Deps は、ハンドラーが使う部品と設定。cmd/api で本物を、テストでは偽物を入れる。
 type Deps struct {
-	DB             port.HealthChecker  // health で DB につながるかを確かめる
+	DB             port.HealthChecker  // health/db で DB につながるかを確かめる
 	GeneralLimiter port.GeneralLimiter // 一般の API のレート制限（メモリ。13 の 7.2）
 
 	Auth           handler.AuthService       // 登録・ログイン・ログアウト・自分の情報（usecase/auth）
@@ -49,7 +49,8 @@ func New(logger *slog.Logger, deps Deps) *echo.Echo {
 	e.Use(middleware.RateLimit(deps.GeneralLimiter, logger))                           // 7. 一般のレート制限
 
 	v1 := e.Group("/api/v1")
-	v1.GET("/health", handler.Health(deps.DB))
+	v1.GET("/health", handler.Health())
+	v1.GET("/health/db", handler.HealthDB(deps.DB))
 
 	authH := handler.NewAuth(deps.Auth, cookies)
 	v1.POST("/auth/register", authH.Register)
