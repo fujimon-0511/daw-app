@@ -22,7 +22,6 @@ const (
 func newReauthEnv(t *testing.T) (*env, *fakeGoogle) {
 	t.Helper()
 	e, g := newGoogleEnv(t)
-	e.svc.d.Reauth = fakeSealer{}
 	hash := "hash:password1"
 	e.users.byID[mailUserID] = &user.User{ID: mailUserID, Email: "mail@example.com", PasswordHash: &hash}
 	e.users.byID[otherUserID] = &user.User{ID: otherUserID, Email: "other@example.com", PasswordHash: &hash}

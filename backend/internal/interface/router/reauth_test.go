@@ -20,8 +20,6 @@ import (
 
 // 本人確認のやり直し（A-11）と退会（A-16）。14 の 7章、#143
 
-const testUserID = "0193f6a2-0000-7000-8000-000000000001"
-
 var reauthUntil = time.Date(2026, 12, 31, 3, 10, 0, 0, time.UTC)
 
 func (f *fakeAuth) Reauthenticate(_ context.Context, userID, password string) (*auth.Reauth, error) {
