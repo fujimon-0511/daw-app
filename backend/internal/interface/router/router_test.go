@@ -83,11 +83,31 @@ func TestHealth_ReturnsOK(t *testing.T) {
 	assert.EqualValues(t, http.StatusOK, line["status"])
 }
 
-// DB につながらないときは 503 SERVICE_UNAVAILABLE を返し、理由はログにだけ出す（11 の A-35、13 の 5.3）
-func TestHealth_DBDown_ReturnsServiceUnavailable(t *testing.T) {
-	e, logs := newTestServerWithDB(t, &fakeDB{err: errors.New("dial tcp: connection refused")})
+// A-35 は DB を見ない（Cloud Run の probe 用。#103）。DB が止まっていても 200 を返す
+func TestHealth_DBDown_StillReturnsOK(t *testing.T) {
+	e, _ := newTestServerWithDB(t, &fakeDB{err: errors.New("dial tcp: connection refused")})
 
 	rec := serve(e, http.MethodGet, "/api/v1/health", nil)
+
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.JSONEq(t, `{"status":"ok"}`, rec.Body.String())
+}
+
+// A-36 は DB まで確かめる（外部の監視から、たまに呼ぶ。#103）
+func TestHealthDB_ReturnsOK(t *testing.T) {
+	e, _ := newTestServer(t)
+
+	rec := serve(e, http.MethodGet, "/api/v1/health/db", nil)
+
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.JSONEq(t, `{"status":"ok"}`, rec.Body.String())
+}
+
+// DB につながらないときは 503 SERVICE_UNAVAILABLE を返し、理由はログにだけ出す（11 の A-36、13 の 5.3）
+func TestHealthDB_DBDown_ReturnsServiceUnavailable(t *testing.T) {
+	e, logs := newTestServerWithDB(t, &fakeDB{err: errors.New("dial tcp: connection refused")})
+
+	rec := serve(e, http.MethodGet, "/api/v1/health/db", nil)
 
 	assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
 	assert.NotContains(t, rec.Body.String(), "connection refused")
