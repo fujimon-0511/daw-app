@@ -219,7 +219,7 @@
 |---|---|
 | 地域 | すべてシンガポール（Cloud Run `asia-southeast1`、Neon `aws-ap-southeast-1`、Vercel Functions `sin1`）。Neon に東京が無いため、Go と DB を同じ場所に置き、海をまたぐのを Next.js → Go の 1 回だけにする |
 | 環境 | 手元（Docker、メールは Mailpit）と本番の 2 つ。Vercel のプレビューは使わない（Git 連携なし。本番 DB を触る危険をなくす） |
-| デプロイ | main へのマージ → CI → マイグレーション → Cloud Run（Workload Identity 連携）→ Vercel（CLI）→ health 確認 → `deploy-YYYYMMDD-HHMM` タグ |
+| デプロイ | main へのマージ → CI → マイグレーション → Cloud Run（Workload Identity 連携）→ Vercel（CLI）→ health/db 確認 → `deploy-YYYYMMDD-HHMM` タグ |
 | 秘密の置き場所 | 本番の値は Cloud Run・Vercel の画面に手で登録。GitHub の Secrets は `DATABASE_URL` と `VERCEL_TOKEN` だけ。一覧は 16 の 4.1 |
 | 合言葉 | ヘッダー `X-Proxy-Secret`、Go で時間一定の比較。取り替え用に `PROXY_SHARED_SECRET_PREVIOUS` |
 | 毎日の片付け | Actions で毎日 3 時（日本時間）。期限切れトークン・古いレート制限を消し、800MB 超えで Issue |
