@@ -23,14 +23,15 @@ describe("利用規約の中身", () => {
     expect(text).not.toContain("重大な過失がある場合を除き、責任を負いません");
   });
 
-  it("退会はお問い合わせ先へのメールで受け付ける", () => {
+  it("退会は画面からでき、できないときの連絡先もある（#143）", () => {
+    expect(textOf(termsOfService, "withdrawal")).toContain("アカウント設定の画面から、いつでも退会できます");
     expect(textOf(termsOfService, "withdrawal")).toContain(CONTACT_EMAIL);
-    expect(textOf(termsOfService)).not.toContain("アカウント設定の画面");
+    expect(textOf(privacyPolicy, "retention")).toContain("アカウント設定の画面から退会できます");
   });
 
   it("まだ無い機能は「今後追加する予定」の条だけに書く", () => {
     const others = termsOfService.sections.filter((s) => s.id !== "planned");
-    expect(textOf({ ...termsOfService, sections: others })).not.toMatch(/AI|MIDI|公開|YouTube|バージョン履歴|アカウント設定/);
+    expect(textOf({ ...termsOfService, sections: others })).not.toMatch(/AI|MIDI|公開|YouTube|バージョン履歴/);
   });
 });
 
@@ -51,6 +52,6 @@ describe("プライバシーポリシーの中身", () => {
   });
 
   it("まだ無い機能を書かない", () => {
-    expect(textOf(privacyPolicy)).not.toMatch(/AI|MIDI|公開の設定|書き出|YouTube|Anthropic|バージョン履歴|アカウント設定|毎日の片付け/);
+    expect(textOf(privacyPolicy)).not.toMatch(/AI|MIDI|公開の設定|書き出|YouTube|Anthropic|バージョン履歴|毎日の片付け/);
   });
 });

@@ -23,5 +23,7 @@ export async function countSongs(): Promise<number> {
  */
 export async function goToGoogleReauth(): Promise<void> {
   await getMe();
+  // 画面ではなく API（Google へ転送される）なので、Next.js の画面の移動は使えない
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign("/api/v1/auth/google/start?purpose=reauth");
 }
