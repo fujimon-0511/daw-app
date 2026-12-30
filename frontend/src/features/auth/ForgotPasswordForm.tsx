@@ -66,7 +66,7 @@ export function ForgotPasswordForm() {
           autoComplete="email"
         />
         <Button type="submit" disabled={busy} className="w-full">
-          再設定のメールを送る
+          {busy ? "送っています…" : "再設定のメールを送る"}
         </Button>
       </form>
       {backToLogin}

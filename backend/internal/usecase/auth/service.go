@@ -43,6 +43,8 @@ type Config struct {
 	Limits       Limits
 	AdminEmails  []string // 管理者のメールアドレス（小文字にそろえたもの。ADMIN_EMAILS）
 	AppOrigin    string   // 画面の URL（APP_ORIGIN）。メールのリンクの頭に使う（14 の 9.2）
+	// ForgotPasswordWait は、A-09 の返事までの時間。0 なら DefaultForgotPasswordWait
+	ForgotPasswordWait time.Duration
 }
 
 // Deps は auth の usecase が使う部品（cmd/api で本物を、テストでは偽物を入れる）。
@@ -68,8 +70,8 @@ type Deps struct {
 type Service struct {
 	d       Deps
 	cfg     Config
-	bg      sync.WaitGroup // 裏で動かしている処理（A-09 のメール送信）
-	bgSlots chan struct{}  // 裏で同時に動かせる数（forgotPasswordMaxInFlight）
+	bg      sync.WaitGroup // A-09 のメールの処理（返事のあとまで続くことがある）
+	bgSlots chan struct{}  // A-09 を同時に扱う席（forgotPasswordMaxInFlight）
 }
 
 // NewService は Service を作る。
@@ -79,6 +81,9 @@ func NewService(d Deps, cfg Config) *Service {
 	}
 	if d.NewID == nil {
 		d.NewID = func() string { return uuid.Must(uuid.NewV7()).String() }
+	}
+	if cfg.ForgotPasswordWait <= 0 {
+		cfg.ForgotPasswordWait = DefaultForgotPasswordWait
 	}
 	return &Service{d: d, cfg: cfg, bgSlots: make(chan struct{}, forgotPasswordMaxInFlight)}
 }

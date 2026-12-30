@@ -135,7 +135,7 @@ func run() error {
 		GracefulTimeout: 10 * time.Second,
 	}
 	err = sc.Start(ctx, e)
-	// 裏で送っているメール（A-09）を送り終えてから止まる（長くても 30 秒）
+	// 裏で送っているメール（A-09）を送り終えてから止まる（長くても 15 秒）
 	authSvc.Wait()
 	if err != nil {
 		logger.Error("server stopped with error", slog.String("error", err.Error()))
