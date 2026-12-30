@@ -163,3 +163,27 @@ func TestRefreshTokenRepository(t *testing.T) {
 	gone, _ = repo.FindByHash(ctx, strings.Repeat("a", 64))
 	assert.Nil(t, gone)
 }
+
+// Google の番号で探せる。同じ番号の人は 2 人作れない（#60）
+func TestUserRepository_FindByGoogleSub(t *testing.T) {
+	db := openAuthDB(t)
+	repo := persistence.NewUserRepository(db)
+	ctx := context.Background()
+	sub := "google-sub-1"
+	now := time.Now().UTC()
+	u := &user.User{ID: userA, Email: "taro@example.com", GoogleSub: &sub, DisplayName: "太郎", EmailVerifiedAt: &now}
+
+	got, err := repo.FindByGoogleSub(ctx, sub)
+	require.NoError(t, err)
+	assert.Nil(t, got)
+
+	require.NoError(t, repo.Create(ctx, u), "規約に同意する前でも作れる")
+	got, err = repo.FindByGoogleSub(ctx, sub)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, userA, got.ID)
+	assert.Nil(t, got.TermsVersion)
+
+	err = repo.Create(ctx, &user.User{ID: userB, Email: "other@example.com", GoogleSub: &sub, DisplayName: "別"})
+	assert.True(t, errors.Is(err, port.ErrDuplicate))
+}

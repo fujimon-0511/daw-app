@@ -31,4 +31,10 @@ describe("safeNext", () => {
     expect(safeNext("/signup")).toBe(DEFAULT_AFTER_LOGIN);
     expect(safeNext("/terms/agree?next=%2Fsongs")).toBe(DEFAULT_AFTER_LOGIN);
   });
+
+  it("退会の画面・API の URL にも戻さない（05 の 7章）", () => {
+    for (const p of ["/settings/delete", "/goodbye", "/api/v1/auth/google/start"]) {
+      expect(safeNext(p)).toBe(DEFAULT_AFTER_LOGIN);
+    }
+  });
 });

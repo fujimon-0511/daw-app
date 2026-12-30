@@ -19,6 +19,7 @@ import (
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/ratelimit"
 	"github.com/fujimon-0511/daw-app/backend/internal/interface/router"
 	authuc "github.com/fujimon-0511/daw-app/backend/internal/usecase/auth"
+	"github.com/fujimon-0511/daw-app/backend/internal/usecase/port"
 	songuc "github.com/fujimon-0511/daw-app/backend/internal/usecase/song"
 )
 
@@ -70,6 +71,20 @@ func run() error {
 	}
 
 	jwt := authinfra.NewJWT(cfg.JWTSigningKey, authuc.AccessTokenTTL)
+	// Google ログイン（設定が無い手元では nil のまま。始めようとするとログイン画面へ戻す）
+	var google port.GoogleProvider
+	if cfg.Google.Enabled() {
+		issuer := cfg.Google.Issuer
+		if issuer == "" {
+			issuer = authinfra.GoogleIssuer
+		}
+		google = authinfra.NewGoogle(authinfra.GoogleConfig{
+			Issuer:       issuer,
+			ClientID:     cfg.Google.ClientID,
+			ClientSecret: cfg.Google.ClientSecret,
+			RedirectURL:  cfg.AppOrigin + "/api/v1/auth/google/callback",
+		})
+	}
 	authSvc := authuc.NewService(authuc.Deps{
 		Users:       persistence.NewUserRepository(db),
 		Tokens:      persistence.NewRefreshTokenRepository(db),
@@ -79,6 +94,8 @@ func run() error {
 		Hasher:      authinfra.NewBcrypt(authinfra.DefaultBcryptCost),
 		Issuer:      jwt,
 		Limiter:     ratelimit.NewDB(db.Gorm(), time.Now),
+		Google:      google,
+		States:      authinfra.NewCookieSealer(cfg.CookieSigningSecret, "oauth"),
 		Logger:      logger,
 	}, authuc.Config{
 		TermsVersion: cfg.TermsVersion,
@@ -89,6 +106,7 @@ func run() error {
 			LoginEmailPer15Min: cfg.RateLimits.LoginEmailPer15Min,
 			RegisterIPPerHour:  cfg.RateLimits.RegisterIPPerHour,
 			MailPerHour:        cfg.RateLimits.MailPerHour,
+			MailIPPerHour:      cfg.RateLimits.MailIPPerHour,
 		},
 	})
 

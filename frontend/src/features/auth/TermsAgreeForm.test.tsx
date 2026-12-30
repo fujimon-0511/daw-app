@@ -18,14 +18,15 @@ const me: Me = {
   loginMethod: "google",
   emailVerified: true,
   termsAgreed: false,
+  termsAgreedBefore: true,
   currentTermsVersion: "1.1",
   isAdmin: false,
   reauthValidUntil: null,
 };
 
-function renderForm(next?: string) {
+function renderForm(next?: string, over: Partial<Me> = {}) {
   render(
-    <RequireLogin checkTerms={false} loadMe={() => Promise.resolve(me)}>
+    <RequireLogin checkTerms={false} loadMe={() => Promise.resolve({ ...me, ...over })}>
       <TermsAgreeForm next={next} />
     </RequireLogin>,
   );
@@ -88,5 +89,26 @@ describe("TermsAgreeForm", () => {
     await userEvent.click(await screen.findByRole("button", { name: "ログアウト" }));
     expect(authApi.logout).toHaveBeenCalled();
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+  });
+
+  it("Google で初めての人には表示名の欄を出し、直した名前を送る", async () => {
+    vi.mocked(authApi.agreeToTerms).mockResolvedValue(undefined);
+    renderForm(undefined, { termsAgreedBefore: false });
+    const name = await screen.findByLabelText("表示名");
+    expect(name).toHaveValue("テスト");
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.clear(name);
+    await userEvent.click(screen.getByRole("button", { name: "同意して続ける" }));
+    expect(name).toHaveAccessibleDescription(/表示名を入力してください/);
+    expect(authApi.agreeToTerms).not.toHaveBeenCalled();
+    await userEvent.type(name, " ペンネーム ");
+    await userEvent.click(screen.getByRole("button", { name: "同意して続ける" }));
+    await waitFor(() => expect(authApi.agreeToTerms).toHaveBeenCalledWith("1.1", "ペンネーム"));
+  });
+
+  it("規約の版が上がっただけの人には、表示名の欄を出さない", async () => {
+    renderForm();
+    await screen.findByRole("checkbox");
+    expect(screen.queryByLabelText("表示名")).not.toBeInTheDocument();
   });
 });

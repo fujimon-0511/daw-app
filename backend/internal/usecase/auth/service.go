@@ -34,6 +34,7 @@ type Limits struct {
 	LoginEmailPer15Min int
 	RegisterIPPerHour  int
 	MailPerHour        int // 同じアドレスへのメール（確認メールの再送・再設定メール）
+	MailIPPerHour      int // 同じ IP からの再設定メールの申込み
 }
 
 // Config は auth の usecase の設定。
@@ -55,9 +56,12 @@ type Deps struct {
 	Hasher      port.PasswordHasher
 	Issuer      port.AccessTokenIssuer
 	Limiter     port.RateLimiter
-	Now         func() time.Time // 無ければ time.Now
-	NewID       func() string    // 無ければ UUIDv7（03 の 1章）
-	Logger      *slog.Logger     // セキュリティに関わること（盗まれた疑い）を WARN で出す。無ければ出さない
+	// Google・States は Google ログイン（#60）で使う。設定が無ければ Google は nil（使えない）
+	Google port.GoogleProvider
+	States port.StateSealer
+	Now    func() time.Time // 無ければ time.Now
+	NewID  func() string    // 無ければ UUIDv7（03 の 1章）
+	Logger *slog.Logger     // セキュリティに関わること（盗まれた疑い）を WARN で出す。無ければ出さない
 }
 
 // Service は、登録・ログイン・ログアウト・更新など、ログインまわりの流れ（14 の 3章・4章・6章）。

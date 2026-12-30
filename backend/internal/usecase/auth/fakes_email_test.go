@@ -14,6 +14,8 @@ import (
 type fakeEmailTokens struct {
 	mu   sync.Mutex
 	rows map[string]*port.EmailToken // ID → 行
+	// markedInTx は、最後の MarkUsed がトランザクションの中だったか
+	markedInTx bool
 }
 
 func newFakeEmailTokens() *fakeEmailTokens {
@@ -45,9 +47,10 @@ func (f *fakeEmailTokens) FindByHash(_ context.Context, hash string) (*port.Emai
 	return nil, nil
 }
 
-func (f *fakeEmailTokens) MarkUsed(_ context.Context, id string, at time.Time) (bool, error) {
+func (f *fakeEmailTokens) MarkUsed(ctx context.Context, id string, at time.Time) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.markedInTx = inTx(ctx)
 	r, ok := f.rows[id]
 	if !ok || r.UsedAt != nil {
 		return false, nil

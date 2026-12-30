@@ -17,6 +17,10 @@ type View = "loading" | "verifying" | "verified" | "invalid" | "sent";
 
 const LOGIN_HREF = `/login?next=${encodeURIComponent("/verify-email")}`;
 
+function isNotLoggedIn(err: unknown): boolean {
+  return err instanceof ApiError && (err.code === REFRESH_INVALID || err.code === "UNAUTHENTICATED");
+}
+
 /** URL からトークンを取り出して消し、戻り先（next）と一緒に返す */
 function takeTokenFromUrl(): { token: string | null; next: string } {
   const params = new URLSearchParams(window.location.search);
@@ -59,17 +63,24 @@ export function VerifyEmailScreen({ resendCooldownSec = 60 }: { resendCooldownSe
         .catch((err: unknown) => {
           if (!(err instanceof ApiError && err.code === "EMAIL_TOKEN_INVALID")) setError(toFormError(err).message);
           setState({ view: "invalid", next: target });
+          checkLogin();
         });
       return;
     }
-    getMe()
-      .then((me) => {
-        setEmail(me.email);
-        setAlreadyVerified(me.emailVerified);
-      })
-      .catch(() => {
-        // ログインしていなければ、アドレスを出さずに案内だけ見せる（再送のときにログインへ案内する）
-      });
+    checkLogin();
+
+    // 再送はログインが要る。ログインしていなければ、ボタンの代わりに先にログインを案内する（14 の 4.4）
+    function checkLogin() {
+      getMe()
+        .then((me) => {
+          setEmail(me.email);
+          setAlreadyVerified(me.emailVerified);
+        })
+        .catch((err: unknown) => {
+          // 分からないとき（サーバーの不調など）はボタンを残し、押したときに案内する
+          if (isNotLoggedIn(err)) setNeedLogin(true);
+        });
+    }
   }, [router]);
 
   // 「もう一度送る」を押せるまでの秒読み
@@ -94,7 +105,7 @@ export function VerifyEmailScreen({ resendCooldownSec = 60 }: { resendCooldownSe
       }
       setState((s) => ({ ...s, view: "sent" }));
     } catch (err) {
-      if (err instanceof ApiError && (err.code === REFRESH_INVALID || err.code === "UNAUTHENTICATED")) {
+      if (isNotLoggedIn(err)) {
         setNeedLogin(true);
       } else {
         setError(toFormError(err).message);
@@ -136,9 +147,11 @@ export function VerifyEmailScreen({ resendCooldownSec = 60 }: { resendCooldownSe
         <FormMessage message={error} />
         <p className="mb-4">リンクの期限が切れています（または、すでに使われています）。</p>
         {loginPrompt}
-        <Button type="button" onClick={onResend} disabled={busy} className="w-full">
-          確認メールを送り直す
-        </Button>
+        {!needLogin && (
+          <Button type="button" onClick={onResend} disabled={busy} className="w-full">
+            確認メールを送り直す
+          </Button>
+        )}
       </AuthCard>
     );
   }
@@ -168,9 +181,11 @@ export function VerifyEmailScreen({ resendCooldownSec = 60 }: { resendCooldownSe
       </p>
       <p className="mb-4 text-sm text-zinc-600">メールが届かないときは、迷惑メールフォルダも見てください。</p>
       {loginPrompt}
-      <Button type="button" variant="secondary" onClick={onResend} disabled={busy || wait > 0} className="w-full">
-        {wait > 0 ? `もう一度送る（${wait} 秒後に押せます）` : "もう一度送る"}
-      </Button>
+      {!needLogin && (
+        <Button type="button" variant="secondary" onClick={onResend} disabled={busy || wait > 0} className="w-full">
+          {wait > 0 ? `もう一度送る（${wait} 秒後に押せます）` : "もう一度送る"}
+        </Button>
+      )}
       <p className="mt-4 text-sm">
         <Link href={next} className="underline">
           先に曲を作り始める

@@ -20,6 +20,10 @@ const (
 	CodeEmailNotVerified     = "EMAIL_NOT_VERIFIED"
 	// メールのリンクのトークンが、期限切れ・使用済み・見つからない（A-07・A-10。11 の 3.1）
 	CodeEmailTokenInvalid = "EMAIL_TOKEN_INVALID"
+	// Google ログインの失敗。画面へは /login?error= で渡す（14 の 5.4）
+	CodeGoogleAuthFailed       = "GOOGLE_AUTH_FAILED"
+	CodeGoogleEmailNotVerified = "GOOGLE_EMAIL_NOT_VERIFIED"
+	CodeEmailUsesPassword      = "EMAIL_USES_PASSWORD"
 )
 
 // 入力の決まり（13 の 6章、14 の 6.1、03 の 4.1）
@@ -81,6 +85,27 @@ func NormalizeEmail(s string) string { return strings.ToLower(strings.TrimSpace(
 
 // NormalizeDisplayName は、前後の空白を取る。
 func NormalizeDisplayName(s string) string { return strings.TrimSpace(s) }
+
+// fallbackDisplayName は、Google の名前が使えないときの表示名（14 の 2.2）。
+const fallbackDisplayName = "ユーザー"
+
+// DisplayNameFromGoogle は、Google の名前から表示名の初期値を作る（先頭 30 文字。空なら「ユーザー」。14 の 2.2）。
+func DisplayNameFromGoogle(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(name, ""))
+	name = NormalizeDisplayName(name)
+	if r := []rune(name); len(r) > MaxDisplayNameChars {
+		name = NormalizeDisplayName(string(r[:MaxDisplayNameChars]))
+	}
+	if name == "" {
+		return fallbackDisplayName
+	}
+	return name
+}
 
 // ValidateRegistration は登録の入力をチェックする。email・displayName はそろえたものを渡す。
 // だめなら VALIDATION_ERROR（どの項目がなぜだめかを details に入れる）。

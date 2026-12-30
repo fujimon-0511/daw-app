@@ -94,3 +94,13 @@ func TestValidateDisplayName(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, []apperror.Detail{{Field: "displayName", Reason: apperror.ReasonRequired}}, appErr.Details)
 }
+
+// Google の名前から、使える表示名を作る（14 の 2.2）
+func TestDisplayNameFromGoogle(t *testing.T) {
+	assert.Equal(t, "太郎", DisplayNameFromGoogle(" 太郎 "))
+	assert.Equal(t, "ユーザー", DisplayNameFromGoogle("  "))
+	assert.Equal(t, "ab", DisplayNameFromGoogle("a\nb"))
+	long := DisplayNameFromGoogle(strings.Repeat("あ", 40))
+	assert.Equal(t, strings.Repeat("あ", 30), long)
+	assert.NoError(t, ValidateDisplayName(long))
+}
