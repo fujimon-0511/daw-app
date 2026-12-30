@@ -1,6 +1,6 @@
 "use client";
 
-// テンポ・キーの入力欄の部品。ツールバー（06 の 5.1）と D-04（06 の 7.4）で使う
+// テンポ・キーの入力欄の部品。ツールバー（06 の 5.1）・D-04（06 の 7.4）・D-01（マイページ）で使う
 import { MODES, TONICS, type Mode, type SongKey, type Tonic } from "@/lib/song";
 
 const MODE_LABELS: Record<Mode, string> = { major: "メジャー", minor: "マイナー" };
