@@ -70,6 +70,10 @@ func TestLoad_Values(t *testing.T) {
 	env["SMTP_USERNAME"] = "app@example.com"
 	env["SMTP_PASSWORD"] = "test-app-password"
 	env["MAIL_FROM"] = "app@example.com"
+	// 本番は Google ログインの設定も要る（#60）
+	env["COOKIE_SIGNING_SECRET"] = testCookieSecret
+	env["GOOGLE_CLIENT_ID"] = "test-client"
+	env["GOOGLE_CLIENT_SECRET"] = "test-client-secret"
 	cfg, err := Load(fakeEnv(env))
 
 	require.NoError(t, err)

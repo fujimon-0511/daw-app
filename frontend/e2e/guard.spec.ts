@@ -9,6 +9,7 @@ const me = {
   loginMethod: "password",
   emailVerified: true,
   termsAgreed: true,
+  termsAgreedBefore: true,
   currentTermsVersion: "1.0",
   isAdmin: false,
   reauthValidUntil: null,

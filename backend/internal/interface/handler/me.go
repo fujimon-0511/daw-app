@@ -62,9 +62,10 @@ func toMe(me *auth.Me) openapi.Me {
 		LoginMethod:         openapi.MeLoginMethod(me.User.LoginMethod()),
 		EmailVerified:       me.User.IsVerified(),
 		TermsAgreed:         me.TermsAgreed,
+		TermsAgreedBefore:   me.TermsAgreedBefore,
 		CurrentTermsVersion: me.CurrentTermsVersion,
 		IsAdmin:             me.IsAdmin,
-		// 本人確認のやり直しの印（__Host-reauth）は S2〜S3 の退会で作る。それまではいつも null
+		// 本人確認のやり直しの印（__Host-reauth）は退会（#143）で作る。それまではいつも null
 		ReauthValidUntil: nil,
 	}
 }
@@ -75,7 +76,7 @@ func (h *Auth) AgreeToTerms(c *echo.Context) error {
 	if err := bindJSON(c, &req); err != nil {
 		return err
 	}
-	me, err := h.svc.AgreeToTerms(c.Request().Context(), middleware.UserID(c), req.TermsVersion)
+	me, err := h.svc.AgreeToTerms(c.Request().Context(), middleware.UserID(c), req.TermsVersion, req.DisplayName)
 	if err != nil {
 		return err
 	}

@@ -62,6 +62,17 @@ func (f *fakeUsers) FindByID(_ context.Context, id string) (*user.User, error) {
 	return nil, nil
 }
 
+func (f *fakeUsers) FindByGoogleSub(_ context.Context, sub string) (*user.User, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, u := range f.byID {
+		if u.GoogleSub != nil && *u.GoogleSub == sub {
+			return clone(u), nil
+		}
+	}
+	return nil, nil
+}
+
 func (f *fakeUsers) Create(_ context.Context, u *user.User) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

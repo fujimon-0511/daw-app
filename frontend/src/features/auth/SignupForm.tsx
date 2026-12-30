@@ -7,16 +7,15 @@ import { Button } from "@/components/Button";
 import { termsOfService } from "@/features/legal";
 import { register } from "./authApi";
 import { AuthCard, FormMessage, GoogleButton, TermsLinks, TextField } from "./fields";
-import { type FormError, toFormError } from "./messages";
+import { type FormError, toFormError, validateDisplayName } from "./messages";
 
 const textBytes = (s: string) => new TextEncoder().encode(s).length;
 
 /** 画面で先に確かめる（Go でも同じ決まりで確かめる。14 の 6.1、11 の A-01） */
 function validate(displayName: string, email: string, password: string): FormError["fields"] {
   const fields: FormError["fields"] = {};
-  const name = displayName.trim();
-  if (!name) fields.displayName = "表示名を入力してください";
-  else if ([...name].length > 30) fields.displayName = "表示名は 30 文字までです";
+  const nameError = validateDisplayName(displayName);
+  if (nameError) fields.displayName = nameError;
   if (!email.trim()) fields.email = "メールアドレスを入力してください";
   else if (!email.includes("@")) fields.email = "メールアドレスの形が正しくありません";
   if ([...password].length < 8) fields.password = "パスワードは 8 文字以上にしてください";
@@ -62,7 +61,7 @@ export function SignupForm({ next }: { next?: string }) {
 
   return (
     <AuthCard title="新規登録">
-      <GoogleButton label="Google で登録" />
+      <GoogleButton label="Google で登録" next={next} />
       <form onSubmit={onSubmit} noValidate>
         <FormMessage message={error.message} />
         <TextField

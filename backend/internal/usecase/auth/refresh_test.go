@@ -189,7 +189,7 @@ func TestAgreeToTerms(t *testing.T) {
 	old := "0.9"
 	u := seedUser(t, e, func(u *user.User) { u.TermsVersion = &old })
 
-	me, err := e.svc.AgreeToTerms(context.Background(), u.ID, termsVersion)
+	me, err := e.svc.AgreeToTerms(context.Background(), u.ID, termsVersion, nil)
 
 	require.NoError(t, err)
 	assert.True(t, me.TermsAgreed)
@@ -205,7 +205,7 @@ func TestAgreeToTerms_VersionMismatch(t *testing.T) {
 	e := newEnv(t)
 	u := seedUser(t, e, nil)
 
-	_, err := e.svc.AgreeToTerms(context.Background(), u.ID, "0.9")
+	_, err := e.svc.AgreeToTerms(context.Background(), u.ID, "0.9", nil)
 
 	_ = assertAppErr(t, err, apperror.KindInvalid, user.CodeTermsVersionMismatch)
 	saved, _ := e.users.FindByID(context.Background(), u.ID)
@@ -216,7 +216,7 @@ func TestAgreeToTerms_VersionMismatch(t *testing.T) {
 func TestAgreeToTerms_UserGone(t *testing.T) {
 	e := newEnv(t)
 
-	_, err := e.svc.AgreeToTerms(context.Background(), "0193f6a2-0000-7000-8000-00000000dead", termsVersion)
+	_, err := e.svc.AgreeToTerms(context.Background(), "0193f6a2-0000-7000-8000-00000000dead", termsVersion, nil)
 
 	_ = assertAppErr(t, err, apperror.KindUnauthenticated, apperror.CodeUnauthenticated)
 }

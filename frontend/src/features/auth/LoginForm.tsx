@@ -8,16 +8,18 @@ import { Button } from "@/components/Button";
 import { useToast } from "@/components/Toast";
 import { login } from "./authApi";
 import { AuthCard, FormMessage, GoogleButton, TextField } from "./fields";
-import { type FormError, toFormError } from "./messages";
+import { type FormError, googleErrorMessage, toFormError } from "./messages";
 import { safeNext } from "./safeNext";
 
-export function LoginForm({ next, reset }: { next?: string; reset?: boolean }) {
+// Google ログインに失敗すると、error（コード）付きで戻ってくる（14 の 5.4）
+export function LoginForm({ next, reset, error: googleError }: { next?: string; reset?: boolean; error?: string }) {
   const router = useRouter();
   const toast = useToast();
   const notified = useRef(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<FormError>({ message: "", fields: {} });
+  const [googleMessage, setGoogleMessage] = useState(googleError ? googleErrorMessage(googleError) : "");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -29,6 +31,7 @@ export function LoginForm({ next, reset }: { next?: string; reset?: boolean }) {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
+    setGoogleMessage("");
     const fields: FormError["fields"] = {};
     if (!email.trim()) fields.email = "メールアドレスを入力してください";
     if (!password) fields.password = "パスワードを入力してください";
@@ -52,7 +55,8 @@ export function LoginForm({ next, reset }: { next?: string; reset?: boolean }) {
 
   return (
     <AuthCard title="ログイン">
-      <GoogleButton label="Google でログイン" />
+      <FormMessage message={googleMessage} />
+      <GoogleButton label="Google でログイン" next={next} />
       <form onSubmit={onSubmit} noValidate>
         <FormMessage message={error.message} />
         <TextField
@@ -80,7 +84,8 @@ export function LoginForm({ next, reset }: { next?: string; reset?: boolean }) {
           ログイン
         </Button>
       </form>
-      <p className="mt-4 text-sm">
+      <p className="mt-4 text-xs text-zinc-500">Google で登録した方は「Google でログイン」を押してください。</p>
+      <p className="mt-2 text-sm">
         はじめての方は{" "}
         <Link href={signupHref} className="underline">
           新規登録

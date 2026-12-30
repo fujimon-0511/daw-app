@@ -103,12 +103,17 @@ func (r *UserRepository) FindByID(ctx context.Context, id string) (*user.User, e
 	return r.findOne(r.db.conn(ctx).Where("id = ?", id))
 }
 
+// FindByGoogleSub は Google のアカウントの番号で探す。
+func (r *UserRepository) FindByGoogleSub(ctx context.Context, sub string) (*user.User, error) {
+	return r.findOne(r.db.conn(ctx).Where("google_sub = ?", sub))
+}
+
 // LockByEmail は行をロックして読む（SELECT ... FOR UPDATE）。トランザクションの中で呼ぶ。
 func (r *UserRepository) LockByEmail(ctx context.Context, email string) (*user.User, error) {
 	return r.findOne(r.db.conn(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Where("email = ?", email))
 }
 
-// Create はユーザーを作る。同じメールアドレスがあれば port.ErrDuplicate。
+// Create はユーザーを作る。同じメールアドレスか Google の番号があれば port.ErrDuplicate。
 func (r *UserRepository) Create(ctx context.Context, u *user.User) error {
 	row := userRow{
 		ID:              u.ID,

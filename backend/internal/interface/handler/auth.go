@@ -21,8 +21,11 @@ type AuthService interface {
 	Logout(ctx context.Context, accessToken string) error
 	Refresh(ctx context.Context, refreshToken string) (*auth.RefreshResult, error)
 	GetMe(ctx context.Context, userID string) (*auth.Me, error)
-	AgreeToTerms(ctx context.Context, userID, version string) (*auth.Me, error)
+	AgreeToTerms(ctx context.Context, userID, version string, displayName *string) (*auth.Me, error)
 	UpdateDisplayName(ctx context.Context, userID, displayName string) (*auth.Me, error)
+	// Google ログイン（A-05・A-06）
+	StartGoogle(ctx context.Context, next string) (*auth.GoogleStart, error)
+	CompleteGoogle(ctx context.Context, in auth.GoogleCallbackInput) (*auth.GoogleResult, error)
 	// メール確認・パスワード再設定（A-07〜A-10）
 	VerifyEmail(ctx context.Context, token string) (*auth.Result, error)
 	ResendVerification(ctx context.Context, userID string) (alreadyVerified bool, err error)

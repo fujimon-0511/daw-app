@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/mail"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -61,7 +62,22 @@ type Config struct {
 	MaxSongsPerUser int
 	// SMTP_*・MAIL_FROM：メール送信（14 の 9.1）
 	SMTP SMTP
+	// GOOGLE_*：Google ログイン（14 の 5章）。手元では入れなくてもよい（Google ログインが使えないだけ）
+	Google Google
+	// COOKIE_SIGNING_SECRET：Google ログインの途中の Cookie の署名の鍵（秘密。32 バイト以上。14 の 3.2）
+	CookieSigningSecret []byte
 }
+
+// Google は Google ログインの設定。
+type Google struct {
+	ClientID     string // GOOGLE_CLIENT_ID
+	ClientSecret string // GOOGLE_CLIENT_SECRET（秘密。ログやエラーに出さない）
+	// GOOGLE_ISSUER：偽の Google でテストするときだけ入れる（手元・CI だけ。空なら本物の Google）
+	Issuer string
+}
+
+// Enabled は、Google ログインを使えるか。
+func (g Google) Enabled() bool { return g.ClientID != "" }
 
 // SMTP はメール送信の設定（14 の 9.1・11章、16 の 4.1）。
 type SMTP struct {
@@ -160,6 +176,10 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 	cfg.SMTP = smtpCfg
 
+	if err := loadGoogle(getenv, isProduction, cfg); err != nil {
+		return nil, err
+	}
+
 	for _, e := range strings.Split(getenv("ADMIN_EMAILS"), ",") {
 		if e = strings.ToLower(strings.TrimSpace(e)); e != "" {
 			cfg.AdminEmails = append(cfg.AdminEmails, e)
@@ -217,6 +237,33 @@ func loadMaxSongs(getenv func(string) string) (int, error) {
 		return 0, fmt.Errorf("MAX_SONGS_PER_USER は 1〜%d の数にしてください", maxSongsLimit)
 	}
 	return n, nil
+}
+
+// loadGoogle は Google ログインの設定を読む。本番は必須。手元は ID と秘密の値の両方が空なら使わない。
+func loadGoogle(getenv func(string) string, isProduction bool, cfg *Config) error {
+	g := Google{ClientID: getenv("GOOGLE_CLIENT_ID"), ClientSecret: getenv("GOOGLE_CLIENT_SECRET"), Issuer: getenv("GOOGLE_ISSUER")}
+	secret := getenv("COOKIE_SIGNING_SECRET")
+	if isProduction && g.Issuer != "" {
+		return fmt.Errorf("本番では GOOGLE_ISSUER を入れないでください（テスト用）")
+	}
+	if !isProduction && g.ClientID == "" && g.ClientSecret == "" {
+		return nil
+	}
+	if g.ClientID == "" {
+		return fmt.Errorf("GOOGLE_CLIENT_ID を入れてください（Google ログイン。14 の 5.5）")
+	}
+	if g.ClientSecret == "" {
+		return fmt.Errorf("GOOGLE_CLIENT_SECRET を入れてください（Google ログイン。14 の 5.5）")
+	}
+	if len(secret) < minSecretBytes {
+		return fmt.Errorf("COOKIE_SIGNING_SECRET に %d バイト以上のランダムな値を入れてください（openssl rand -base64 32 など）", minSecretBytes)
+	}
+	if secret == string(cfg.JWTSigningKey) || slices.Contains(cfg.ProxySecrets, secret) {
+		return fmt.Errorf("COOKIE_SIGNING_SECRET は JWT_SIGNING_KEY・PROXY_SHARED_SECRET と別の値にしてください")
+	}
+	cfg.Google = g
+	cfg.CookieSigningSecret = []byte(secret)
+	return nil
 }
 
 // loadSMTP はメール送信の設定を読む。本番は SMTP_HOST・SMTP_USERNAME・SMTP_PASSWORD・MAIL_FROM が必須。
