@@ -1,4 +1,4 @@
-package testdb
+package testdsn
 
 import (
 	"testing"
@@ -7,7 +7,7 @@ import (
 )
 
 // 表を空にするテストが、間違って本番などの DB につながらないように、自分のパソコンの DB だけを許す（#96）
-func TestIsLocalDSN(t *testing.T) {
+func TestIsLocal(t *testing.T) {
 	for dsn, want := range map[string]bool{
 		"postgres://app:x@localhost:5432/daw_test?sslmode=disable": true,
 		"postgres://app:x@127.0.0.1:55432/daw_test":                true,
@@ -18,6 +18,6 @@ func TestIsLocalDSN(t *testing.T) {
 		"host=localhost dbname=daw":                                false,
 		"":                                                         false,
 	} {
-		assert.Equal(t, want, isLocalDSN(dsn), dsn)
+		assert.Equal(t, want, IsLocal(dsn), dsn)
 	}
 }
