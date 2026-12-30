@@ -94,7 +94,7 @@ describe("SignupForm", () => {
   });
 
   it.each([
-    ["EMAIL_TAKEN", 409, "登録済み"],
+    ["EMAIL_TAKEN", 409, "ログインするか、パスワードを再設定してください"],
     ["EMAIL_USES_GOOGLE", 409, "Google"],
     ["TERMS_VERSION_MISMATCH", 400, "読み込み直して"],
     ["RATE_LIMITED", 429, "少し時間をおいて"],

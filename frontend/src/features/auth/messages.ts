@@ -51,7 +51,7 @@ export function toFormError(err: unknown): FormError {
     case "RATE_LIMITED":
       return { message: "少し時間をおいてから、もう一度お試しください。", fields: {} };
     case "EMAIL_TAKEN":
-      return { message: "このメールアドレスは登録済みです。ログインしてください。", fields: {} };
+      return { message: "このメールアドレスは登録済みです。ログインするか、パスワードを再設定してください。", fields: {} };
     case "EMAIL_USES_GOOGLE":
       return {
         message: "このメールアドレスは Google で登録されています。Google でログインしてください。",
