@@ -87,13 +87,13 @@ type fakeMailer struct {
 	mu   sync.Mutex
 	sent []port.Mail
 	err  error // 入れると、Send がそのエラーを返す（送れなかったとき）
-	// 入れると、閉じるまで Send が止まる（遅い SMTP のまね）。Send を呼ぶ前に入れる
-	block chan struct{}
+	// 入れると、Send がその時間だけかかる（遅い SMTP のまね）
+	delay time.Duration
 }
 
 func (f *fakeMailer) Send(ctx context.Context, m port.Mail) error {
-	if f.block != nil {
-		<-f.block
+	if f.delay > 0 {
+		time.Sleep(f.delay)
 	}
 	if err := ctx.Err(); err != nil {
 		return err // 終わった ctx では送れない（本物の SMTP と同じ）
