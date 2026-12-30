@@ -181,7 +181,8 @@ func TestRefresh_ServerErrorKeepsCookies(t *testing.T) {
 	assert.Empty(t, rec.Result().Cookies())
 }
 
-func (f *fakeAuth) AgreeToTerms(_ context.Context, userID, version string) (*auth.Me, error) {
+func (f *fakeAuth) AgreeToTerms(_ context.Context, userID, version string, displayName *string) (*auth.Me, error) {
+	f.agreedName = displayName
 	f.meUserID = userID
 	f.agreedVersion = version
 	if f.err != nil {
