@@ -24,10 +24,10 @@ jobs:
     defaults:
       run:
         working-directory: backend
-    # DB を使うテスト（マイグレーションなど）のための PostgreSQL 17。手元の docker-compose.yml と同じ版にする
+    # DB を使うテスト（マイグレーションなど）のための PostgreSQL 18。手元の docker-compose.yml と同じ版にする
     services:
       postgres:
-        image: postgres:17.12-alpine3.25
+        image: postgres:18.7-alpine3.25
         env:
           POSTGRES_USER: app
           POSTGRES_DB: daw_test
@@ -149,7 +149,7 @@ jobs:
     # 本物の Go・DB を使う通しテスト（e2e/real-flow.spec.ts、#70）のための PostgreSQL。Go のジョブと同じ版
     services:
       postgres:
-        image: postgres:17.12-alpine3.25
+        image: postgres:18.7-alpine3.25
         env:
           POSTGRES_USER: app
           POSTGRES_DB: daw_e2e

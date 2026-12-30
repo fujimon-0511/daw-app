@@ -4,7 +4,7 @@
 
 services:
   db:
-    image: postgres:17.12-alpine3.25
+    image: postgres:18.7-alpine3.25
     environment:
       POSTGRES_USER: app
       POSTGRES_DB: daw
@@ -13,7 +13,9 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
-      - db-data:/var/lib/postgresql/data
+      # PostgreSQL 18 からデータは /var/lib/postgresql/18/docker に置かれるので、親のフォルダにボリュームを付ける。
+      # 17 のときのボリューム（db-data）とは別の名前にした（17 のデータは 18 では読めないため）
+      - db-data-pg18:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app -d daw"]
       interval: 5s
@@ -74,5 +76,5 @@ services:
       - backend
 
 volumes:
-  db-data:
+  db-data-pg18:
   frontend-node-modules:

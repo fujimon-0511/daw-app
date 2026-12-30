@@ -426,7 +426,7 @@ Neon の無料プランの容量は **1プロジェクトあたり 1GB**（2026-
 
 `backend/migrations/` に、golang-migrate の決まりの名前で置く（`番号_内容.up.sql` で作る、`.down.sql` で戻す）。S2 までに必要な T-01〜T-06 を最初のファイルで作り、T-07 は S3 で別のファイルとして足す。
 
-**実装（2026-12-29、#54）**：`backend/migrations/000001_init.{up,down}.sql` に下の SQL をそのまま置き、Go のプログラムに埋め込んだ。流し方は `go run ./cmd/migrate up`（全部戻すのは `down`。本番では断る）。手元は Go の起動のたびに自動で流れ、本番はデプロイの前に Actions から流す（16 の 6.1）。CI では毎回、postgres:17 で「流す → 全部戻す → もう一度流す」と制約（大文字のメール・ログイン方法の無いユーザー・規約の片方だけ・決められていない kind の拒否、`updated_at` の自動更新、退会で曲が消える）を確かめる（`internal/infrastructure/persistence/db_test.go`）。
+**実装（2026-12-29、#54）**：`backend/migrations/000001_init.{up,down}.sql` に下の SQL をそのまま置き、Go のプログラムに埋め込んだ。流し方は `go run ./cmd/migrate up`（全部戻すのは `down`。本番では断る）。手元は Go の起動のたびに自動で流れ、本番はデプロイの前に Actions から流す（16 の 6.1）。CI では毎回、postgres:18 で「流す → 全部戻す → もう一度流す」と制約（大文字のメール・ログイン方法の無いユーザー・規約の片方だけ・決められていない kind の拒否、`updated_at` の自動更新、退会で曲が消える）を確かめる（`internal/infrastructure/persistence/db_test.go`）。
 
 ```sql
 -- 000001_init.up.sql
@@ -545,6 +545,8 @@ DROP TABLE ai_usages;
 戻すときは新しい番号から順に戻す（000002 → 000001）。ai_usages が users を参照しているため、逆の順番では users を消せない。
 
 **動作確認（2026-12-11）**：上のSQLを Docker の PostgreSQL 17 で実行し、次を確かめた。テーブルの作成と削除、更新番号の加算、`updated_at` の自動更新、レート制限の回数の加算（1 → 2）、ログイン方法の無いユーザー・大文字を含むメールアドレス・決められていない kind の拒否、退会（ユーザー削除）で曲が消え、ai_usages は user_id が NULL になって残ること、000002 → 000001 の順に戻せること。
+
+**PostgreSQL 18 への変更（2026-12-30、#116）**：本番の Neon が 18 で作られたため、手元・CI も 18 にそろえた。上の確認は CI の Go のテスト（`db_test.go`）で 18 でも通ることを確かめている。
 2026-12-18：規約の 2 列を NULL を許す形に変えたあとも、同意前の Google の人（2 列とも NULL）を作れること、片方だけ NULL の行は拒否されることを確かめた。
 
 **GORM の注意**：Go の構造体には `gorm:"type:uuid;primaryKey"` などを付けるが、テーブルは上のSQLで作る。GORM の `DeletedAt`（論理削除の型）は使わない。

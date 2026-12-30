@@ -7,7 +7,7 @@
 | 段階 | 道具 | 置き場所 | 手元で流す | CI（ci.yml のジョブ） |
 |---|---|---|---|---|
 | Go の単体テスト | `testing`＋testify | 同じフォルダの `xxx_test.go` | `go test ./...` | Go（毎回） |
-| Go の DB を使うテスト | 同上（本物の PostgreSQL 17） | `internal/infrastructure/persistence` など | `TEST_DATABASE_URL` を入れたときだけ | Go（毎回。PostgreSQL を起動） |
+| Go の DB を使うテスト | 同上（本物の PostgreSQL 18） | `internal/infrastructure/persistence` など | `TEST_DATABASE_URL` を入れたときだけ | Go（毎回。PostgreSQL を起動） |
 | 画面の部品・ロジック | Vitest＋Testing Library | 部品と同じフォルダの `Xxx.test.tsx` | `npm test` | Next.js（毎回） |
 | 通しテスト（E2E） | Playwright（Chromium） | `frontend/e2e/*.spec.ts` | `npm run e2e` | E2E（毎回の PR。2026-12-19 決定） |
 

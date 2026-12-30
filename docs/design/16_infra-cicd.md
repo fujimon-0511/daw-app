@@ -33,8 +33,8 @@ MVP ＝ 最小限の機能で動く最初の版（Minimum Viable Product）。�
 
 | 環境 | 何に使う | 画面 | API | DB | メール |
 |---|---|---|---|---|---|
-| 手元（ローカル） | 開発、手での確認 | Docker の Next.js（`localhost:3000`） | Docker の Go（`localhost:8080`） | Docker の PostgreSQL 17 | Mailpit（`localhost:8025`） |
-| CI | 自動テスト | GitHub Actions の中で起動 | 同左 | Actions の中の PostgreSQL 17（毎回空から作る） | Mailpit |
+| 手元（ローカル） | 開発、手での確認 | Docker の Next.js（`localhost:3000`） | Docker の Go（`localhost:8080`） | Docker の PostgreSQL 18 | Mailpit（`localhost:8025`） |
+| CI | 自動テスト | GitHub Actions の中で起動 | 同左 | Actions の中の PostgreSQL 18（毎回空から作る） | Mailpit |
 | 本番 | 公開 | Vercel（`xxx.vercel.app`） | Cloud Run | Neon | Gmail の SMTP |
 
 - Mailpit：送ったメールを外に出さず画面で見られる道具
@@ -104,7 +104,7 @@ Vercel は PR ごとに試しの URL（プレビュー）を作れるが、**使
 | Vercel（Hobby プラン） | Functions の地域 `sin1`。Git 連携なし。`/api/*` を転送する Route Handler の最大実行時間は 60 秒（AI の応答を待つため。18 で見直す） |
 | Cloud Run | 地域 `asia-southeast1`。**最小 0 台・最大 2 台**。メモリ 512MiB・CPU 1。CPU は「リクエストの処理中だけ」（リクエスト課金）。タイムアウト 60 秒。誰でもアクセス可（合言葉で守る。4.2）。実行用のサービスアカウントは専用のものを作り、権限を付けない |
 | Artifact Registry | 地域 `asia-southeast1`。Go の Docker イメージを置く。**新しい 5 つだけ残す**（自動削除の設定） |
-| Neon（Free プラン） | 地域 `aws-ap-southeast-1`、PostgreSQL 17。ブランチ（DB のコピー）は本番の 1 本だけ |
+| Neon（Free プラン） | 地域 `aws-ap-southeast-1`、PostgreSQL 18。ブランチ（DB のコピー）は本番の 1 本だけ |
 | Cloud Logging（Cloud Run のログ） | 初期設定のまま |
 | GitHub Actions | 5章・6章 |
 | Gmail（アプリ専用アカウント） | 2 段階認証をオンにして、アプリパスワードを作る。`smtp.gmail.com`、ポート 587 |
@@ -295,10 +295,10 @@ flowchart TD
 
 | ジョブ | 行うこと | 失敗の扱い |
 |---|---|---|
-| Go | `go vet`、golangci-lint（書き方のチェック）、`go test -race`（単体テスト。PostgreSQL 17 を Actions の中で起動し、マイグレーションのテストも流す）、カバレッジ集計 | テスト・lint の失敗で止める |
+| Go | `go vet`、golangci-lint（書き方のチェック）、`go test -race`（単体テスト。PostgreSQL 18 を Actions の中で起動し、マイグレーションのテストも流す）、カバレッジ集計 | テスト・lint の失敗で止める |
 | Next.js | ESLint、TypeScript の型チェック、Vitest（部品のテスト）、カバレッジ集計、`next build` | 同上 |
 | OpenAPI | `openapi.yaml` から Go と TypeScript の型を作り直し、コミットされているものと同じか確かめる（00 の 8章） | 違えば止める（作り直し忘れを防ぐ） |
-| E2E | PostgreSQL 17 と Mailpit を Actions の中で起動 → マイグレーション → テストデータ（03 の 9章）→ Go と Next.js を起動 → Playwright（Chromium）で「ログイン → 打ち込み → 保存」などを通す（N-10） | 止める。失敗時は画面の写真と記録を Actions に残す |
+| E2E | PostgreSQL 18 と Mailpit を Actions の中で起動 → マイグレーション → テストデータ（03 の 9章）→ Go と Next.js を起動 → Playwright（Chromium）で「ログイン → 打ち込み → 保存」などを通す（N-10） | 止める。失敗時は画面の写真と記録を Actions に残す |
 | 脆弱性検査 | 6.3 | 6.3 |
 
 - E2E は #50 で作成した。今は Next.js だけを起動して `npm run e2e` を流す（Go・DB が要るテストを足すときに PostgreSQL などを起動する。17 の 2章）
@@ -397,7 +397,7 @@ Neon の Free プランは **5 分使われないと止まり、動いている�
 
 | サービス | イメージ・中身 | ポート |
 |---|---|---|
-| db | `postgres:17.12-alpine3.25` | 5432 |
+| db | `postgres:18.7-alpine3.25` | 5432 |
 | mailpit | Mailpit（送ったメールを受け止めて画面で見せる） | 1025（SMTP）、8025（画面） |
 | backend | Go（起動時にマイグレーションを流す） | 8080 |
 | frontend | Next.js（開発モード） | 3000 |
@@ -434,7 +434,7 @@ Neon の Free プランは **5 分使われないと止まり、動いている�
 
 - [ ] GitHub の公開リポジトリを作る。`.gitignore`、main のブランチ保護、Secret scanning・Push protection、Dependabot（5.1。**ここだけ S1 の初めに先に行う**）。Actions の Secrets・Variables（4.1）は S2
 - [ ] Google Cloud：プロジェクト作成、カード登録、予算アラート（月 500 円）、Cloud Run・Artifact Registry をシンガポールで用意、Workload Identity 連携、サービスアカウント 2 つ（デプロイ用・実行用）
-- [ ] Neon：プロジェクトをシンガポール（`aws-ap-southeast-1`）・PostgreSQL 17 で作成
+- [ ] Neon：プロジェクトをシンガポール（`aws-ap-southeast-1`）・PostgreSQL 18 で作成
 - [ ] Vercel：プロジェクト作成（Git 連携なし）、地域 `sin1`、環境変数
 - [ ] アプリ専用の Gmail：作成、2 段階認証、アプリパスワード
 - [ ] Google ログイン：本番用と手元用の OAuth クライアント、同意画面を本番に切り替え

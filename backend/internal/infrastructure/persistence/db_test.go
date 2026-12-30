@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// 本物の PostgreSQL を使うテスト。TEST_DATABASE_URL が無いときは飛ばす（CI では postgres:17 を起動して入れる）。
+// 本物の PostgreSQL を使うテスト。TEST_DATABASE_URL が無いときは飛ばす（CI では postgres:18 を起動して入れる）。
 // 手元で流すとき：docker compose up -d db のあと
 //
 //	TEST_DATABASE_URL='postgres://app:<パスワード>@localhost:5432/daw_test?sslmode=disable' go test ./internal/infrastructure/persistence/
