@@ -6,14 +6,17 @@ on:
   pull_request:
   push:
     branches: [main]
+  # deploy.yml から呼んで、デプロイの前に同じテストをする（16 の 6.1）
+  workflow_call:
 
 # 必要最小限の権限（コードを読むだけ）
 permissions:
   contents: read
 
 # 同じブランチで新しく push されたら、古い実行は止める
+# 呼び出し元の名前（github.workflow）を入れて、deploy.yml から呼んだ分と main への push の分が互いに止め合わないようにする
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
