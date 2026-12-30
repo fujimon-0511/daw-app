@@ -15,6 +15,8 @@ export function HeaderAuth() {
   const pathname = usePathname();
   const [state, setState] = useState<State>({ status: "pending" });
   const [menuOpen, setMenuOpen] = useState(false);
+  // スマホ幅の ≡ メニュー
+  const [navOpen, setNavOpen] = useState(false);
 
   // 画面を移るたびに確かめ直す（ログイン・ログアウトの直後に表示が合うように）
   useEffect(() => {
@@ -37,6 +39,7 @@ export function HeaderAuth() {
       // 失敗しても、画面はログアウトの形にしてトップへ移る
     }
     setMenuOpen(false);
+    setNavOpen(false);
     setState({ status: "out" });
     router.push("/");
   }
@@ -48,7 +51,8 @@ export function HeaderAuth() {
         ♪ 作曲支援アプリ
       </Link>
       {/* 学習（S-05）のリンクは、S-05 を作るときに足す */}
-      <nav aria-label="メイン" className="flex flex-1 items-center gap-4 pl-6 text-sm">
+      {/* 640px 以上：リンクを横に並べる。640px 未満は隠して ≡ メニューにまとめる（06 の 3.2） */}
+      <nav aria-label="メイン" className="hidden flex-1 items-center gap-4 pl-6 text-sm sm:flex">
         {state.status === "in" && (
           <>
             <Link href="/songs" className="underline-offset-2 hover:underline">
@@ -62,6 +66,35 @@ export function HeaderAuth() {
           </>
         )}
       </nav>
+      <div className="flex-1 sm:hidden" />
+      {state.status === "in" && (
+        <div className="relative mr-2 text-sm sm:hidden">
+          <button
+            type="button"
+            aria-label="メニュー"
+            aria-expanded={navOpen}
+            onClick={() => setNavOpen((o) => !o)}
+            className="rounded border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
+          >
+            ≡
+          </button>
+          {navOpen && (
+            <nav
+              aria-label="メニュー"
+              className="absolute right-0 z-10 mt-1 w-44 rounded border border-zinc-200 bg-white py-1 shadow"
+            >
+              <Link href="/songs" className="block px-3 py-2 hover:bg-zinc-100" onClick={() => setNavOpen(false)}>
+                マイページ
+              </Link>
+              {state.me.isAdmin && (
+                <Link href="/admin" className="block px-3 py-2 hover:bg-zinc-100" onClick={() => setNavOpen(false)}>
+                  管理者画面
+                </Link>
+              )}
+            </nav>
+          )}
+        </div>
+      )}
       {state.status === "pending" && (
         <div data-testid="header-auth-pending" className="h-8 w-40 rounded bg-zinc-200" aria-hidden />
       )}

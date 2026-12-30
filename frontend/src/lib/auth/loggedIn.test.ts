@@ -45,7 +45,7 @@ describe("isLoggedInOnServer（ログイン不要の画面でサーバーが確�
 
   it("Go が時間内に返事をしなければ、待たずに false", async () => {
     const slow = vi.fn(
-      (_url: string, init?: RequestInit) =>
+      (_url: unknown, init?: RequestInit) =>
         new Promise<Response>((_resolve, reject) => {
           init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
         }),

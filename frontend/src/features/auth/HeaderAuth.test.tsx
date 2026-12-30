@@ -87,7 +87,7 @@ describe("HeaderAuth のスマホ表示（640px 未満は ≡ メニュー。06 
     render(<HeaderAuth />);
     const toggle = await screen.findByRole("button", { name: "メニュー" });
     // 幅の広い画面では出さない（Tailwind の sm: で 640px 以上は隠す）
-    expect(toggle).toHaveClass("sm:hidden");
+    expect(toggle.parentElement).toHaveClass("sm:hidden");
     // 広い画面のリンクは 640px 未満で隠す
     expect(screen.getByRole("navigation", { name: "メイン" })).toHaveClass("hidden", "sm:flex");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
