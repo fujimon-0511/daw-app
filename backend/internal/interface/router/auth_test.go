@@ -45,6 +45,12 @@ type fakeAuth struct {
 	forgotIP        string
 	resetToken      string
 	resetPassword   string
+
+	// Google ログイン（#60）
+	googleNext   string
+	googleIn     auth.GoogleCallbackInput
+	googleResult *auth.GoogleResult
+	agreedName   *string
 }
 
 func (f *fakeAuth) Register(_ context.Context, in auth.RegisterInput) (*auth.Result, error) {

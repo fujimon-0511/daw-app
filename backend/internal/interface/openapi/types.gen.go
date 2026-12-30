@@ -106,6 +106,9 @@ type Me struct {
 
 	// TermsAgreed 今の版の利用規約に同意しているか（false なら S-13 へ）
 	TermsAgreed bool `json:"termsAgreed"`
+
+	// TermsAgreedBefore 前の版も含めて同意したことがあるか。false は Google で初めて来た人で、S-13 に表示名の欄を出す（14 の 2.2）
+	TermsAgreedBefore bool `json:"termsAgreedBefore"`
 }
 
 // MeLoginMethod defines model for Me.LoginMethod.
@@ -212,6 +215,9 @@ type SongSummary struct {
 
 // TermsAgreementRequest defines model for TermsAgreementRequest.
 type TermsAgreementRequest struct {
+	// DisplayName Google で初めて来た人が S-13 で直した表示名（1〜30 文字）。省くと変えない
+	DisplayName *string `json:"displayName,omitempty"`
+
 	// TermsVersion Example: 1.0
 	TermsVersion string `json:"termsVersion"`
 }
@@ -233,6 +239,19 @@ type SongId = openapi_types.UUID
 
 // Error defines model for Error.
 type Error = ErrorResponse
+
+// GoogleLoginCallbackParams defines parameters for GoogleLoginCallback.
+type GoogleLoginCallbackParams struct {
+	Code  *string `form:"code,omitempty" json:"code,omitempty"`
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+	Error *string `form:"error,omitempty" json:"error,omitempty"`
+}
+
+// StartGoogleLoginParams defines parameters for StartGoogleLogin.
+type StartGoogleLoginParams struct {
+	// Next ログインしたあとの戻り先（自分のサイトの中のパスだけ。使えなければ /songs）
+	Next *string `form:"next,omitempty" json:"next,omitempty"`
+}
 
 // VerifyEmailJSONRequestBody defines body for VerifyEmail for application/json ContentType.
 type VerifyEmailJSONRequestBody = EmailTokenRequest

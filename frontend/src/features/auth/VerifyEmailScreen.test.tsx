@@ -17,6 +17,7 @@ const me = {
   loginMethod: "password" as const,
   emailVerified: false,
   termsAgreed: true,
+  termsAgreedBefore: true,
   currentTermsVersion: "1.0",
   isAdmin: false,
   reauthValidUntil: null,

@@ -94,7 +94,7 @@ describe("SignupForm", () => {
   });
 
   it.each([
-    ["EMAIL_TAKEN", 409, "登録済み"],
+    ["EMAIL_TAKEN", 409, "ログインするか、パスワードを再設定してください"],
     ["EMAIL_USES_GOOGLE", 409, "Google"],
     ["TERMS_VERSION_MISMATCH", 400, "読み込み直して"],
     ["RATE_LIMITED", 429, "少し時間をおいて"],
@@ -119,9 +119,9 @@ describe("SignupForm", () => {
     expect(await screen.findByLabelText("メールアドレス")).toHaveAccessibleDescription(/メールアドレスの形/);
   });
 
-  it("Google ボタンは押せない。ログインへのリンクがある", () => {
+  it("「Google で登録」は A-05 への移動。ログインへのリンクがある", () => {
     render(<SignupForm />);
-    expect(screen.getByRole("button", { name: /Google/ })).toBeDisabled();
+    expect(screen.getByRole("link", { name: /Google で登録/ })).toHaveAttribute("href", "/api/v1/auth/google/start");
     expect(screen.getByRole("link", { name: "ログイン" })).toHaveAttribute("href", "/login");
   });
 });

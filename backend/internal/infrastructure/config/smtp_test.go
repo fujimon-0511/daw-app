@@ -58,7 +58,7 @@ func TestLoad_SMTPBadFrom(t *testing.T) {
 }
 
 func productionEnv() map[string]string {
-	env := requiredEnv()
+	env := googleEnv() // 本番は Google ログインの設定も要る（#60）
 	env["APP_ENV"] = "production"
 	env["APP_ORIGIN"] = "https://app.example.com"
 	env["TERMS_VERSION"] = "1.0"

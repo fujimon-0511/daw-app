@@ -3,7 +3,7 @@
 // 確かめている間は灰色の仮の箱を出す（ログイン・新規登録が一瞬見えてから消える、ちらつきを防ぐ）
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, type Me } from "@/lib/api/client";
 import { getMe, logout } from "./authApi";
 
@@ -17,6 +17,8 @@ export function HeaderAuth() {
   const [menuOpen, setMenuOpen] = useState(false);
   // スマホ幅の ≡ メニュー
   const [navOpen, setNavOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLDivElement>(null);
 
   // 画面を移るたびに確かめ直す（ログイン・ログアウトの直後に表示が合うように）
   useEffect(() => {
@@ -31,6 +33,35 @@ export function HeaderAuth() {
       cancelled = true;
     };
   }, [pathname]);
+
+  // メニューは、外側を押す・Escape・ブラウザの戻る（進む）で閉じる
+  const anyOpen = menuOpen || navOpen;
+  useEffect(() => {
+    if (!anyOpen) return;
+    const close = () => {
+      setMenuOpen(false);
+      setNavOpen(false);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const inside = [menuRef, navRef].some((r) => r.current?.contains(e.target as Node));
+      if (!inside) close();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // メニューの中にフォーカスがあるまま消すと、フォーカスの場所が分からなくなるので、開閉のボタンへ戻す
+      const opened = [menuRef, navRef].find((r) => r.current?.contains(document.activeElement));
+      opened?.current?.querySelector("button")?.focus();
+      close();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("popstate", close);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("popstate", close);
+    };
+  }, [anyOpen]);
 
   async function onLogout() {
     try {
@@ -68,12 +99,7 @@ export function HeaderAuth() {
       </nav>
       <div className="flex-1 sm:hidden" />
       {state.status === "in" && (
-        <div
-          className="relative mr-2 text-sm sm:hidden"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setNavOpen(false);
-          }}
-        >
+        <div ref={navRef} className="relative mr-2 text-sm sm:hidden">
           <button
             type="button"
             aria-label="メニュー"
@@ -119,7 +145,7 @@ export function HeaderAuth() {
         </div>
       )}
       {state.status === "in" && (
-        <div className="relative text-sm">
+        <div ref={menuRef} className="relative text-sm">
           <button
             type="button"
             aria-expanded={menuOpen}

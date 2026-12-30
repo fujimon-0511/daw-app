@@ -17,6 +17,7 @@ async function installFakeApi(page: Page, init: Partial<Fake> = {}): Promise<Fak
     loginMethod: "password",
     emailVerified: false,
     termsAgreed: fake.termsAgreed,
+    termsAgreedBefore: true,
     currentTermsVersion: "1.0",
     isAdmin: false,
     reauthValidUntil: null,

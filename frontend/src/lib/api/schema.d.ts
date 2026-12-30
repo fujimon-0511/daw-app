@@ -106,6 +106,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/google/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A-05 Google の画面へ移す（14 の 5章）
+         * @description 画面の移動で使う（fetch では呼ばない）。始められないときは /login?error=GOOGLE_AUTH_FAILED へ移す
+         */
+        get: operations["startGoogleLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A-06 Google から戻ってきたとき。ログインして、戻り先か S-13 へ移す（14 の 5章） */
+        get: operations["googleLoginCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/email/verify": {
         parameters: {
             query?: never;
@@ -334,6 +371,8 @@ export interface components {
             emailVerified: boolean;
             /** @description 今の版の利用規約に同意しているか（false なら S-13 へ） */
             termsAgreed: boolean;
+            /** @description 前の版も含めて同意したことがあるか。false は Google で初めて来た人で、S-13 に表示名の欄を出す（14 の 2.2） */
+            termsAgreedBefore: boolean;
             currentTermsVersion: string;
             isAdmin: boolean;
             /**
@@ -348,6 +387,8 @@ export interface components {
         TermsAgreementRequest: {
             /** @example 1.0 */
             termsVersion: string;
+            /** @description Google で初めて来た人が S-13 で直した表示名（1〜30 文字）。省くと変えない */
+            displayName?: string;
         };
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
@@ -603,6 +644,52 @@ export interface operations {
         responses: {
             /** @description ログアウトした（ログインしていなくても 204） */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startGoogleLogin: {
+        parameters: {
+            query?: {
+                /** @description ログインしたあとの戻り先（自分のサイトの中のパスだけ。使えなければ /songs） */
+                next?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Google の画面へ。途中の情報の Cookie（10 分）を設定する */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    googleLoginCallback: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description 成功：ログインの Cookie を設定し、戻り先か /terms/agree へ。
+             *     失敗：/login?error= へ（GOOGLE_AUTH_FAILED・GOOGLE_EMAIL_NOT_VERIFIED・EMAIL_USES_PASSWORD・RATE_LIMITED）
+             */
+            302: {
                 headers: {
                     [name: string]: unknown;
                 };

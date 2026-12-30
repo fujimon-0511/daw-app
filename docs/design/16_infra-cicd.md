@@ -145,6 +145,7 @@ Vercel は PR ごとに試しの URL（プレビュー）を作れるが、**使
 | `COOKIE_SIGNING_SECRET` | ○ | `__Host-oauth`・`__Host-reauth` の Cookie の署名（HMAC-SHA256）の鍵。`JWT_SIGNING_KEY` とは別の値（14 の 3.2） | 14 |
 | `GOOGLE_CLIENT_ID` | | Google ログインのクライアント ID | 14 |
 | `GOOGLE_CLIENT_SECRET` | ○ | 同・秘密の値 | 14 |
+| `GOOGLE_ISSUER` | | 偽の Google でテストするときだけ（手元・CI）。本番で入れると起動しない | 14 |
 | `SMTP_HOST` / `SMTP_PORT` | | 本番は `smtp.gmail.com` / `587`、手元は Mailpit | 16 |
 | `SMTP_USERNAME` | | アプリ専用 Gmail のアドレス | 16 |
 | `SMTP_PASSWORD` | ○ | Gmail のアプリパスワード | 16 |

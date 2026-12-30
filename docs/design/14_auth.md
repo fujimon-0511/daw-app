@@ -247,6 +247,15 @@ A-06 は画面へのリダイレクトなので、JSON ではなく **URL の `?
 | `EMAIL_USES_PASSWORD` | 2.3 |
 | `REAUTH_MISMATCH` | 本人確認（7章）で、別の Google アカウントでログインした（S-12 へ戻す） |
 
+**実装で決めたこと（2026-12-30、#60）**
+
+- `RATE_LIMITED` も `?error=` で返す。A-06 は、Google へ問い合わせる前に `login:ip`（13 の 7.1）を 1 回数える
+- 同じアドレスの、別の Google アカウントの人がいるとき（Google 側でアドレスが使い回されたなど。まれ）は `GOOGLE_AUTH_FAILED`。他人のアカウントには入れない
+- 戻り先（next）は、失敗してログイン画面へ戻るときも引き継ぐ
+- S-13 に表示名の欄を出すかは、A-12 の `termsAgreedBefore`（前の版も含めて同意したことがあるか）が false かで決める。A-15 に `displayName`（省略可）を足した
+- 今は `purpose=login` だけを作った。`reauth`・`__Host-reauth`・`REAUTH_MISMATCH` は、使う機能（退会、#143）と一緒に作る
+- 場所：`usecase/auth/google.go`・`next.go`、`infrastructure/auth/google.go`・`cookie_sealer.go`、`handler/google.go`。E2E は偽の Google（`frontend/e2e/fake-google.mjs`、`GOOGLE_ISSUER`）で通す
+
 ### 5.5 Google 側の設定（2026-12-18 決定）
 
 - Google Cloud の「OAuth 同意画面」を **本番（公開）** にする。テスト中のままだと、登録したテスト用の人しかログインできない
