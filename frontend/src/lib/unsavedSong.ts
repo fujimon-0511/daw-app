@@ -19,7 +19,7 @@ export function readBackup(songId: string): Backup | null {
     const raw = localStorage.getItem(keyOf(songId));
     if (raw === null) return null;
     const v = JSON.parse(raw) as Partial<Backup>;
-    if (typeof v !== "object" || v === null || v.data === undefined || !Number.isInteger(v.revision)) return null;
+    if (typeof v !== "object" || v === null || typeof v.data !== "object" || v.data === null || !Number.isInteger(v.revision)) return null;
     return { data: v.data, revision: v.revision as number };
   } catch {
     return null;

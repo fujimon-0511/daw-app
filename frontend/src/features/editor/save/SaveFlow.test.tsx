@@ -179,4 +179,24 @@ describe("ログインの期限切れ（D-06）と保存のトースト（#118�
     fireEvent.keyDown(window, { key: "s", ctrlKey: true });
     expect(await screen.findByRole("alert")).toHaveTextContent("保存できませんでした。もう一度試します");
   });
+
+  it("やり直しが続けて失敗しても、知らせは 1 つだけ", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const save = vi
+        .fn()
+        .mockRejectedValueOnce(new ApiError(500, "INTERNAL_ERROR"))
+        .mockRejectedValueOnce(new ApiError(500, "INTERNAL_ERROR"))
+        .mockResolvedValue({ revision: 2 });
+      setup({ save });
+      fireEvent.click(screen.getByRole("button", { name: "ベースを消音" }));
+      fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+      await screen.findByRole("alert");
+      await act(() => vi.advanceTimersByTimeAsync(5000)); // 1 回目のやり直し（また失敗）
+      expect(save).toHaveBeenCalledTimes(2);
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -48,6 +48,18 @@ function conflictRevisionOf(err: ApiError): number | null {
   return reason !== undefined && Number.isInteger(n) && n > 0 ? n : null;
 }
 
+/** サーバーがこの中身を受け付けない（送り直しても同じ）。ぶつかり・ログイン切れ・やり直せるものは除く */
+function isRejected(err: unknown): boolean {
+  return (
+    err instanceof ApiError &&
+    err.status >= 400 &&
+    err.status < 500 &&
+    !isRetryable(err.status) &&
+    err.code !== SONG_CONFLICT &&
+    err.code !== REFRESH_INVALID
+  );
+}
+
 /** やり直せば通るかもしれない HTTP の番号（サーバーの不調・混み合い） */
 function isRetryable(status: number): boolean {
   return status >= 500 || status === 408 || status === 429;
@@ -142,7 +154,8 @@ export function createSaveController<T>(opts: SaveControllerOptions<T>) {
           // 離れたあと：離れる直前に頼まれた分だけ、新しい番号で 1 回送る（状態の知らせ・やり直しはしない）
           state = { ...state, revision: res.revision };
           if (dirty && flushAfter) send();
-          else if (!dirty) opts.backup?.clear();
+          else if (dirty) writeBackup(); // 残りは送らないので、新しい番号で残し直す（開き直したときに 409 にならないように）
+          else opts.backup?.clear();
           return;
         }
         retryDelay = firstRetryDelay;
@@ -156,7 +169,9 @@ export function createSaveController<T>(opts: SaveControllerOptions<T>) {
       (err: unknown) => {
         inFlight = false;
         dirty = true; // 送れなかったので、まだ保存していない
-        writeBackup();
+        // サーバーが受け付けない中身（400）・無い曲（404）は、残しても開き直すたびに同じ失敗になるので残さない
+        if (isRejected(err)) opts.backup?.clear();
+        else writeBackup();
         if (disposed) return;
         if (err instanceof ApiError && err.code === REFRESH_INVALID) {
           clearTimer();
@@ -216,6 +231,7 @@ export function createSaveController<T>(opts: SaveControllerOptions<T>) {
       dirty = false;
       flushAfter = false;
       retryDelay = firstRetryDelay;
+      opts.backup?.clear(); // この画面の変更は捨てたので、残したものも消す
       set({ status: "saved", revision, conflictRevision: null });
     },
     /** 保存できていない変更があるか（閉じる前の確認に使う） */

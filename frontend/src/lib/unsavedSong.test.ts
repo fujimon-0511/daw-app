@@ -20,6 +20,8 @@ describe("曲データの退避", () => {
     expect(readBackup(id)).toBeNull();
     localStorage.setItem(`daw:unsaved:${id}`, JSON.stringify({ data: 1 }));
     expect(readBackup(id)).toBeNull();
+    localStorage.setItem(`daw:unsaved:${id}`, JSON.stringify({ data: "x", revision: 1 }));
+    expect(readBackup(id)).toBeNull();
   });
 
   it("ブラウザに書けない（容量いっぱいなど）ときも落ちない", () => {

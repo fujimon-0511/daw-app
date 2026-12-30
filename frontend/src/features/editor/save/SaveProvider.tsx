@@ -62,15 +62,19 @@ function ActiveSaveProvider({ persistence, children }: { persistence: SongPersis
   /** 保存ボタン・Ctrl+S で頼まれた保存を待っている（できたら「保存しました」と知らせる） */
   const manual = useRef(false);
   const prevStatus = useRef<SaveStatus>(state.status);
+  /** やり直し待ちの失敗をもう知らせた（やり直すたびに知らせない。保存できたら戻す） */
+  const failureShown = useRef(false);
 
   useEffect(() => {
     const prev = prevStatus.current;
     prevStatus.current = state.status;
     if (prev === state.status) return;
-    if (state.status === "saved" && manual.current) {
+    if (state.status === "saved") {
+      failureShown.current = false;
+      if (manual.current) toast("保存しました");
       manual.current = false;
-      toast("保存しました");
-    } else if ((state.status === "error" || state.status === "offline") && prev !== "error" && prev !== "offline") {
+    } else if ((state.status === "error" || state.status === "offline") && !failureShown.current) {
+      failureShown.current = true;
       toast("保存できませんでした。もう一度試します", "error");
     } else if (state.status === "failed") {
       manual.current = false;
@@ -78,8 +82,10 @@ function ActiveSaveProvider({ persistence, children }: { persistence: SongPersis
     }
   }, [state.status, toast]);
 
-  const saveNow = () => {
-    manual.current = controller.hasUnsavedChanges();
+  /** 保存ボタン・Ctrl+S：送れる状態のときだけ「保存しました」を待つ（D-05・D-06 の間は送らない） */
+  const requestSave = () => {
+    const { status } = controller.getState();
+    manual.current = controller.hasUnsavedChanges() && status !== "conflict" && status !== "expired";
     controller.saveNow();
   };
 
@@ -93,7 +99,8 @@ function ActiveSaveProvider({ persistence, children }: { persistence: SongPersis
     const onKey = (e: KeyboardEvent) => {
       if (!isSaveShortcut(e, isMac)) return;
       e.preventDefault(); // ブラウザの「ページを保存」を出さない
-      manual.current = controller.hasUnsavedChanges();
+      const { status } = controller.getState();
+      manual.current = controller.hasUnsavedChanges() && status !== "conflict" && status !== "expired";
       controller.saveNow();
     };
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -128,7 +135,7 @@ function ActiveSaveProvider({ persistence, children }: { persistence: SongPersis
   };
 
   return (
-    <SaveContext.Provider value={{ state, saveNow }}>
+    <SaveContext.Provider value={{ state, saveNow: requestSave }}>
       {children}
       {state.status === "conflict" && (
         <ConflictDialog

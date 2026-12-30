@@ -336,4 +336,37 @@ describe("ログインの期限切れと、ブラウザへの退避（D-06、#11
     await vi.advanceTimersByTimeAsync(3000);
     expect(f.calls[0]).toEqual({ data: "restored", revision: 1 });
   });
+
+  it("D-05「最新の内容を読み込む」で変更を捨てたら、残したものも消す", async () => {
+    const { f, c, backup } = withBackup();
+    c.change("a");
+    c.saveNow();
+    f.pending[0].reject(conflict(5));
+    await vi.advanceTimersByTimeAsync(0);
+    c.reset(5);
+    expect(backup.clear).toHaveBeenCalled();
+  });
+
+  it("離れたあとに保存できても残りがあれば、新しい番号で残し直す", async () => {
+    const { f, c, backup } = withBackup();
+    c.change("a");
+    c.saveNow();
+    c.change("ab"); // 送らずに離れる（saveNow しない）
+    c.dispose();
+    f.pending[0].resolve(2);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(backup.write).toHaveBeenLastCalledWith("ab", 2);
+    expect(backup.clear).not.toHaveBeenCalled();
+  });
+
+  it("サーバーが受け付けない中身（400）は残さない（開き直すたびに同じ失敗になるため）", async () => {
+    const { f, c, backup } = withBackup();
+    c.change("a");
+    c.saveNow();
+    f.pending[0].reject(new ApiError(400, "VALIDATION_ERROR"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(c.getState().status).toBe("failed");
+    expect(backup.write).not.toHaveBeenCalled();
+    expect(backup.clear).toHaveBeenCalled();
+  });
 });
