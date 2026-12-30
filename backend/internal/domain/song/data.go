@@ -15,7 +15,7 @@ import (
 //
 // 形の正解は shared/song.schema.json、音域・ドラムの音は shared/music-codes.json。
 // Go からは読み込めない場所（backend の外）にあるので、同じ値をここに書き、
-// data_test.go が music-codes.json と食い違っていないか確かめる。
+// data_test.go（music-codes.json）と schema_sync_test.go（song.schema.json）が食い違っていないか確かめる。
 
 const (
 	// MaxDataBytes は V-08：JSON 全体の大きさ
