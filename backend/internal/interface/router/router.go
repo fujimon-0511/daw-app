@@ -57,6 +57,11 @@ func New(logger *slog.Logger, deps Deps) *echo.Echo {
 	v1.POST("/auth/login", authH.Login)
 	v1.POST("/auth/refresh", authH.Refresh)
 	v1.POST("/auth/logout", authH.Logout)
+	v1.GET("/auth/google/start", authH.StartGoogle)
+	v1.GET("/auth/google/callback", authH.GoogleCallback)
+	v1.POST("/auth/email/verify", authH.VerifyEmail)
+	v1.POST("/auth/password/forgot", authH.ForgotPassword)
+	v1.POST("/auth/password/reset", authH.ResetPassword)
 
 	// ここから下はログインが要る API（14 の 8.1）。ルートごとに RequireLogin を付ける
 	// （空のグループに付けると、無い URL まで 401 になり 404 を返せないため）
@@ -64,6 +69,7 @@ func New(logger *slog.Logger, deps Deps) *echo.Echo {
 	v1.GET("/me", authH.GetMe, requireLogin)
 	v1.PATCH("/me", authH.UpdateMe, requireLogin)
 	v1.POST("/me/terms-agreement", authH.AgreeToTerms, requireLogin)
+	v1.POST("/auth/email/verify/resend", authH.ResendVerification, requireLogin)
 
 	// 曲（A-19〜A-24）。持ち主の確認は usecase（14 の 8.2）
 	songH := handler.NewSongs(deps.Songs)

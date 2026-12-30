@@ -247,6 +247,15 @@ A-06 は画面へのリダイレクトなので、JSON ではなく **URL の `?
 | `EMAIL_USES_PASSWORD` | 2.3 |
 | `REAUTH_MISMATCH` | 本人確認（7章）で、別の Google アカウントでログインした（S-12 へ戻す） |
 
+**実装で決めたこと（2026-12-30、#60）**
+
+- `RATE_LIMITED` も `?error=` で返す。A-06 は、Google へ問い合わせる前に `login:ip`（13 の 7.1）を 1 回数える
+- 同じアドレスの、別の Google アカウントの人がいるとき（Google 側でアドレスが使い回されたなど。まれ）は `GOOGLE_AUTH_FAILED`。他人のアカウントには入れない
+- 戻り先（next）は、失敗してログイン画面へ戻るときも引き継ぐ
+- S-13 に表示名の欄を出すかは、A-12 の `termsAgreedBefore`（前の版も含めて同意したことがあるか）が false かで決める。A-15 に `displayName`（省略可）を足した
+- 今は `purpose=login` だけを作った。`reauth`・`__Host-reauth`・`REAUTH_MISMATCH` は、使う機能（退会、#143）と一緒に作る
+- 場所：`usecase/auth/google.go`・`next.go`、`infrastructure/auth/google.go`・`cookie_sealer.go`、`handler/google.go`。E2E は偽の Google（`frontend/e2e/fake-google.mjs`、`GOOGLE_ISSUER`）で通す
+
 ### 5.5 Google 側の設定（2026-12-18 決定）
 
 - Google Cloud の「OAuth 同意画面」を **本番（公開）** にする。テスト中のままだと、登録したテスト用の人しかログインできない
@@ -278,7 +287,7 @@ Google の人には欄を出さない。API を直接呼ばれたら 400 `PASSWO
 
 | 手順 | 内容 |
 |---|---|
-| ① 申込み（A-09） | メールアドレスを送る。**登録されていてもいなくても同じ 202「送りました」を返す**（05 の 4.2）。メールの人なら再設定メール（期限 1 時間）、Google の人なら 2.3 の案内メールを送り、どちらでもなければ何もしない。回数の上限を超えたときも 202 を返し、送らない |
+| ① 申込み（A-09） | メールアドレスを送る。**登録されていてもいなくても同じ 202「送りました」を返す**（05 の 4.2）。メールの人なら再設定メール（期限 1 時間）、Google の人なら 2.3 の案内メールを送り、どちらでもなければ何もしない。回数の上限を超えたときも 202 を返し、送らない。**登録の有無で返事の速さが変わらないよう**、回数を数えたら 202 を返し、ユーザーを探す・トークンを作る・送るは裏で動かす（#61） |
 | ② リンクを開く | `{APP_ORIGIN}/password/reset?token=...`。S-10 が開く。トークンは 4.3 と同じく本文で送る |
 | ③ 設定（A-10） | トークンと新しいパスワードを送る。正しければハッシュを書き換え、トークンを使用済みにし、**すべての端末をログアウト**（3.4）、`email_verified_at` が NULL なら今の時刻を入れる（4.5）、「パスワードが変更されました」メールを送る → S-06（TR-19） |
 | 期限切れ・使用済み | 400 `EMAIL_TOKEN_INVALID` → S-10 に「もう一度申し込む」（TR-20） |
@@ -397,7 +406,7 @@ flowchart TD
 | パスワード | Gmail のふだんのパスワードではなく **アプリパスワード**（外部のアプリ用に Google が発行する 16 文字のパスワード）を使う。アプリパスワードを作るには、その Gmail で **2 段階認証を有効にする** 必要がある |
 | 秘密情報 | アプリパスワードは環境変数 `SMTP_PASSWORD`（N-04。置き場所は 16） |
 | 1 日の送信の上限 | Google の公式ヘルプ「Gmail の送信上限」では、個人の Gmail は **1 日 500 通まで**（2026-12-18 に確認）。SMTP で外のアプリから送るときに同じ上限かは公式の記載が見つからないため **要確認**。300 人規模（03 の 7章）なら 1 日数十通の見込みで足りる |
-| 送るタイミング | API の処理の中で送る（待ち時間の上限 10 秒）。Cloud Run は返事を返した後の処理が止まることがあるため、裏で送る作りにはしない |
+| 送るタイミング | API の処理の中で送る（待ち時間の上限 10 秒）。Cloud Run は返事を返した後の処理が止まることがあるため、裏で送る作りにはしない。**例外は A-09**（登録の有無を返事の速さで知られないよう、裏で送る。6.3）。本番で止まらないようにする方法は #148 で決める |
 | 送れなかったとき | WARN のログを出し、API は成功として返す（4.1・6.3）。利用者は再送できる |
 
 - Cloud Run から外へのメール送信は、25 番は使えないが 587 番は使える
@@ -478,6 +487,9 @@ flowchart TD
 | JWT（HS256）・bcrypt（強さ 12、アカウントが無いときのダミー計算） | `backend/internal/infrastructure/auth` |
 | Cookie の名前と付け方（3.2） | `backend/internal/interface/handler/cookie.go` |
 | トークンの更新・使い回しの検知・自分の情報（3.3・3.5） | `usecase/auth/refresh.go`、`interface/handler/me.go` |
+| メール確認・再送・パスワード再設定（4.1・4.3・4.4・6.3、A-07〜A-10）とメールの文章（9.2） | `usecase/auth/email.go`・`mails.go`、`interface/handler/email.go`、`infrastructure/persistence/email_token_repository.go` |
+| メール送信（9.1。net/smtp、STARTTLS、本番は暗号化必須） | `backend/internal/infrastructure/mail/smtp.go`（設定は `infrastructure/config` の `SMTP`） |
+| S-08〜S-10 の画面 | `frontend/src/features/auth/VerifyEmailScreen.tsx`・`ForgotPasswordForm.tsx`・`ResetPasswordForm.tsx`（リファラーを送らない設定は各 `page.tsx` と `next.config.ts`） |
 | アクセストークンの確認・ログインが要る API の守り | `interface/middleware/authenticate.go` |
 | 画面の API 呼び出し（401 なら 1 回だけ更新してやり直す） | `frontend/src/lib/api/client.ts`（型は `npm run api:types` で作る `schema.d.ts`） |
 | ログインが要るページの守り（未ログインは `/login?next=`、規約未同意は `/terms/agree?next=`） | `frontend/src/lib/guards/RequireLogin.tsx`、`src/app/(app)/layout.tsx` |

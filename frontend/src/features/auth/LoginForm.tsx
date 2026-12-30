@@ -1,24 +1,37 @@
 "use client";
 // S-06 ログイン（06 の 8.1）。ログインできたら戻り先（next。同じサイトの中だけ）かマイページへ「置き換え」で移る（05 の 3.1）
+// パスワードの再設定（S-10）のあとは reset で開き、新しいパスワードでログインするようお知らせを出す（05 の 4.2）
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
+import { useToast } from "@/components/Toast";
 import { login } from "./authApi";
 import { AuthCard, FormMessage, GoogleButton, TextField } from "./fields";
-import { type FormError, toFormError } from "./messages";
+import { type FormError, googleErrorMessage, toFormError } from "./messages";
 import { safeNext } from "./safeNext";
 
-export function LoginForm({ next }: { next?: string }) {
+// Google ログインに失敗すると、error（コード）付きで戻ってくる（14 の 5.4）
+export function LoginForm({ next, reset, error: googleError }: { next?: string; reset?: boolean; error?: string }) {
   const router = useRouter();
+  const toast = useToast();
+  const notified = useRef(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<FormError>({ message: "", fields: {} });
+  const [googleMessage, setGoogleMessage] = useState(googleError ? googleErrorMessage(googleError) : "");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!reset || notified.current) return;
+    notified.current = true;
+    toast("すべての端末からログアウトしました。新しいパスワードでログインしてください。");
+  }, [reset, toast]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
+    setGoogleMessage("");
     const fields: FormError["fields"] = {};
     if (!email.trim()) fields.email = "メールアドレスを入力してください";
     if (!password) fields.password = "パスワードを入力してください";
@@ -42,7 +55,8 @@ export function LoginForm({ next }: { next?: string }) {
 
   return (
     <AuthCard title="ログイン">
-      <GoogleButton label="Google でログイン" />
+      <FormMessage message={googleMessage} />
+      <GoogleButton label="Google でログイン" next={next} />
       <form onSubmit={onSubmit} noValidate>
         <FormMessage message={error.message} />
         <TextField
@@ -61,12 +75,17 @@ export function LoginForm({ next }: { next?: string }) {
           error={error.fields.password}
           autoComplete="current-password"
         />
-        {/* パスワードを忘れたとき（S-09）は #61 で作る */}
+        <p className="-mt-1 mb-3 text-right text-sm">
+          <Link href="/password/forgot" className="underline">
+            パスワードを忘れた
+          </Link>
+        </p>
         <Button type="submit" disabled={busy} className="w-full">
           ログイン
         </Button>
       </form>
-      <p className="mt-4 text-sm">
+      <p className="mt-4 text-xs text-zinc-500">Google で登録した方は「Google でログイン」を押してください。</p>
+      <p className="mt-2 text-sm">
         はじめての方は{" "}
         <Link href={signupHref} className="underline">
           新規登録

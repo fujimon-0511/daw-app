@@ -2,6 +2,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "@/components/Toast";
 import { ApiError } from "@/lib/api/client";
 import { LoginForm } from "./LoginForm";
 import * as authApi from "./authApi";
@@ -88,9 +89,24 @@ describe("LoginForm", () => {
     expect(screen.getByRole("button", { name: "ログイン" })).toBeDisabled();
   });
 
-  it("Google ボタンは押せない（#60 で作る）。新規登録へのリンクに next を引き継ぐ", () => {
+  it.each([
+    ["GOOGLE_AUTH_FAILED", /Google でのログインができませんでした/],
+    ["GOOGLE_EMAIL_NOT_VERIFIED", /確認が済んでいません/],
+    ["EMAIL_USES_PASSWORD", /メールとパスワードでログインしてください/],
+    ["RATE_LIMITED", /少し時間をおいて/],
+    ["<script>", /Google でのログインができませんでした/],
+  ])("Google ログインの失敗（%s）の理由を出す", (code, text) => {
+    render(<LoginForm error={code} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(text);
+    expect(screen.queryByText(/script/)).not.toBeInTheDocument();
+  });
+
+  it("Google でログインは A-05 への移動。戻り先を引き継ぐ。新規登録へのリンクにも引き継ぐ", () => {
     render(<LoginForm next="/songs/abc" />);
-    expect(screen.getByRole("button", { name: /Google/ })).toBeDisabled();
+    expect(screen.getByRole("link", { name: /Google でログイン/ })).toHaveAttribute(
+      "href",
+      "/api/v1/auth/google/start?next=%2Fsongs%2Fabc",
+    );
     expect(screen.getByRole("link", { name: "新規登録" })).toHaveAttribute("href", "/signup?next=%2Fsongs%2Fabc");
   });
 
@@ -100,5 +116,19 @@ describe("LoginForm", () => {
     expect(input).toHaveAttribute("type", "password");
     await userEvent.click(screen.getByRole("button", { name: "パスワードを表示する" }));
     expect(input).toHaveAttribute("type", "text");
+  });
+
+  it("「パスワードを忘れた」から再設定の申込み（S-09）へ移れる", () => {
+    render(<LoginForm />);
+    expect(screen.getByRole("link", { name: "パスワードを忘れた" })).toHaveAttribute("href", "/password/forgot");
+  });
+
+  it("再設定のあと（reset）は、新しいパスワードでログインするようお知らせを出す", async () => {
+    render(
+      <ToastProvider>
+        <LoginForm reset />
+      </ToastProvider>,
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent("新しいパスワードでログインしてください");
   });
 });

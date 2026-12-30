@@ -16,7 +16,9 @@ test("新規登録して曲を作り、テンポを変えて保存すると、�
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "登録する" }).click();
 
-  // マイページ（曲はまだ無い）→ 曲を作る
+  // 確認メールの画面（S-08。#61）→ 確認は後回しにして、マイページ（曲はまだ無い）→ 曲を作る
+  await expect(page).toHaveURL(/\/verify-email$/);
+  await page.getByRole("link", { name: "先に曲を作り始める" }).click();
   await expect(page).toHaveURL(/\/songs$/);
   await expect(page.getByText("まだ曲がありません")).toBeVisible();
   await page.getByRole("button", { name: "＋ 最初の曲を作る" }).click();

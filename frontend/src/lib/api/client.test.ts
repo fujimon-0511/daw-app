@@ -152,4 +152,11 @@ describe("api.request", () => {
     const f = fakeFetch({ "/api/v1/auth/logout": [() => new Response(null, { status: 204 })] });
     await expect(createApiClient(f.impl).request("/auth/logout", { method: "POST" })).resolves.toBeUndefined();
   });
+
+  it("本文の無い 202（A-09）も中身なしで成功", async () => {
+    const f = fakeFetch({ "/api/v1/auth/password/forgot": [() => new Response(null, { status: 202 })] });
+    await expect(
+      createApiClient(f.impl).request("/auth/password/forgot", { method: "POST", body: { email: "a@example.com" } }),
+    ).resolves.toBeUndefined();
+  });
 });

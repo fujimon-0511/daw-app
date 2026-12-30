@@ -28,34 +28,45 @@ type env struct {
 	hasher  *fakeHasher
 	limiter *fakeLimiter
 	clock   *fakeClock
+	// メール確認・再設定（#61）
+	emailTokens *fakeEmailTokens
+	mailer      *fakeMailer
 }
+
+// testAppOrigin は、メールのリンクの頭（APP_ORIGIN）。
+const testAppOrigin = "http://localhost:3000"
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	e := &env{
-		users:   newFakeUsers(),
-		tokens:  newFakeTokens(),
-		tx:      &fakeTx{},
-		hasher:  &fakeHasher{},
-		limiter: newFakeLimiter(),
-		clock:   &fakeClock{t: time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)},
+		users:       newFakeUsers(),
+		tokens:      newFakeTokens(),
+		tx:          &fakeTx{},
+		hasher:      &fakeHasher{},
+		limiter:     newFakeLimiter(),
+		clock:       &fakeClock{t: time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)},
+		emailTokens: newFakeEmailTokens(),
+		mailer:      &fakeMailer{},
 	}
 	seq := 0
 	e.svc = NewService(Deps{
-		Users:   e.users,
-		Tokens:  e.tokens,
-		Tx:      e.tx,
-		Hasher:  e.hasher,
-		Issuer:  fakeIssuer{},
-		Limiter: e.limiter,
-		Now:     e.clock.Now,
+		Users:       e.users,
+		Tokens:      e.tokens,
+		EmailTokens: e.emailTokens,
+		Mailer:      e.mailer,
+		Tx:          e.tx,
+		Hasher:      e.hasher,
+		Issuer:      fakeIssuer{},
+		Limiter:     e.limiter,
+		Now:         e.clock.Now,
 		NewID: func() string {
 			seq++
 			return fmt.Sprintf("0193f6a2-0000-7000-8000-%012d", seq)
 		},
 	}, Config{
 		TermsVersion: termsVersion,
-		Limits:       Limits{LoginIPPerMin: 10, LoginEmailPer15Min: 5, RegisterIPPerHour: 5},
+		AppOrigin:    testAppOrigin,
+		Limits:       Limits{LoginIPPerMin: 10, LoginEmailPer15Min: 5, RegisterIPPerHour: 5, MailPerHour: 3, MailIPPerHour: 10},
 	})
 	return e
 }

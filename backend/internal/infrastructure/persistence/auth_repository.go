@@ -103,12 +103,17 @@ func (r *UserRepository) FindByID(ctx context.Context, id string) (*user.User, e
 	return r.findOne(r.db.conn(ctx).Where("id = ?", id))
 }
 
+// FindByGoogleSub は Google のアカウントの番号で探す。
+func (r *UserRepository) FindByGoogleSub(ctx context.Context, sub string) (*user.User, error) {
+	return r.findOne(r.db.conn(ctx).Where("google_sub = ?", sub))
+}
+
 // LockByEmail は行をロックして読む（SELECT ... FOR UPDATE）。トランザクションの中で呼ぶ。
 func (r *UserRepository) LockByEmail(ctx context.Context, email string) (*user.User, error) {
 	return r.findOne(r.db.conn(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Where("email = ?", email))
 }
 
-// Create はユーザーを作る。同じメールアドレスがあれば port.ErrDuplicate。
+// Create はユーザーを作る。同じメールアドレスか Google の番号があれば port.ErrDuplicate。
 func (r *UserRepository) Create(ctx context.Context, u *user.User) error {
 	row := userRow{
 		ID:              u.ID,
@@ -162,6 +167,31 @@ func (r *UserRepository) UpdateTermsAgreement(ctx context.Context, id, version s
 	}
 	if res.RowsAffected == 0 {
 		return fmt.Errorf("規約への同意の記録: ユーザーが見つからない")
+	}
+	return nil
+}
+
+// MarkEmailVerified は、まだ確認していなければ確認した日時を入れる（確認済みなら変えない）。
+func (r *UserRepository) MarkEmailVerified(ctx context.Context, id string, at time.Time) error {
+	res := r.db.conn(ctx).Model(&userRow{}).Where("id = ?", id).
+		Update("email_verified_at", gorm.Expr("COALESCE(email_verified_at, ?)", at))
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("確認済みにする: ユーザーが見つからない")
+	}
+	return nil
+}
+
+// UpdatePasswordHash はパスワードのハッシュを書き換える（A-10）。
+func (r *UserRepository) UpdatePasswordHash(ctx context.Context, id, hash string) error {
+	res := r.db.conn(ctx).Model(&userRow{}).Where("id = ?", id).Update("password_hash", hash)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("パスワードの書き換え: ユーザーが見つからない")
 	}
 	return nil
 }
@@ -229,4 +259,9 @@ func (r *RefreshTokenRepository) DeleteFamily(ctx context.Context, userID, famil
 // DeleteExpired は、その人の期限切れの行を消す。
 func (r *RefreshTokenRepository) DeleteExpired(ctx context.Context, userID string, now time.Time) error {
 	return r.db.conn(ctx).Where("user_id = ? AND expires_at <= ?", userID, now).Delete(&refreshTokenRow{}).Error
+}
+
+// DeleteAllForUser は、その人の行をすべて消す（パスワードの再設定。14 の 3.4）。
+func (r *RefreshTokenRepository) DeleteAllForUser(ctx context.Context, userID string) error {
+	return r.db.conn(ctx).Where("user_id = ?", userID).Delete(&refreshTokenRow{}).Error
 }

@@ -65,6 +65,15 @@ func TestLoad_Values(t *testing.T) {
 	env["PROXY_SHARED_SECRET_PREVIOUS"] = "old-proxy-secret-0123456789abcdef"
 	env["TERMS_VERSION"] = "2.0"
 	env["ADMIN_EMAILS"] = " Admin@Example.com , ,second@example.com"
+	// 本番はメール送信の設定も要る（#61）
+	env["SMTP_HOST"] = "smtp.example.com"
+	env["SMTP_USERNAME"] = "app@example.com"
+	env["SMTP_PASSWORD"] = "test-app-password"
+	env["MAIL_FROM"] = "app@example.com"
+	// 本番は Google ログインの設定も要る（#60）
+	env["COOKIE_SIGNING_SECRET"] = testCookieSecret
+	env["GOOGLE_CLIENT_ID"] = "test-client"
+	env["GOOGLE_CLIENT_SECRET"] = "test-client-secret"
 	cfg, err := Load(fakeEnv(env))
 
 	require.NoError(t, err)
@@ -134,6 +143,7 @@ func TestLoad_RateLimits(t *testing.T) {
 		LoginEmailPer15Min: 5,
 		RegisterIPPerHour:  5,
 		MailPerHour:        3,
+		MailIPPerHour:      10,
 		ReauthPer15Min:     5,
 		GeneralPerMin:      120,
 	}, cfg.RateLimits)

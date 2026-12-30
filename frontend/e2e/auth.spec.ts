@@ -17,6 +17,7 @@ async function installFakeApi(page: Page, init: Partial<Fake> = {}): Promise<Fak
     loginMethod: "password",
     emailVerified: false,
     termsAgreed: fake.termsAgreed,
+    termsAgreedBefore: true,
     currentTermsVersion: "1.0",
     isAdmin: false,
     reauthValidUntil: null,
@@ -71,6 +72,10 @@ test("新規登録 → ログアウト → 間違えたパスワード → ロ�
   await page.getByRole("checkbox").check();
   await submit.click();
 
+  // 確認メールの画面（S-08。#61）→「先に曲を作り始める」でマイページへ
+  await expect(page).toHaveURL(/\/verify-email$/);
+  await expect(page.getByRole("heading", { name: "確認メールを送りました" })).toBeVisible();
+  await page.getByRole("link", { name: "先に曲を作り始める" }).click();
   await expect(page).toHaveURL(/\/songs$/);
   await expect(page.getByText("まだ曲がありません")).toBeVisible(); // マイページ（#63）が開く
   expect(fake.calls.register).toEqual([

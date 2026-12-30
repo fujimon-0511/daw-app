@@ -53,6 +53,7 @@ func testMe() *auth.Me {
 	return &auth.Me{
 		User:                &user.User{ID: "0193f6a2-0000-7000-8000-000000000001", Email: "user@example.com", DisplayName: "テスト"},
 		TermsAgreed:         true,
+		TermsAgreedBefore:   true,
 		CurrentTermsVersion: "1.0",
 	}
 }
@@ -98,7 +99,7 @@ func TestGetMe(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	assert.JSONEq(t, `{"id":"0193f6a2-0000-7000-8000-000000000001","email":"user@example.com","displayName":"テスト",
-		"loginMethod":"google","emailVerified":false,"termsAgreed":true,"currentTermsVersion":"1.0","isAdmin":false,"reauthValidUntil":null}`,
+		"loginMethod":"google","emailVerified":false,"termsAgreed":true,"termsAgreedBefore":true,"currentTermsVersion":"1.0","isAdmin":false,"reauthValidUntil":null}`,
 		rec.Body.String())
 	assert.Equal(t, "0193f6a2-0000-7000-8000-000000000001", svc.meUserID)
 	// アクセスログにユーザーID が入る（13 の 8.1）
@@ -181,7 +182,8 @@ func TestRefresh_ServerErrorKeepsCookies(t *testing.T) {
 	assert.Empty(t, rec.Result().Cookies())
 }
 
-func (f *fakeAuth) AgreeToTerms(_ context.Context, userID, version string) (*auth.Me, error) {
+func (f *fakeAuth) AgreeToTerms(_ context.Context, userID, version string, displayName *string) (*auth.Me, error) {
+	f.agreedName = displayName
 	f.meUserID = userID
 	f.agreedVersion = version
 	if f.err != nil {

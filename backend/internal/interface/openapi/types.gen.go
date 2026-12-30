@@ -44,6 +44,12 @@ type CreateSongRequest struct {
 	Title string `json:"title"`
 }
 
+// EmailTokenRequest defines model for EmailTokenRequest.
+type EmailTokenRequest struct {
+	// Token メールのリンク（?token=）のトークン
+	Token string `json:"token"`
+}
+
 // ErrorBody defines model for ErrorBody.
 type ErrorBody struct {
 	// Code エラーコード（13 の 5.3、11 の 3章）。画面はこれで動きを決める
@@ -66,6 +72,11 @@ type ErrorDetail struct {
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	Error ErrorBody `json:"error"`
+}
+
+// ForgotPasswordRequest defines model for ForgotPasswordRequest.
+type ForgotPasswordRequest struct {
+	Email string `json:"email"`
 }
 
 // HealthResponse defines model for HealthResponse.
@@ -95,6 +106,9 @@ type Me struct {
 
 	// TermsAgreed 今の版の利用規約に同意しているか（false なら S-13 へ）
 	TermsAgreed bool `json:"termsAgreed"`
+
+	// TermsAgreedBefore 前の版も含めて同意したことがあるか。false は Google で初めて来た人で、S-13 に表示名の欄を出す（14 の 2.2）
+	TermsAgreedBefore bool `json:"termsAgreedBefore"`
 }
 
 // MeLoginMethod defines model for Me.LoginMethod.
@@ -119,6 +133,21 @@ type RegisterRequest struct {
 
 	// TermsVersion 同意した利用規約の版。今の版（TERMS_VERSION）と違えば TERMS_VERSION_MISMATCH
 	TermsVersion string `json:"termsVersion"`
+}
+
+// ResendVerificationResponse defines model for ResendVerificationResponse.
+type ResendVerificationResponse struct {
+	// AlreadyVerified true なら確認済みなので送らなかった
+	AlreadyVerified bool `json:"alreadyVerified"`
+}
+
+// ResetPasswordRequest defines model for ResetPasswordRequest.
+type ResetPasswordRequest struct {
+	// Password 新しいパスワード（8 文字以上・72 バイト以下。14 の 6.1）
+	Password string `json:"password"`
+
+	// Token 再設定メールのリンク（?token=）のトークン
+	Token string `json:"token"`
 }
 
 // SaveSongDataRequest defines model for SaveSongDataRequest.
@@ -186,6 +215,9 @@ type SongSummary struct {
 
 // TermsAgreementRequest defines model for TermsAgreementRequest.
 type TermsAgreementRequest struct {
+	// DisplayName Google で初めて来た人が S-13 で直した表示名（1〜30 文字）。省くと変えない
+	DisplayName *string `json:"displayName,omitempty"`
+
 	// TermsVersion Example: 1.0
 	TermsVersion string `json:"termsVersion"`
 }
@@ -208,8 +240,30 @@ type SongId = openapi_types.UUID
 // Error defines model for Error.
 type Error = ErrorResponse
 
+// GoogleLoginCallbackParams defines parameters for GoogleLoginCallback.
+type GoogleLoginCallbackParams struct {
+	Code  *string `form:"code,omitempty" json:"code,omitempty"`
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+	Error *string `form:"error,omitempty" json:"error,omitempty"`
+}
+
+// StartGoogleLoginParams defines parameters for StartGoogleLogin.
+type StartGoogleLoginParams struct {
+	// Next ログインしたあとの戻り先（自分のサイトの中のパスだけ。使えなければ /songs）
+	Next *string `form:"next,omitempty" json:"next,omitempty"`
+}
+
+// VerifyEmailJSONRequestBody defines body for VerifyEmail for application/json ContentType.
+type VerifyEmailJSONRequestBody = EmailTokenRequest
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
+
+// ForgotPasswordJSONRequestBody defines body for ForgotPassword for application/json ContentType.
+type ForgotPasswordJSONRequestBody = ForgotPasswordRequest
+
+// ResetPasswordJSONRequestBody defines body for ResetPassword for application/json ContentType.
+type ResetPasswordJSONRequestBody = ResetPasswordRequest
 
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = RegisterRequest

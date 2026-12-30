@@ -19,6 +19,28 @@ const FIELD_LABEL: Record<FieldName, string> = {
 
 const GENERIC = "うまくいきませんでした。時間をおいて、もう一度お試しください。";
 
+/** 表示名を画面で先に確かめる（Go でも同じ決まりで確かめる）。だめなら入力欄に出す文 */
+export function validateDisplayName(value: string): string | undefined {
+  const name = value.trim();
+  if (!name) return "表示名を入力してください";
+  if ([...name].length > 30) return "表示名は 30 文字までです";
+  return undefined;
+}
+
+/** Google ログインの失敗（/login?error=、14 の 5.4）の文。知らないコードは、ふつうの失敗と同じ文にする */
+export function googleErrorMessage(code: string): string {
+  switch (code) {
+    case "EMAIL_USES_PASSWORD":
+      return "このメールアドレスはメールとパスワードで登録されています。メールとパスワードでログインしてください。";
+    case "GOOGLE_EMAIL_NOT_VERIFIED":
+      return "Google アカウントのメールアドレスの確認が済んでいません。Google で確認してから、もう一度お試しください。";
+    case "RATE_LIMITED":
+      return "少し時間をおいてから、もう一度お試しください。";
+    default:
+      return "Google でのログインができませんでした。もう一度お試しください。";
+  }
+}
+
 /** API のエラーを、画面に出す文と、入力欄ごとの文にする */
 export function toFormError(err: unknown): FormError {
   if (!(err instanceof ApiError)) return { message: GENERIC, fields: {} };
@@ -29,7 +51,7 @@ export function toFormError(err: unknown): FormError {
     case "RATE_LIMITED":
       return { message: "少し時間をおいてから、もう一度お試しください。", fields: {} };
     case "EMAIL_TAKEN":
-      return { message: "このメールアドレスは登録済みです。ログインしてください。", fields: {} };
+      return { message: "このメールアドレスは登録済みです。ログインするか、パスワードを再設定してください。", fields: {} };
     case "EMAIL_USES_GOOGLE":
       return {
         message: "このメールアドレスは Google で登録されています。Google でログインしてください。",
