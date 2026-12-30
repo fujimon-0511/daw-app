@@ -326,7 +326,11 @@ Dependabot の更新 PR は、小さな更新（パッチ・マイナー）を�
    - 受け入れる条件を「このリポジトリの main ブランチ」に絞る
    - デプロイ用のサービスアカウントには、Cloud Run の更新・イメージの登録に必要な権限だけを付ける
 2. Go の Docker イメージを作り、Artifact Registry に置く（タグはコミットの ID）
-3. 新しいイメージに切り替える（地域・台数などの設定と環境変数はそのまま）。probe に合言葉のヘッダーを付ける（8.1）ため、`gcloud run deploy` ではなく、今の設定を `gcloud run services describe --format export` で読み、イメージと probe だけ書き換えて `gcloud run services replace` で出す（#68）。合言葉は Cloud Run に登録済みの `PROXY_SHARED_SECRET` を使い、GitHub には置かない
+3. 新しいイメージに切り替える。出し方は `gcloud run deploy` ではなく **`gcloud run services replace`**（2026-12-30 決定、#68）
+   - 理由：probe（Cloud Run が「動いているか」を確かめる呼び出し）は Go に直接届くので、合言葉のヘッダーを付けないと断られる（8.1）。`gcloud run deploy` では probe にヘッダーを付けられない
+   - 手順：今の設定を `gcloud run services describe --format export` でファイルに読み出し、**イメージと probe だけ**書き換えて `gcloud run services replace` で出す。地域・台数・環境変数などはそのまま引き継ぐ
+   - 合言葉は Cloud Run に登録済みの `PROXY_SHARED_SECRET` を使い、GitHub には置かない
+   - **注意**：イメージと probe の設定は `deploy.yml`（ファイル）で変える。Cloud Run の画面で変えても、次のデプロイで `deploy.yml` の内容に戻る
 
 ### 6.5 Vercel へのデプロイ
 
