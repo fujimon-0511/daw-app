@@ -12,6 +12,7 @@ const LABELS: Record<SaveStatus, { text: string; color: string }> = {
   failed: { text: "⚠ 保存できませんでした（保存ボタンでやり直せます）", color: "text-red-700" },
   offline: { text: "⚠ オフライン（つながったら保存します）", color: "text-red-700" },
   conflict: { text: "⚠ 別の画面で更新されています", color: "text-red-700" },
+  expired: { text: "⚠ ログインの期限が切れました", color: "text-red-700" },
 };
 
 export function SaveIndicator({ buttonClassName }: { buttonClassName: string }) {
@@ -28,7 +29,7 @@ export function SaveIndicator({ buttonClassName }: { buttonClassName: string }) 
         type="button"
         className={buttonClassName}
         onClick={save.saveNow}
-        disabled={status === "saved" || status === "saving" || status === "conflict"}
+        disabled={status === "saved" || status === "saving" || status === "conflict" || status === "expired"}
       >
         保存
       </button>

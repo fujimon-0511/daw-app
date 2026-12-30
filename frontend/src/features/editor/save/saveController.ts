@@ -5,11 +5,13 @@
 // - 409 SONG_CONFLICT：conflict にして自動保存を止める。上書き（overwrite）か読み込み直し（reset）を待つ
 // - 通信が切れた（fetch 自体の失敗・オフライン）：offline。サーバーの不調（5xx・408・429）：error。
 //   どちらも retryDelayMs から倍々（上限 maxRetryDelayMs）で間をあけてやり直す。online() ですぐやり直す
-// - やり直しても直らない失敗（400・404・ログイン切れ・プログラムの誤りなど）：failed。自動ではやり直さない
+// - ログインの期限切れ（更新もできない 401）：expired。D-06 でログインし直してもらう。送るのをやめる
+// - やり直しても直らない失敗（400・404・プログラムの誤りなど）：failed。自動ではやり直さない
+// - 送れなかった・片付けるときに残っている変更は backup でブラウザに残し、全部保存できたら消す（D-06、#118）
 // - 片付けた（dispose）あとでも、離れる直前の saveNow で待たせた分は、送っている保存が終わったら 1 回だけ送る
-import { ApiError } from "@/lib/api/client";
+import { ApiError, REFRESH_INVALID } from "@/lib/api/client";
 
-export type SaveStatus = "saved" | "pending" | "saving" | "error" | "offline" | "failed" | "conflict";
+export type SaveStatus = "saved" | "pending" | "saving" | "error" | "offline" | "failed" | "conflict" | "expired";
 
 export type SaveState = {
   status: SaveStatus;
@@ -29,6 +31,10 @@ export type SaveControllerOptions<T> = {
   retryDelayMs?: number;
   maxRetryDelayMs?: number;
   isOnline?: () => boolean;
+  /** 保存できていない変更をブラウザに残す・消す手段（D-06） */
+  backup?: { write: (data: T, revision: number) => void; clear: () => void };
+  /** 初めから保存できていない中身（ブラウザに残っていたもの）。渡すと「まだ保存していない」で始める */
+  initialData?: T;
 };
 
 export type SaveController<T> = ReturnType<typeof createSaveController<T>>;
@@ -53,11 +59,12 @@ export function createSaveController<T>(opts: SaveControllerOptions<T>) {
   const maxRetryDelay = opts.maxRetryDelayMs ?? 60000;
   const isOnline = opts.isOnline ?? (() => typeof navigator === "undefined" || navigator.onLine);
 
-  let state: SaveState = { status: "saved", revision: opts.revision, conflictRevision: null };
+  const restored = opts.initialData !== undefined;
+  let state: SaveState = { status: restored ? "pending" : "saved", revision: opts.revision, conflictRevision: null };
   const listeners = new Set<() => void>();
-  let data: T | undefined;
+  let data: T | undefined = opts.initialData;
   /** まだ送っていない変更があるか */
-  let dirty = false;
+  let dirty = restored;
   let inFlight = false;
   /** 送っている間に saveNow が呼ばれた（終わったらすぐ送る） */
   let flushAfter = false;
@@ -94,6 +101,13 @@ export function createSaveController<T>(opts: SaveControllerOptions<T>) {
     retryDelay = Math.min(retryDelay * 2, maxRetryDelay);
   }
 
+  /** 止まっている（選んでもらうまで送らない）状態か */
+  const blocked = () => state.status === "conflict" || state.status === "expired";
+
+  function writeBackup() {
+    if (data !== undefined) opts.backup?.write(data, state.revision);
+  }
+
   function flush() {
     clearTimer();
     if (disposed) return;
@@ -101,7 +115,7 @@ export function createSaveController<T>(opts: SaveControllerOptions<T>) {
   }
 
   function send() {
-    if (state.status === "conflict" || !dirty || data === undefined) return;
+    if (blocked() || !dirty || data === undefined) return;
     if (inFlight) {
       flushAfter = true;
       return;
@@ -128,10 +142,12 @@ export function createSaveController<T>(opts: SaveControllerOptions<T>) {
           // 離れたあと：離れる直前に頼まれた分だけ、新しい番号で 1 回送る（状態の知らせ・やり直しはしない）
           state = { ...state, revision: res.revision };
           if (dirty && flushAfter) send();
+          else if (!dirty) opts.backup?.clear();
           return;
         }
         retryDelay = firstRetryDelay;
         set({ revision: res.revision, status: dirty ? "pending" : "saved" });
+        if (!dirty) opts.backup?.clear();
         if (dirty) {
           if (flushAfter) flush();
           else schedule(autosaveDelay);
@@ -140,7 +156,13 @@ export function createSaveController<T>(opts: SaveControllerOptions<T>) {
       (err: unknown) => {
         inFlight = false;
         dirty = true; // 送れなかったので、まだ保存していない
+        writeBackup();
         if (disposed) return;
+        if (err instanceof ApiError && err.code === REFRESH_INVALID) {
+          clearTimer();
+          set({ status: "expired" });
+          return;
+        }
         if (err instanceof ApiError && err.code === SONG_CONFLICT) {
           clearTimer();
           set({ status: "conflict", conflictRevision: conflictRevisionOf(err) });
@@ -167,7 +189,8 @@ export function createSaveController<T>(opts: SaveControllerOptions<T>) {
     change(next: T) {
       data = next;
       dirty = true;
-      if (disposed || inFlight || state.status === "conflict") return;
+      if (state.status === "expired") writeBackup(); // ログインし直すまでの変更も残す
+      if (disposed || inFlight || blocked()) return;
       set({ status: "pending" });
       schedule(autosaveDelay);
     },
@@ -197,17 +220,18 @@ export function createSaveController<T>(opts: SaveControllerOptions<T>) {
     },
     /** 保存できていない変更があるか（閉じる前の確認に使う） */
     hasUnsavedChanges(): boolean {
-      return dirty || inFlight || state.status === "conflict";
+      return dirty || inFlight || blocked();
     },
     /** 動かし始める（React の開発時は、片付けたあとにもう一度呼ばれる） */
     start() {
       disposed = false;
-      if (dirty && state.status !== "conflict") schedule(autosaveDelay);
+      if (dirty && !blocked()) schedule(autosaveDelay);
     },
     /** 片付ける。start するまで自動保存しない */
     dispose() {
       disposed = true;
       clearTimer();
+      if (dirty || inFlight) writeBackup(); // 離れたあとに保存できなくても、開き直したときに続けられるように
     },
   };
 }

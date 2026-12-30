@@ -249,7 +249,7 @@ describe("createSaveController", () => {
   });
 });
 
-describe(ログインの期限切れと、ブラウザへの退避（D-06、#118）, () => {
+describe("ログインの期限切れと、ブラウザへの退避（D-06、#118）", () => {
   const expired = () => new ApiError(401, "REFRESH_INVALID");
 
   function withBackup(extra: Partial<SaveControllerOptions<string>> = {}) {

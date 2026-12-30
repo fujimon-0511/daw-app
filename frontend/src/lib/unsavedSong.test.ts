@@ -1,6 +1,6 @@
 // 保存できていない曲データのブラウザへの退避（D-06、#118）のテスト
 import { beforeEach, describe, expect, it } from "vitest";
-import { clearBackup, readBackup, writeBackup } from "./backup";
+import { clearBackup, readBackup, writeBackup } from "./unsavedSong";
 
 const id = "0193f6a2-0000-7000-8000-0000000000a1";
 
