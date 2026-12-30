@@ -32,6 +32,9 @@ func Open(t *testing.T, name string) *persistence.DB {
 		}
 		t.Skip("TEST_DATABASE_URL が無いので、DB を使うテストは飛ばす")
 	}
+	if !isLocalDSN(base) {
+		t.Fatal("TEST_DATABASE_URL は自分のパソコンの DB（localhost）だけにしてください。テストは表を空にします")
+	}
 	if !validName.MatchString(name) {
 		t.Fatalf("DB の名前は英小文字・数字・_ だけにする: %q", name)
 	}
@@ -71,6 +74,19 @@ func Open(t *testing.T, name string) *persistence.DB {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	return db
+}
+
+// isLocalDSN は、つなぎ先が自分のパソコンの DB か（CI も localhost）。?host= で別の所を指すものは断る。
+func isLocalDSN(dsn string) bool {
+	u, err := url.Parse(dsn)
+	if err != nil || u.Query().Has("host") || u.Query().Has("hostaddr") {
+		return false
+	}
+	switch u.Hostname() {
+	case "localhost", "127.0.0.1", "::1":
+		return true
+	}
+	return false
 }
 
 // Truncate は、表の中身を全部消す（テストの最初に呼んで、前のテストの残りを消す）。

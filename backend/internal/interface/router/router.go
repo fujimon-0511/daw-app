@@ -30,6 +30,9 @@ type Deps struct {
 
 // New は API の Echo を作る。
 func New(logger *slog.Logger, deps Deps) *echo.Echo {
+	if deps.GeneralLimiter == nil {
+		panic("router: GeneralLimiter がありません（レート制限なしでは動かさない）")
+	}
 	e := echo.New()
 	e.Logger = logger
 	e.HTTPErrorHandler = httperr.NewErrorHandler(logger)

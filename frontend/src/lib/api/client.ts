@@ -38,8 +38,14 @@ type RequestOptions = {
   body?: unknown;
 };
 
-export function createApiClient(fetchImpl: typeof fetch = (...args) => fetch(...args)) {
-  let refreshing: Promise<boolean> | null = null;
+/** ほかのタブの更新で届く新しい Cookie を待つ時間 */
+const OTHER_TAB_WAIT_MS = 500;
+
+// by：このタブが更新した（self）か、ほかのタブが少し前に更新していた（other）か
+type Refreshed = { by: "self" | "other" } | null;
+
+export function createApiClient(fetchImpl: typeof fetch = (...args) => fetch(...args), otherTabWaitMs = OTHER_TAB_WAIT_MS) {
+  let refreshing: Promise<Refreshed> | null = null;
 
   function send(path: string, opts: RequestOptions): Promise<Response> {
     const headers: Record<string, string> = { accept: "application/json" };
@@ -55,14 +61,17 @@ export function createApiClient(fetchImpl: typeof fetch = (...args) => fetch(...
 
   /**
    * アクセストークンを更新する。同時に呼ばれたら、最初の 1 回の結果を皆で待つ。
-   * 401 なら false（ログインし直し）。サーバーの不調や通信の失敗は、そのエラーを投げる
+   * 401 なら null（ログインし直し）。サーバーの不調や通信の失敗は、そのエラーを投げる
    */
-  function refresh(): Promise<boolean> {
+  function refresh(): Promise<Refreshed> {
     if (!refreshing) {
       refreshing = send("/auth/refresh", { method: "POST" })
-        .then(async (res) => {
-          if (res.ok) return true;
-          if (res.status === 401) return false;
+        .then(async (res): Promise<Refreshed> => {
+          if (res.ok) {
+            const body = (await res.json().catch(() => null)) as components["schemas"]["RefreshResponse"] | null;
+            return { by: body?.refreshed === false ? "other" : "self" };
+          }
+          if (res.status === 401) return null;
           throw await toApiError(res);
         })
         .finally(() => {
@@ -77,8 +86,14 @@ export function createApiClient(fetchImpl: typeof fetch = (...args) => fetch(...
     if (res.status === 401) {
       const err = await toApiError(res);
       if (err.code !== "UNAUTHENTICATED") throw err;
-      if (!(await refresh())) throw new ApiError(401, REFRESH_INVALID, err.requestId);
+      const refreshed = await refresh();
+      if (!refreshed) throw new ApiError(401, REFRESH_INVALID, err.requestId);
       res = await send(path, opts);
+      if (res.status === 401 && refreshed.by === "other") {
+        // ほかのタブの新しい Cookie がまだ届いていないことがあるので、少し待ってもう 1 回だけ試す（#99）
+        await new Promise((resolve) => setTimeout(resolve, otherTabWaitMs));
+        res = await send(path, opts);
+      }
     }
     if (!res.ok) throw await toApiError(res);
     // 本文の無い返事（204、A-09 の 202 など）は undefined

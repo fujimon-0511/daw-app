@@ -3,6 +3,7 @@ package ratelimit
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync/atomic"
 	"time"
 
@@ -23,11 +24,18 @@ type DB struct {
 	now          func() time.Time
 	cleanupEvery int64
 	calls        atomic.Int64
+	logger       *slog.Logger
 }
 
 // NewDB は DB で数える部品を作る。now には time.Now を渡す（テストでは偽の時計）。
 func NewDB(db *gorm.DB, now func() time.Time) *DB {
-	return &DB{db: db, now: now, cleanupEvery: defaultCleanupEvery}
+	return &DB{db: db, now: now, cleanupEvery: defaultCleanupEvery, logger: slog.New(slog.DiscardHandler)}
+}
+
+// WithLogger は、片付けの失敗を知らせるログの出し先を入れる。
+func (l *DB) WithLogger(logger *slog.Logger) *DB {
+	l.logger = logger
+	return l
 }
 
 // Hit は 1 つの SQL で「行が無ければ作り、あれば 1 足して、今の回数を受け取る」（03 の 4.6）。
@@ -56,11 +64,13 @@ func (l *DB) Hit(ctx context.Context, key string, limit int, window time.Duratio
 	return port.RateResult{Allowed: true}, nil
 }
 
-// cleanup は、cleanupEvery 回に 1 回、1 日より古い枠の行を消す。失敗しても数えるのには困らないので、エラーは無視する
+// cleanup は、cleanupEvery 回に 1 回、1 日より古い枠の行を消す。失敗しても数えるのには困らないので、WARN を出して続ける
 // （残りは毎日の片付けでも消す。13 の 10章）。
 func (l *DB) cleanup(ctx context.Context, now time.Time) {
 	if l.calls.Add(1)%l.cleanupEvery != 0 {
 		return
 	}
-	_ = l.db.WithContext(ctx).Exec(`DELETE FROM rate_limits WHERE window_start < ?`, now.Add(-keepRowsFor)).Error
+	if err := l.db.WithContext(ctx).Exec(`DELETE FROM rate_limits WHERE window_start < ?`, now.Add(-keepRowsFor)).Error; err != nil {
+		l.logger.Warn("rate_limits cleanup failed", slog.String("error", err.Error()))
+	}
 }
