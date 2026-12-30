@@ -6,7 +6,8 @@ import * as songsApi from "@/lib/api/songs";
 import { SongEditorScreen } from "./SongEditorScreen";
 
 const replace = vi.fn();
-const router = { replace }; // 本物と同じく、毎回同じ物を返す
+const push = vi.fn();
+const router = { replace, push }; // 本物と同じく、毎回同じ物を返す
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/api/songs");
 // 編集画面そのものは編集の側のテストで確かめる。ここでは渡された中身だけ見る
@@ -39,6 +40,7 @@ const song = (songId: string, title: string) => ({
 beforeEach(() => {
   replace.mockReset();
   vi.resetAllMocks();
+  localStorage.clear();
 });
 
 describe("SongEditorScreen", () => {
@@ -116,5 +118,45 @@ describe("SongEditorScreen", () => {
 
     api.getSong.mockResolvedValue({ ...song(id, "夏の歌"), revision: 7, data: { tempo: 80 } });
     await expect(persistence.loadLatest()).resolves.toEqual({ song: { tempo: 80 }, revision: 7 });
+  });
+});
+
+describe("保存できていなかった変更を戻す（D-06、#118）", () => {
+  it("ブラウザに残った曲データがあれば、それと残したときの番号で開き、まだ保存していない状態にする", async () => {
+    localStorage.setItem(`daw:unsaved:${id}`, JSON.stringify({ data: { tempo: 77 }, revision: 2 }));
+    api.getSong.mockResolvedValue({ ...song(id, "夏の歌"), revision: 3 });
+    render(<SongEditorScreen id={id} />);
+
+    expect(await screen.findByText("編集画面 夏の歌 77")).toBeInTheDocument();
+    const persistence = captured.props?.persistence as { revision: number; unsaved?: boolean };
+    // 残したときの番号で送る（そのあと別の画面で更新されていれば 409 → D-05 で選んでもらう）
+    expect(persistence.revision).toBe(2);
+    expect(persistence.unsaved).toBe(true);
+  });
+
+  it("ブラウザに何も無ければ、読み込んだ曲のまま", async () => {
+    api.getSong.mockResolvedValue({ ...song(id, "夏の歌"), revision: 3 });
+    render(<SongEditorScreen id={id} />);
+    await screen.findByText("編集画面 夏の歌 100");
+    const persistence = captured.props?.persistence as { revision: number; unsaved?: boolean };
+    expect(persistence.revision).toBe(3);
+    expect(persistence.unsaved).toBeFalsy();
+  });
+
+  it("退避の手段と、ログインし直し（戻り先付き）を渡す", async () => {
+    api.getSong.mockResolvedValue({ ...song(id, "夏の歌"), revision: 3 });
+    render(<SongEditorScreen id={id} />);
+    await screen.findByText(/編集画面 夏の歌/);
+    const persistence = captured.props?.persistence as {
+      backup: { write: (d: unknown, r: number) => void; clear: () => void };
+      relogin: () => void;
+    };
+    persistence.backup.write({ tempo: 60 }, 3);
+    expect(JSON.parse(localStorage.getItem(`daw:unsaved:${id}`) ?? "null")).toEqual({ data: { tempo: 60 }, revision: 3 });
+    persistence.backup.clear();
+    expect(localStorage.getItem(`daw:unsaved:${id}`)).toBeNull();
+
+    persistence.relogin();
+    expect(push).toHaveBeenCalledWith(`/login?next=${encodeURIComponent(`/songs/${id}`)}`);
   });
 });

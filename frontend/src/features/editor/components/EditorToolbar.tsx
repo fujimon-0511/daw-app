@@ -11,7 +11,7 @@ import { useUndoShortcuts } from "../lib/useUndoShortcuts";
 import type { EditorTool } from "../store/editorStore";
 import { useEditorStore } from "../store/EditorStoreProvider";
 import { SongSettingsDialog } from "./SongSettingsDialog";
-import { KeySelects, parseTempo } from "./songSettingsFields";
+import { KeySelects, parseTempo } from "@/components/songSettingsFields";
 
 const button =
   "rounded border border-zinc-300 bg-white px-2.5 py-1 text-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50";

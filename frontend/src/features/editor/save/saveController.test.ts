@@ -248,3 +248,125 @@ describe("createSaveController", () => {
     expect(c.getState().status).toBe("failed");
   });
 });
+
+describe("ログインの期限切れと、ブラウザへの退避（D-06、#118）", () => {
+  const expired = () => new ApiError(401, "REFRESH_INVALID");
+
+  function withBackup(extra: Partial<SaveControllerOptions<string>> = {}) {
+    const f = fakeSave();
+    const backup = { write: vi.fn(), clear: vi.fn() };
+    const c = make(f.save, { backup, ...extra });
+    return { f, c, backup };
+  }
+
+  it("更新もできない 401 は expired。自動ではやり直さず、保存ボタンでも送らない", async () => {
+    const { f, c } = withBackup();
+    c.change("a");
+    c.saveNow();
+    f.pending[0].reject(expired());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(c.getState().status).toBe("expired");
+    expect(c.hasUnsavedChanges()).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(60000);
+    c.saveNow();
+    c.change("ab");
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(f.save).toHaveBeenCalledTimes(1);
+    expect(c.getState().status).toBe("expired");
+  });
+
+  it("保存に失敗したら、送れなかった中身と番号をブラウザに残す", async () => {
+    const { f, c, backup } = withBackup();
+    c.change("a");
+    c.saveNow();
+    f.pending[0].reject(expired());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(backup.write).toHaveBeenLastCalledWith("a", 1);
+
+    const o = withBackup();
+    o.c.change("b");
+    o.c.saveNow();
+    o.f.pending[0].reject(new ApiError(500, "INTERNAL_ERROR"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(o.backup.write).toHaveBeenLastCalledWith("b", 1);
+  });
+
+  it("全部保存できたら、ブラウザに残したものを消す", async () => {
+    const { f, c, backup } = withBackup();
+    c.change("a");
+    c.saveNow();
+    f.pending[0].resolve(2);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(backup.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it("保存できていない変更を残したまま片付けたら、ブラウザに残す。離れたあとの失敗も残す", async () => {
+    const { f, c, backup } = withBackup();
+    c.change("a");
+    c.saveNow();
+    c.change("ab");
+    c.saveNow(); // 送っている途中なので、終わったら送る
+    c.dispose();
+    expect(backup.write).toHaveBeenLastCalledWith("ab", 1);
+
+    f.pending[0].resolve(2);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.calls[1]).toEqual({ data: "ab", revision: 2 });
+    f.pending[1].reject(new TypeError("Failed to fetch"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(backup.write).toHaveBeenLastCalledWith("ab", 2);
+  });
+
+  it("離れたあとに残りが保存できたら、ブラウザに残したものを消す", async () => {
+    const { f, c, backup } = withBackup();
+    c.change("a");
+    c.saveNow();
+    c.dispose();
+    f.pending[0].resolve(2);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(backup.clear).toHaveBeenCalled();
+  });
+
+  it("初めから保存できていない中身（ブラウザに残っていたもの）を渡すと、まだ保存していない状態で始め、自動で保存する", async () => {
+    const { f, c } = withBackup({ initialData: "restored" });
+    expect(c.getState().status).toBe("pending");
+    expect(c.hasUnsavedChanges()).toBe(true);
+    c.start();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(f.calls[0]).toEqual({ data: "restored", revision: 1 });
+  });
+
+  it("D-05「最新の内容を読み込む」で変更を捨てたら、残したものも消す", async () => {
+    const { f, c, backup } = withBackup();
+    c.change("a");
+    c.saveNow();
+    f.pending[0].reject(conflict(5));
+    await vi.advanceTimersByTimeAsync(0);
+    c.reset(5);
+    expect(backup.clear).toHaveBeenCalled();
+  });
+
+  it("離れたあとに保存できても残りがあれば、新しい番号で残し直す", async () => {
+    const { f, c, backup } = withBackup();
+    c.change("a");
+    c.saveNow();
+    c.change("ab"); // 送らずに離れる（saveNow しない）
+    c.dispose();
+    f.pending[0].resolve(2);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(backup.write).toHaveBeenLastCalledWith("ab", 2);
+    expect(backup.clear).not.toHaveBeenCalled();
+  });
+
+  it("サーバーが受け付けない中身（400）は残さない（開き直すたびに同じ失敗になるため）", async () => {
+    const { f, c, backup } = withBackup();
+    c.change("a");
+    c.saveNow();
+    f.pending[0].reject(new ApiError(400, "VALIDATION_ERROR"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(c.getState().status).toBe("failed");
+    expect(backup.write).not.toHaveBeenCalled();
+    expect(backup.clear).toHaveBeenCalled();
+  });
+});
