@@ -1,5 +1,5 @@
 // ヘッダーの右側（ログイン状態の出し分け。06 の 3.2、05 の 3.2）のテスト（#59）
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type Me } from "@/lib/api/client";
@@ -78,5 +78,35 @@ describe("HeaderAuth", () => {
     render(<HeaderAuth />);
     await waitFor(() => expect(screen.queryByTestId("header-auth-pending")).not.toBeInTheDocument());
     expect(screen.queryByRole("link", { name: "新規登録" })).not.toBeInTheDocument();
+  });
+});
+
+describe("HeaderAuth のスマホ表示（640px 未満は ≡ メニュー。06 の 3.2、#110）", () => {
+  it("ログイン中は ≡ ボタンがあり、押すとマイページ・管理者画面のリンクが出る。リンクを押すと閉じる", async () => {
+    vi.mocked(authApi.getMe).mockResolvedValue({ ...me, isAdmin: true });
+    render(<HeaderAuth />);
+    const toggle = await screen.findByRole("button", { name: "メニュー" });
+    // 幅の広い画面では出さない（Tailwind の sm: で 640px 以上は隠す）
+    expect(toggle).toHaveClass("sm:hidden");
+    // 広い画面のリンクは 640px 未満で隠す
+    expect(screen.getByRole("navigation", { name: "メイン" })).toHaveClass("hidden", "sm:flex");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("navigation", { name: "メニュー" })).not.toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const menu = screen.getByRole("navigation", { name: "メニュー" });
+    expect(within(menu).getByRole("link", { name: "マイページ" })).toHaveAttribute("href", "/songs");
+    expect(within(menu).getByRole("link", { name: "管理者画面" })).toHaveAttribute("href", "/admin");
+
+    await userEvent.click(within(menu).getByRole("link", { name: "マイページ" }));
+    expect(screen.queryByRole("navigation", { name: "メニュー" })).not.toBeInTheDocument();
+  });
+
+  it("ログインしていなければ ≡ ボタンは出さない（まとめるリンクが無いため）", async () => {
+    vi.mocked(authApi.getMe).mockRejectedValue(new ApiError(401, "REFRESH_INVALID"));
+    render(<HeaderAuth />);
+    await screen.findByRole("link", { name: "ログイン" });
+    expect(screen.queryByRole("button", { name: "メニュー" })).not.toBeInTheDocument();
   });
 });
