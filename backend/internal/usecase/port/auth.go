@@ -16,9 +16,11 @@ var ErrDuplicate = errors.New("すでにある値です")
 type UserRepository interface {
 	FindByEmail(ctx context.Context, email string) (*user.User, error)
 	FindByID(ctx context.Context, id string) (*user.User, error)
+	// FindByGoogleSub は、Google のアカウントの番号で探す。
+	FindByGoogleSub(ctx context.Context, sub string) (*user.User, error)
 	// LockByEmail は、トランザクションの中で行をロックして読む（14 の 4.5：数えた直後に曲が作られないように）。
 	LockByEmail(ctx context.Context, email string) (*user.User, error)
-	// Create は作る。同じメールアドレスがあれば ErrDuplicate。
+	// Create は作る。同じメールアドレスか Google の番号があれば ErrDuplicate。
 	Create(ctx context.Context, u *user.User) error
 	Delete(ctx context.Context, id string) error
 	// CountSongs は、その人の曲の数（トランザクションの中で呼ぶ）。

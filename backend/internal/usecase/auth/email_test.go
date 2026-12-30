@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"testing"
 	"time"
@@ -35,6 +36,8 @@ func registered(t *testing.T, e *env) (*Result, string) {
 	require.Equal(t, 1, e.mailer.count())
 	return res, linkToken(t, e.mailer.last())
 }
+
+const testIP = "203.0.113.5"
 
 func mailKey(email string) string { return "mail:email:" + sha(email) }
 
@@ -100,6 +103,32 @@ func TestVerifyEmail_Success(t *testing.T) {
 	_ = assertAppErr(t, err, apperror.KindInvalid, user.CodeEmailTokenInvalid)
 }
 
+// 途中で失敗したら、トークンを使ったことにしない（同じリンクでやり直せる。#134）
+func TestVerifyEmail_SessionInSameTx(t *testing.T) {
+	e := newEnv(t)
+	_, token := registered(t, e)
+	calls := e.tx.calls
+
+	_, err := e.svc.VerifyEmail(context.Background(), token)
+
+	require.NoError(t, err)
+	assert.Equal(t, calls+1, e.tx.calls)
+	assert.True(t, e.emailTokens.markedInTx, "使用済みの印も同じトランザクションで付ける")
+	assert.True(t, e.tokens.createdInTx, "ログインのトークンも同じトランザクションで作る")
+}
+
+// ログインのトークンが作れなければ、全体をエラーにする（トランザクションが取り消される）
+func TestVerifyEmail_SessionFailureIsError(t *testing.T) {
+	e := newEnv(t)
+	_, token := registered(t, e)
+	e.tokens.createErr = errors.New("db down")
+
+	_, err := e.svc.VerifyEmail(context.Background(), token)
+
+	require.ErrorIs(t, err, e.tokens.createErr)
+	assert.True(t, e.tokens.createdInTx)
+}
+
 func TestVerifyEmail_Expired(t *testing.T) {
 	e := newEnv(t)
 	reg, token := registered(t, e)
@@ -124,7 +153,7 @@ func TestVerifyEmail_UnknownOrEmpty(t *testing.T) {
 func TestVerifyEmail_WrongPurpose(t *testing.T) {
 	e := newEnv(t)
 	registered(t, e)
-	require.NoError(t, e.svc.ForgotPassword(context.Background(), "user@example.com"))
+	require.NoError(t, e.svc.ForgotPassword(context.Background(), "user@example.com", testIP))
 	e.svc.Wait()
 	resetToken := linkToken(t, e.mailer.last())
 
@@ -204,7 +233,7 @@ func TestForgotPassword_PasswordUser(t *testing.T) {
 	e := newEnv(t)
 	u := seedUser(t, e, nil)
 
-	err := e.svc.ForgotPassword(context.Background(), "  USER@example.com ")
+	err := e.svc.ForgotPassword(context.Background(), "  USER@example.com ", testIP)
 	e.svc.Wait()
 
 	require.NoError(t, err)
@@ -218,10 +247,10 @@ func TestForgotPassword_PasswordUser(t *testing.T) {
 	assert.Equal(t, u.ID, row.UserID)
 	assert.Equal(t, port.EmailPurposeReset, row.Purpose)
 	assert.Equal(t, e.clock.Now().Add(time.Hour), row.ExpiresAt, "期限は 1 時間")
-	assert.Equal(t, []string{mailKey("user@example.com")}, e.limiter.hits)
+	assert.Equal(t, []string{"mail:ip:" + testIP, mailKey("user@example.com")}, e.limiter.hits)
 
 	// もう一度申し込むと、古い未使用のトークンは消える
-	require.NoError(t, e.svc.ForgotPassword(context.Background(), "user@example.com"))
+	require.NoError(t, e.svc.ForgotPassword(context.Background(), "user@example.com", testIP))
 	e.svc.Wait()
 	assert.Equal(t, 1, e.emailTokens.count(u.ID, port.EmailPurposeReset))
 }
@@ -230,12 +259,12 @@ func TestForgotPassword_PasswordUser(t *testing.T) {
 func TestForgotPassword_UnknownEmail(t *testing.T) {
 	e := newEnv(t)
 
-	err := e.svc.ForgotPassword(context.Background(), "nobody@example.com")
+	err := e.svc.ForgotPassword(context.Background(), "nobody@example.com", testIP)
 	e.svc.Wait()
 
 	require.NoError(t, err)
 	assert.Equal(t, 0, e.mailer.count())
-	assert.Equal(t, []string{mailKey("nobody@example.com")}, e.limiter.hits, "無いアドレスも同じように数える")
+	assert.Equal(t, []string{"mail:ip:" + testIP, mailKey("nobody@example.com")}, e.limiter.hits, "無いアドレスも同じように数える")
 }
 
 // Google の人には「Google でログインしてください」の案内を送る（トークンは作らない）
@@ -247,7 +276,7 @@ func TestForgotPassword_GoogleUser(t *testing.T) {
 		u.GoogleSub = &sub
 	})
 
-	err := e.svc.ForgotPassword(context.Background(), "user@example.com")
+	err := e.svc.ForgotPassword(context.Background(), "user@example.com", testIP)
 	e.svc.Wait()
 
 	require.NoError(t, err)
@@ -263,15 +292,34 @@ func TestForgotPassword_RateLimitedIsSilent(t *testing.T) {
 	e := newEnv(t)
 	seedUser(t, e, nil)
 	for range 3 {
-		require.NoError(t, e.svc.ForgotPassword(context.Background(), "user@example.com"))
+		require.NoError(t, e.svc.ForgotPassword(context.Background(), "user@example.com", testIP))
 		e.svc.Wait()
 	}
 
-	err := e.svc.ForgotPassword(context.Background(), "user@example.com")
+	err := e.svc.ForgotPassword(context.Background(), "user@example.com", testIP)
 	e.svc.Wait()
 
 	require.NoError(t, err)
 	assert.Equal(t, 3, e.mailer.count())
+}
+
+// 同じ IP からの申込みにも上限を付ける。アドレスを変えて、多くの人へ送らせる使われ方を防ぐ（13 の 7.1、#134）。
+// 上限を超えても返事は同じで、アドレスごとの回数（本人の枠）は減らさない
+func TestForgotPassword_IPLimitIsSilent(t *testing.T) {
+	e := newEnv(t)
+	seedUser(t, e, nil)
+	for i := range 10 {
+		require.NoError(t, e.svc.ForgotPassword(context.Background(), fmt.Sprintf("nobody%d@example.com", i), testIP))
+	}
+
+	require.NoError(t, e.svc.ForgotPassword(context.Background(), "user@example.com", testIP))
+	e.svc.Wait()
+	assert.Equal(t, 0, e.mailer.count())
+	assert.Zero(t, e.limiter.counts[mailKey("user@example.com")])
+
+	require.NoError(t, e.svc.ForgotPassword(context.Background(), "user@example.com", "198.51.100.7"), "ほかの IP からは送れる")
+	e.svc.Wait()
+	assert.Equal(t, 1, e.mailer.count())
 }
 
 // 登録の有無で返事の速さが変わらないよう、メールの送信を待たずに返す（14 の 6.3）。
@@ -283,7 +331,7 @@ func TestForgotPassword_DoesNotWaitForMail(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 
-	go func() { done <- e.svc.ForgotPassword(ctx, "user@example.com") }()
+	go func() { done <- e.svc.ForgotPassword(ctx, "user@example.com", testIP) }()
 
 	select {
 	case err := <-done:
@@ -307,7 +355,7 @@ func TestForgotPassword_TooManyInFlightIsSilent(t *testing.T) {
 		e.svc.bgSlots <- struct{}{}
 	}
 
-	err := e.svc.ForgotPassword(context.Background(), "user@example.com")
+	err := e.svc.ForgotPassword(context.Background(), "user@example.com", testIP)
 	e.svc.Wait()
 
 	require.NoError(t, err)
@@ -320,14 +368,14 @@ func TestForgotPassword_MailFailureIsSilent(t *testing.T) {
 	seedUser(t, e, nil)
 	e.mailer.err = errors.New("smtp down")
 
-	require.NoError(t, e.svc.ForgotPassword(context.Background(), "user@example.com"))
+	require.NoError(t, e.svc.ForgotPassword(context.Background(), "user@example.com", testIP))
 	e.svc.Wait()
 }
 
 func TestForgotPassword_InvalidEmail(t *testing.T) {
 	e := newEnv(t)
 	for _, email := range []string{"", "not-an-email"} {
-		err := e.svc.ForgotPassword(context.Background(), email)
+		err := e.svc.ForgotPassword(context.Background(), email, testIP)
 		e.svc.Wait()
 		_ = assertAppErr(t, err, apperror.KindInvalid, apperror.CodeValidation)
 	}
@@ -338,7 +386,7 @@ func TestForgotPassword_InvalidEmail(t *testing.T) {
 
 func forgotToken(t *testing.T, e *env) string {
 	t.Helper()
-	require.NoError(t, e.svc.ForgotPassword(context.Background(), "user@example.com"))
+	require.NoError(t, e.svc.ForgotPassword(context.Background(), "user@example.com", testIP))
 	e.svc.Wait()
 	return linkToken(t, e.mailer.last())
 }

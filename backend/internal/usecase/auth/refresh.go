@@ -87,6 +87,7 @@ func (s *Service) reused(ctx context.Context, userID, familyID string, usedAt, n
 type Me struct {
 	User                *user.User
 	TermsAgreed         bool
+	TermsAgreedBefore   bool // 前の版も含めて、同意したことがあるか（false なら S-13 に表示名の欄を出す）
 	CurrentTermsVersion string
 	IsAdmin             bool
 }
@@ -126,8 +127,8 @@ func (s *Service) UpdateDisplayName(ctx context.Context, userID, displayName str
 
 // AgreeToTerms は規約の今の版に同意する（A-15、14 の 2.2）。規約の判定はしない（同意するための API なので）。
 // 今の版と違えば 400 TERMS_VERSION_MISMATCH（画面が古い版を出したまま送ったとき）。
-// Google で初めて来た人の表示名（14 の 2.2）は #60 で足す。
-func (s *Service) AgreeToTerms(ctx context.Context, userID, version string) (*Me, error) {
+// displayName は、Google で初めて来た人が S-13 で直した表示名（14 の 2.2。nil なら変えない）。
+func (s *Service) AgreeToTerms(ctx context.Context, userID, version string, displayName *string) (*Me, error) {
 	me, err := s.GetMe(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -135,13 +136,34 @@ func (s *Service) AgreeToTerms(ctx context.Context, userID, version string) (*Me
 	if version != s.cfg.TermsVersion {
 		return nil, apperror.Invalid(user.CodeTermsVersionMismatch, "規約の版が今の版と違います")
 	}
-	now := s.d.Now().UTC()
-	if err := s.d.Users.UpdateTermsAgreement(ctx, userID, version, now); err != nil {
-		return nil, fmt.Errorf("規約への同意の記録: %w", err)
+	name := me.User.DisplayName
+	if displayName != nil {
+		name = user.NormalizeDisplayName(*displayName)
+		if err := user.ValidateDisplayName(name); err != nil {
+			return nil, err
+		}
 	}
+	now := s.d.Now().UTC()
+	// 表示名と同意は一緒に記録する（片方だけ残らないように）
+	err = s.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		if name != me.User.DisplayName {
+			if err := s.d.Users.UpdateDisplayName(ctx, userID, name); err != nil {
+				return fmt.Errorf("表示名の変更: %w", err)
+			}
+		}
+		if err := s.d.Users.UpdateTermsAgreement(ctx, userID, version, now); err != nil {
+			return fmt.Errorf("規約への同意の記録: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	me.User.DisplayName = name
 	me.User.TermsVersion = &version
 	me.User.TermsAgreedAt = &now
 	me.TermsAgreed = true
+	me.TermsAgreedBefore = true
 	return me, nil
 }
 
@@ -149,6 +171,7 @@ func (s *Service) toMe(u *user.User) *Me {
 	return &Me{
 		User:                u,
 		TermsAgreed:         u.AgreedTo(s.cfg.TermsVersion),
+		TermsAgreedBefore:   u.TermsVersion != nil,
 		CurrentTermsVersion: s.cfg.TermsVersion,
 		// 管理者は「メール確認済み かつ ADMIN_EMAILS に入っている人」（14 の 8.3）
 		IsAdmin: u.IsVerified() && slices.Contains(s.cfg.AdminEmails, u.Email),

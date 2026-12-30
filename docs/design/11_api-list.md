@@ -102,6 +102,7 @@ S1 はログイン・保存なしで編集画面を作る（04 の 2.1）ので�
 | `loginMethod` | `password` か `google`（S-11 の欄の出し分け） |
 | `emailVerified` | メール確認が済んだか（14 の 4.2） |
 | `termsAgreed`・`currentTermsVersion` | 今の版に同意しているか、今の版の番号（S-13 へ移すか） |
+| `termsAgreedBefore` | 前の版も含めて同意したことがあるか（S-13 で表示名の欄を出すか。14 の 5.4） |
 | `isAdmin` | 管理者か（ヘッダーのリンク、S-20） |
 | `reauthValidUntil` | 本人確認のやり直しの印の期限。無ければ null（S-12 で ① を飛ばすか） |
 

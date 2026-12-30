@@ -17,6 +17,7 @@ const me = {
   loginMethod: "password" as const,
   emailVerified: false,
   termsAgreed: true,
+  termsAgreedBefore: true,
   currentTermsVersion: "1.0",
   isAdmin: false,
   reauthValidUntil: null,
@@ -73,6 +74,18 @@ describe("VerifyEmailScreen（リンクから開いたとき）", () => {
 
     expect(await screen.findByText(/ログインしてから/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ログイン" })).toHaveAttribute("href", "/login?next=%2Fverify-email");
+  });
+});
+
+describe("VerifyEmailScreen（ログインしていないとき。#134）", () => {
+  it.each(["/verify-email", "/verify-email?token=old"])("%s：再送のボタンの代わりに、先にログインを案内する", async (path) => {
+    vi.mocked(authApi.verifyEmail).mockRejectedValue(new ApiError(400, "EMAIL_TOKEN_INVALID"));
+    vi.mocked(authApi.getMe).mockRejectedValue(new ApiError(401, REFRESH_INVALID));
+    openAt(path);
+    render(<VerifyEmailScreen />);
+
+    expect(await screen.findByRole("link", { name: "ログイン" })).toHaveAttribute("href", "/login?next=%2Fverify-email");
+    expect(screen.queryByRole("button", { name: /送/ })).not.toBeInTheDocument();
   });
 });
 

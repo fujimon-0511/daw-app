@@ -57,6 +57,8 @@ func New(logger *slog.Logger, deps Deps) *echo.Echo {
 	v1.POST("/auth/login", authH.Login)
 	v1.POST("/auth/refresh", authH.Refresh)
 	v1.POST("/auth/logout", authH.Logout)
+	v1.GET("/auth/google/start", authH.StartGoogle)
+	v1.GET("/auth/google/callback", authH.GoogleCallback)
 	v1.POST("/auth/email/verify", authH.VerifyEmail)
 	v1.POST("/auth/password/forgot", authH.ForgotPassword)
 	v1.POST("/auth/password/reset", authH.ResetPassword)

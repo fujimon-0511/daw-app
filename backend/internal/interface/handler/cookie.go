@@ -63,6 +63,30 @@ func (c Cookies) ClearSession(ctx *echo.Context) {
 	ctx.SetCookie(c.cookie(c.RefreshName(), "", RefreshCookiePath, -1))
 }
 
+// OAuthName は、Google ログインの途中の情報の Cookie の名前（14 の 5.2）。
+func (c Cookies) OAuthName() string {
+	if c.Secure {
+		return "__Host-oauth"
+	}
+	return "oauth"
+}
+
+// SetOAuth は、Google の画面へ出るときに、途中の情報（署名付き）を 10 分だけ覚える。
+// Google から戻ってくる移動でも送られるよう、SameSite は Lax。
+func (c Cookies) SetOAuth(ctx *echo.Context, value string) {
+	ctx.SetCookie(c.cookie(c.OAuthName(), value, "/", int(auth.GoogleStateTTL.Seconds())))
+}
+
+// ClearOAuth は、途中の情報を消す。
+func (c Cookies) ClearOAuth(ctx *echo.Context) {
+	ctx.SetCookie(c.cookie(c.OAuthName(), "", "/", -1))
+}
+
+// OAuth は、途中の情報の Cookie の値（無ければ ""）。
+func (c Cookies) OAuth(ctx *echo.Context) string {
+	return cookieValue(ctx, c.OAuthName())
+}
+
 // AccessToken は、リクエストのアクセストークンの Cookie の値（無ければ ""）。
 func (c Cookies) AccessToken(ctx *echo.Context) string {
 	return cookieValue(ctx, c.AccessName())
