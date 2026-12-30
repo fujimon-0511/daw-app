@@ -51,7 +51,7 @@ func Open(_ context.Context, dsn string) (*DB, error) {
 // Gorm は、リポジトリの実装で使う GORM を返す。
 func (d *DB) Gorm() *gorm.DB { return d.gorm }
 
-// Ping は DB につながるかを確かめる（health で使う）。
+// Ping は DB につながるかを確かめる（health/db で使う）。
 func (d *DB) Ping(ctx context.Context) error {
 	sqlDB, err := d.gorm.DB()
 	if err != nil {
