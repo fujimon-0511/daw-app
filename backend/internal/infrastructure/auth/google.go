@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
@@ -45,19 +46,24 @@ func NewGoogle(cfg GoogleConfig) *Google {
 
 func (g *Google) load() (*oidc.Provider, *oauth2.Config, error) {
 	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.provider == nil {
+	provider := g.provider
+	g.mu.Unlock()
+	if provider == nil {
+		// 読み込みの間はロックしない（Google が遅いときに、ほかの人が順番待ちにならないように。重なって読み込んでも困らない）
 		// この ctx は、あとで Google の公開鍵を読み直すときにも使われる。リクエストの ctx だと切れてしまう
 		p, err := oidc.NewProvider(oidc.ClientContext(context.Background(), g.client), g.cfg.Issuer)
 		if err != nil {
 			return nil, nil, fmt.Errorf("発行元（Google）の設定の読み込み: %w", err)
 		}
+		g.mu.Lock()
 		g.provider = p
+		g.mu.Unlock()
+		provider = p
 	}
-	return g.provider, &oauth2.Config{
+	return provider, &oauth2.Config{
 		ClientID:     g.cfg.ClientID,
 		ClientSecret: g.cfg.ClientSecret,
-		Endpoint:     g.provider.Endpoint(),
+		Endpoint:     provider.Endpoint(),
 		RedirectURL:  g.cfg.RedirectURL,
 		Scopes:       []string{oidc.ScopeOpenID, "email", "profile"},
 	}, nil
@@ -85,6 +91,11 @@ func (g *Google) Exchange(ctx context.Context, code, verifier, nonce string) (po
 		var re *oauth2.RetrieveError
 		if errors.As(err, &re) {
 			return port.GoogleIdentity{}, fmt.Errorf("code の取り替えを断られた（%s）", re.ErrorCode)
+		}
+		// つながらない・時間切れなど。URL（code は入らない）と理由だけなので、ログに残して調べられるようにする
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			return port.GoogleIdentity{}, fmt.Errorf("つながらない（Google）: %w", ue)
 		}
 		return port.GoogleIdentity{}, errors.New("code の取り替えに失敗した")
 	}

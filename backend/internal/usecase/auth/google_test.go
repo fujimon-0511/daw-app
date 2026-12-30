@@ -227,6 +227,46 @@ func TestAgreeToTerms_WithDisplayName(t *testing.T) {
 	assert.Equal(t, "ペンネーム", e.users.byID[res.User.ID].DisplayName)
 }
 
+// 同じ人がほぼ同時に 2 回来たら、先に作られたほうでログインする
+type racingUsers struct {
+	*fakeUsers
+	missed bool
+}
+
+func (r *racingUsers) FindByGoogleSub(ctx context.Context, sub string) (*user.User, error) {
+	if !r.missed {
+		r.missed = true
+		return nil, nil // 1 回目はまだ無い（このあと、もう片方が先に作る）
+	}
+	return r.fakeUsers.FindByGoogleSub(ctx, sub)
+}
+
+func TestCompleteGoogle_ConcurrentCreate(t *testing.T) {
+	e, g := newGoogleEnv(t)
+	first, err := googleLogin(t, e, g, "")
+	require.NoError(t, err)
+	e.svc.d.Users = &racingUsers{fakeUsers: e.users}
+
+	res, err := googleLogin(t, e, g, "")
+
+	require.NoError(t, err)
+	assert.Equal(t, first.User.ID, res.User.ID)
+	assert.Len(t, e.users.byID, 1)
+}
+
+// ログイン以外の目的で作った Cookie は、ログインに使えない（#143 で reauth を足すときのため）
+func TestCompleteGoogle_OtherPurpose(t *testing.T) {
+	e, g := newGoogleEnv(t)
+	start, err := e.svc.StartGoogle(context.Background(), "")
+	require.NoError(t, err)
+	_, err = e.svc.CompleteGoogle(context.Background(), GoogleCallbackInput{
+		Code: "good-code", State: g.req.State, ClientIP: "203.0.113.5",
+		StateCookie: strings.Replace(start.StateCookie, `"purpose":"login"`, `"purpose":"reauth"`, 1),
+	})
+	requireCode(t, err, user.CodeGoogleAuthFailed)
+	assert.Zero(t, g.calls)
+}
+
 func TestSafeNext(t *testing.T) {
 	for _, ok := range []string{"/songs", "/songs/abc?tab=1#x", "/", "/verify-email"} {
 		assert.Equal(t, ok, SafeNext(ok))
