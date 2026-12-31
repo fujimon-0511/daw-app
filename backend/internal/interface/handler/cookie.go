@@ -57,10 +57,37 @@ func (c Cookies) SetSession(ctx *echo.Context, s auth.Session) {
 	ctx.SetCookie(c.cookie(c.RefreshName(), s.RefreshToken, RefreshCookiePath, maxAge))
 }
 
-// ClearSession は、ログインの Cookie を 2 つとも消す（作ったときと同じ Path で）。
+// ClearSession は、ログインの Cookie（2 つと、本人確認の印）を消す（作ったときと同じ Path で）。
 func (c Cookies) ClearSession(ctx *echo.Context) {
 	ctx.SetCookie(c.cookie(c.AccessName(), "", "/", -1))
 	ctx.SetCookie(c.cookie(c.RefreshName(), "", RefreshCookiePath, -1))
+	// 本人確認の印も、ログインと一緒に終える（14 の 3.4）
+	ctx.SetCookie(c.reauthCookie("", -1))
+}
+
+// ReauthName は、本人確認をやり直した印の Cookie の名前（14 の 7章）。
+func (c Cookies) ReauthName() string {
+	if c.Secure {
+		return "__Host-reauth"
+	}
+	return "reauth"
+}
+
+// reauthCookie は、よそのサイトからの移動では送らない（SameSite=Strict。14 の 3.2）。
+func (c Cookies) reauthCookie(value string, maxAge int) *http.Cookie {
+	ck := c.cookie(c.ReauthName(), value, "/", maxAge)
+	ck.SameSite = http.SameSiteStrictMode
+	return ck
+}
+
+// SetReauth は、本人確認をやり直した印を 10 分だけ覚える。
+func (c Cookies) SetReauth(ctx *echo.Context, value string) {
+	ctx.SetCookie(c.reauthCookie(value, int(auth.ReauthTTL.Seconds())))
+}
+
+// Reauth は、本人確認の印の Cookie の値（無ければ ""）。
+func (c Cookies) Reauth(ctx *echo.Context) string {
+	return cookieValue(ctx, c.ReauthName())
 }
 
 // OAuthName は、Google ログインの途中の情報の Cookie の名前（14 の 5.2）。

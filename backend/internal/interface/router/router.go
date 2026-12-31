@@ -68,6 +68,8 @@ func New(logger *slog.Logger, deps Deps) *echo.Echo {
 	requireLogin := middleware.RequireLogin()
 	v1.GET("/me", authH.GetMe, requireLogin)
 	v1.PATCH("/me", authH.UpdateMe, requireLogin)
+	v1.DELETE("/me", authH.DeleteMe, requireLogin)
+	v1.POST("/auth/reauth", authH.Reauth, requireLogin)
 	v1.POST("/me/terms-agreement", authH.AgreeToTerms, requireLogin)
 	v1.POST("/auth/email/verify/resend", authH.ResendVerification, requireLogin)
 

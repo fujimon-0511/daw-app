@@ -24,6 +24,10 @@ const (
 	CodeGoogleAuthFailed       = "GOOGLE_AUTH_FAILED"
 	CodeGoogleEmailNotVerified = "GOOGLE_EMAIL_NOT_VERIFIED"
 	CodeEmailUsesPassword      = "EMAIL_USES_PASSWORD"
+	// 退会の前の本人確認（14 の 5.4・7章）
+	CodeReauthRequired = "REAUTH_REQUIRED"
+	CodeReauthMismatch = "REAUTH_MISMATCH"
+	CodePasswordNotSet = "PASSWORD_NOT_SET"
 )
 
 // 入力の決まり（13 の 6章、14 の 6.1、03 の 4.1）

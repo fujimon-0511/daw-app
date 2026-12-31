@@ -1,6 +1,7 @@
 // 保存できていない曲データをブラウザ（localStorage）に残す（D-06、09 の 5章、#118）。
 // ログインし直したあと・開き直したときに、残したものから保存を続ける。曲ごとに 1 つ
-const keyOf = (songId: string) => `daw:unsaved:${songId}`;
+const PREFIX = "daw:unsaved:";
+const keyOf = (songId: string) => PREFIX + songId;
 
 export type Backup = { data: unknown; revision: number };
 
@@ -29,6 +30,17 @@ export function readBackup(songId: string): Backup | null {
 export function clearBackup(songId: string): void {
   try {
     localStorage.removeItem(keyOf(songId));
+  } catch {
+    // 何もしない
+  }
+}
+
+/** すべての曲の分を消す（退会のとき、#143） */
+export function clearAllBackups(): void {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(PREFIX)) localStorage.removeItem(key);
+    }
   } catch {
     // 何もしない
   }

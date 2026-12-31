@@ -59,6 +59,7 @@ func newGoogleEnv(t *testing.T) (*env, *fakeGoogle) {
 	g := &fakeGoogle{id: googleTaro}
 	e.svc.d.Google = g
 	e.svc.d.States = fakeSealer{}
+	e.svc.d.Reauth = fakeSealer{}
 	return e, g
 }
 

@@ -27,6 +27,9 @@ func (f *fakeAuth) StartGoogle(_ context.Context, next string) (*auth.GoogleStar
 func (f *fakeAuth) CompleteGoogle(_ context.Context, in auth.GoogleCallbackInput) (*auth.GoogleResult, error) {
 	f.googleIn = in
 	if f.err != nil {
+		if f.googleErrResult != nil {
+			return f.googleErrResult, f.err
+		}
 		return &auth.GoogleResult{Next: "/songs/abc"}, f.err
 	}
 	return f.googleResult, nil

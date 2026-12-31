@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
@@ -31,6 +32,11 @@ type AuthService interface {
 	ResendVerification(ctx context.Context, userID string) (alreadyVerified bool, err error)
 	ForgotPassword(ctx context.Context, email, clientIP string) error
 	ResetPassword(ctx context.Context, token, password string) error
+	// 本人確認のやり直しと退会（A-11・A-16、#143）
+	Reauthenticate(ctx context.Context, userID, password string) (*auth.Reauth, error)
+	StartGoogleReauth(ctx context.Context, userID string) (*auth.GoogleStart, error)
+	ReauthValidUntil(userID, cookie string) *time.Time
+	DeleteAccount(ctx context.Context, userID, reauthCookie string) error
 }
 
 // Auth は登録・ログイン・ログアウトのハンドラー（A-01・A-02・A-04）。

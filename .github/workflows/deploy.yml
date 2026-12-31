@@ -166,15 +166,13 @@ jobs:
     needs: cloud-run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: frontend
+    # Vercel CLI はリポジトリの一番上で動かす。Vercel の Root Directory は frontend（16 の 6.5・6.7、#159）
     env:
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       # Vercel CLI の版（latest は使わない。16 の 11章）
-      VERCEL_CLI: vercel@58.4.4
+      VERCEL_CLI: vercel@69.11.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -188,6 +186,15 @@ jobs:
 
       - name: 設定を取得（vercel pull）
         run: npx --yes "$VERCEL_CLI" pull --yes --environment=production
+
+      # Root Directory が違うと、ビルドが分かりにくいエラーで止まるので、先に確かめる
+      - name: Vercel の Root Directory を確かめる
+        run: |
+          root="$(jq -r '.settings.rootDirectory // ""' .vercel/project.json)"
+          if [ "$root" != "frontend" ]; then
+            echo "::error::Vercel の Settings → Build and Deployment → Root Directory を frontend にしてください（今の値：${root:-空}）"
+            exit 1
+          fi
 
       - name: 作る（vercel build --prod）
         run: npx --yes "$VERCEL_CLI" build --prod

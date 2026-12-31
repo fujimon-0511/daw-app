@@ -38,7 +38,7 @@ MVP ＝ 最小限の機能で動く最初の版（Minimum Viable Product）。�
 | 本番 | 公開 | Vercel（`xxx.vercel.app`） | Cloud Run | Neon | Gmail の SMTP |
 
 - Mailpit：送ったメールを外に出さず画面で見られる道具
-- 手元と CI の PostgreSQL は、本番の Neon と同じ **バージョン 17** にそろえる（03 の SQL も 17 で確認済み）
+- 手元と CI の PostgreSQL は、本番の Neon と同じ **バージョン 18** にそろえる（#116。Neon で 17 を選べなかったため）
 - 手元の起動方法は 10章
 
 ### 2.2 本番の構成と地域
@@ -339,6 +339,10 @@ Dependabot の更新 PR は、小さな更新（パッチ・マイナー）を�
 
 Vercel CLI で `vercel pull`（設定を取得）→ `vercel build --prod`（Actions の中で作る）→ `vercel deploy --prebuilt --prod`（作ったものを出す）。Git 連携をしていないので、ここ以外から本番に出ることはない。
 
+- CLI は **リポジトリの一番上** で動かし、Vercel の Root Directory を `frontend` にする。`next.config.ts` が `shared/` を読むために `outputFileTracingRoot` をリポジトリの一番上にしていて、`frontend` の中で動かすとファイルの場所がずれて失敗するため（2026-12-31、#159）
+- CLI の版は Node.js 26 を知っているものにする（58.4.4 は知らずに失敗した。69.11.1 でビルドできることを確かめた）
+- 地域 `sin1` は `frontend/vercel.json` に書く。念のため Vercel の画面（Settings → Functions）でも同じにする
+
 ### 6.6 うまくいかなかったときの戻し方
 
 | 何を | 戻し方 |
@@ -385,7 +389,7 @@ Vercel CLI で `vercel pull`（設定を取得）→ `vercel build --prod`（Act
 
 **Vercel 側で必要なこと**
 
-- プロジェクトの Root Directory は空のままにする（`deploy.yml` は `frontend` の中で Vercel CLI を動かすため）。Git 連携はしない（2.3）
+- プロジェクトの Root Directory は `frontend` にする（6.5。違うと `deploy.yml` が止まって知らせる）。Git 連携はしない（2.3）
 - 環境変数（4.1 の Next.js の表）を Production に登録する
 
 **失敗の知らせ**：失敗は GitHub からメールで届く（6.1）。GitHub の Settings → Notifications → System → Actions で「失敗したワークフローだけ」のメールをオンにしておく（main に push した人、つまり PR をマージした人に届く）。
@@ -402,6 +406,8 @@ GitHub Actions のスケジュール実行で **1 日 1 回、日本時間の朝
 | 4 | 容量を確かめる | DB の大きさ（`pg_database_size`）とテーブルごとの大きさをログに出す |
 | 5 | **800MB を超えていたら Issue を作る** | 題名「DB の容量が 8 割を超えました」、ラベル `capacity-alert`。同じラベルの Issue が開いたままなら作らない（毎日増えないように） |
 
+- ワークフローは `.github/workflows/maintenance.yml`（#144）。`deploy.yml` と同じく、変数 `DEPLOY_ENABLED` が `true` になるまで動かない。Issue を書く権限は、DB の接続先を持たない別のジョブにだけ付ける
+- 1MB は 100 万バイトで数える。`DB_SIZE_ALERT_MB` が無ければ 800
 - Issue は GitHub からメールで届く（リポジトリの持ち主が通知を受け取る設定にしておく）。届いたら 03 の 7章のとおり上限の値を下げるなどを考える
 - 容量の正確な値は Neon の画面の数字を正とする（`pg_database_size` は目安）
 - ジョブ自体が失敗したときも GitHub からメールが届く
@@ -486,7 +492,7 @@ Neon の Free プランは **5 分使われないと止まり、動いている�
 |---|---|---|
 | 言語 | Go | 1.27.5（2026-12-18、Issue #2） |
 | 言語 | Node.js（LTS） | 26.15.1（2026-12-18、Issue #3） |
-| DB | PostgreSQL | 17（Neon・Docker） |
+| DB | PostgreSQL | 18.7（Docker。Neon は 18） |
 | フレームワーク | Echo／Next.js | Echo v5.5.0（2026-12-18、Issue #2）／Next.js 16.5.3（2026-12-18、Issue #3） |
 | その他 | 00 の 10章の表のライブラリ | `go.mod`・`package.json` を見る |
 

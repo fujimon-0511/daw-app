@@ -25,7 +25,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       // ログインが必要な画面は、ブラウザに残さない（ログアウトのあと「戻る」で見えないように。05 の 8章）
-      ...["/songs", "/songs/:id", "/terms/agree"].map((source) => ({
+      ...["/songs", "/songs/:id", "/terms/agree", "/settings", "/settings/delete"].map((source) => ({
         source,
         headers: [{ key: "Cache-Control", value: "private, no-store" }],
       })),
