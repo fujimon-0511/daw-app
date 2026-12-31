@@ -1,9 +1,10 @@
-// S-13 規約への同意の枠。ログインは確かめるが、規約の判定はしない（判定するとぐるぐる回るため。04 の 5章）
+// S-13 規約への同意・S-12 退会の枠。ログインは確かめるが、規約の判定はしない
+// （S-13 で判定するとぐるぐる回る。S-12 は、同意しない人も退会できるように。04 の 5章）
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/features/auth";
 import { RequireLogin } from "@/lib/guards";
 
-export default function TermsAgreeLayout({ children }: { children: React.ReactNode }) {
+export default function GateLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       <SiteHeader />
