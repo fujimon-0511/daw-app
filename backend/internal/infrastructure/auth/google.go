@@ -75,7 +75,12 @@ func (g *Google) AuthURL(_ context.Context, req port.GoogleAuthRequest) (string,
 	if err != nil {
 		return "", err
 	}
-	return conf.AuthCodeURL(req.State, oidc.Nonce(req.Nonce), oauth2.S256ChallengeOption(req.Verifier)), nil
+	opts := []oauth2.AuthCodeOption{oidc.Nonce(req.Nonce), oauth2.S256ChallengeOption(req.Verifier)}
+	if req.ForceLogin {
+		// Google が従わないこともあるので、戻ってきた人が本人かは usecase で必ず確かめる（14 の 7章）
+		opts = append(opts, oauth2.SetAuthURLParam("max_age", "0"), oauth2.SetAuthURLParam("prompt", "select_account"))
+	}
+	return conf.AuthCodeURL(req.State, opts...), nil
 }
 
 // Exchange は code を ID トークンに取り替えて確かめる。

@@ -1,6 +1,6 @@
 // 保存できていない曲データのブラウザへの退避（D-06、#118）のテスト
 import { beforeEach, describe, expect, it } from "vitest";
-import { clearBackup, readBackup, writeBackup } from "./unsavedSong";
+import { clearAllBackups, clearBackup, readBackup, writeBackup } from "./unsavedSong";
 
 const id = "0193f6a2-0000-7000-8000-0000000000a1";
 
@@ -13,6 +13,15 @@ describe("曲データの退避", () => {
     expect(readBackup("other")).toBeNull();
     clearBackup(id);
     expect(readBackup(id)).toBeNull();
+  });
+
+  it("まとめて消すと、すべての曲の退避が消え、ほかのものは残る（退会、#143）", () => {
+    writeBackup("a", {}, 1);
+    writeBackup("b", {}, 1);
+    writeBackup("c", {}, 1);
+    localStorage.setItem("other", "x");
+    clearAllBackups();
+    expect(Object.keys(localStorage)).toEqual(["other"]);
   });
 
   it("壊れた中身は無かったことにする", () => {

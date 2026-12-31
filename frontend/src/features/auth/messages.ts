@@ -27,7 +27,7 @@ export function validateDisplayName(value: string): string | undefined {
   return undefined;
 }
 
-/** Google ログインの失敗（/login?error=、14 の 5.4）の文。知らないコードは、ふつうの失敗と同じ文にする */
+/** Google ログインの失敗（/login?error=・/settings/delete?error=、14 の 5.4）の文。知らないコードは、ふつうの失敗と同じ文にする */
 export function googleErrorMessage(code: string): string {
   switch (code) {
     case "EMAIL_USES_PASSWORD":
@@ -36,6 +36,8 @@ export function googleErrorMessage(code: string): string {
       return "Google アカウントのメールアドレスの確認が済んでいません。Google で確認してから、もう一度お試しください。";
     case "RATE_LIMITED":
       return "少し時間をおいてから、もう一度お試しください。";
+    case "REAUTH_MISMATCH":
+      return "別の Google アカウントでログインしました。今お使いの Google アカウントで、もう一度確認してください。";
     default:
       return "Google でのログインができませんでした。もう一度お試しください。";
   }

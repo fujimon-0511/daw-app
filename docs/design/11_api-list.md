@@ -68,7 +68,7 @@ S1 はログイン・保存なしで編集画面を作る（04 の 2.1）ので�
 | A-08 | S-08、S-02・S-11 の帯、D-03、P-01 | F-06 | — |
 | A-09 | S-09 | F-06 | — |
 | A-10 | S-10 | F-06 | 400 `EMAIL_TOKEN_INVALID` |
-| A-11 | S-12 ① | F-27 | 401 `INVALID_CREDENTIALS` |
+| A-11 | S-12 ① | F-27 | 401 `INVALID_CREDENTIALS`、400 `PASSWORD_NOT_SET` |
 
 ### 3.2 自分のアカウント
 

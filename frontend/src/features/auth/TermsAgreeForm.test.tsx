@@ -56,6 +56,11 @@ describe("TermsAgreeForm", () => {
     expect(screen.getByRole("link", { name: "プライバシーポリシー" })).toHaveAttribute("target", "_blank");
   });
 
+  it("同意しない人は、退会を選べる（04 の 5章、#143）", async () => {
+    renderForm();
+    expect(await screen.findByRole("link", { name: "退会" })).toHaveAttribute("href", "/settings/delete");
+  });
+
   it("同意すると今の版を送り、戻り先（同じサイトの中）へ移る", async () => {
     vi.mocked(authApi.agreeToTerms).mockResolvedValue(undefined);
     renderForm("/songs/abc");

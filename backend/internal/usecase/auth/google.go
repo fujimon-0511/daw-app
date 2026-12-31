@@ -17,8 +17,11 @@ import (
 // GoogleStateTTL は、Google の画面へ出てから戻ってくるまでの期限（14 の 3.2・5.2）。
 const GoogleStateTTL = 10 * time.Minute
 
-// googlePurposeLogin は、ログイン・登録のための行き帰り。本人確認のやり直し（reauth）は退会（#143）で足す。
-const googlePurposeLogin = "login"
+// 行き帰りの目的（14 の 5.2）
+const (
+	googlePurposeLogin  = "login"  // ログイン・登録
+	googlePurposeReauth = "reauth" // 退会の前の本人確認のやり直し（14 の 7章）
+)
 
 // googleState は __Host-oauth の中身（14 の 5.2）。
 type googleState struct {
@@ -28,6 +31,7 @@ type googleState struct {
 	Purpose   string `json:"purpose"`
 	Next      string `json:"next"`
 	ExpiresAt int64  `json:"exp"`
+	UserID    string `json:"sub,omitempty"` // reauth のとき、確かめたい人
 }
 
 // GoogleStart は A-05 の結果。
@@ -38,12 +42,24 @@ type GoogleStart struct {
 
 // StartGoogle は Google の画面へ出る準備をする（A-05、14 の 5.1）。
 func (s *Service) StartGoogle(ctx context.Context, next string) (*GoogleStart, error) {
+	return s.startGoogle(ctx, googleState{Purpose: googlePurposeLogin, Next: SafeNext(next)})
+}
+
+// StartGoogleReauth は、本人確認のやり直しのために Google の画面へ出る準備をする（A-05 の purpose=reauth、14 の 7章）。
+func (s *Service) StartGoogleReauth(ctx context.Context, userID string) (*GoogleStart, error) {
+	if userID == "" {
+		return nil, apperror.Unauthenticated(apperror.CodeUnauthenticated)
+	}
+	return s.startGoogle(ctx, googleState{Purpose: googlePurposeReauth, UserID: userID})
+}
+
+func (s *Service) startGoogle(ctx context.Context, st googleState) (*GoogleStart, error) {
 	failed := apperror.Invalid(user.CodeGoogleAuthFailed, "Google ログインを始められません")
 	if s.d.Google == nil {
 		s.logger().WarnContext(ctx, "google login is not configured")
 		return nil, failed
 	}
-	st := googleState{Purpose: googlePurposeLogin, Next: SafeNext(next), ExpiresAt: s.d.Now().Add(GoogleStateTTL).Unix()}
+	st.ExpiresAt = s.d.Now().Add(GoogleStateTTL).Unix()
 	for _, dst := range []*string{&st.State, &st.Nonce, &st.Verifier} {
 		v, err := randomToken()
 		if err != nil {
@@ -51,7 +67,9 @@ func (s *Service) StartGoogle(ctx context.Context, next string) (*GoogleStart, e
 		}
 		*dst = v
 	}
-	url, err := s.d.Google.AuthURL(ctx, port.GoogleAuthRequest{State: st.State, Nonce: st.Nonce, Verifier: st.Verifier})
+	url, err := s.d.Google.AuthURL(ctx, port.GoogleAuthRequest{
+		State: st.State, Nonce: st.Nonce, Verifier: st.Verifier, ForceLogin: st.Purpose == googlePurposeReauth,
+	})
 	if err != nil {
 		s.logger().WarnContext(ctx, "google login start failed", slog.String("error", err.Error()))
 		return nil, failed
@@ -77,6 +95,8 @@ type GoogleResult struct {
 	Result
 	Next        string
 	TermsAgreed bool // false なら S-13 へ
+	IsReauth    bool // 本人確認のやり直しだった（成功も失敗も S-12 へ戻す。Session は空）
+	Reauth      *Reauth
 }
 
 // CompleteGoogle は、Google から戻ってきた人をログインさせる（A-06、14 の 5.1・5.3）。
@@ -91,11 +111,16 @@ func (s *Service) CompleteGoogle(ctx context.Context, in GoogleCallbackInput) (*
 		return out, failed
 	}
 	out.Next = SafeNext(st.Next)
+	out.IsReauth = st.Purpose == googlePurposeReauth
 	if in.Error != "" || in.Code == "" {
 		return out, failed
 	}
 	// Google への問い合わせを連打させない（ログインと同じ数え方。13 の 7.1）
-	if err := s.hit(ctx, "login:ip:"+in.ClientIP, s.cfg.Limits.LoginIPPerMin, time.Minute); err != nil {
+	if out.IsReauth {
+		if err := s.hitReauth(ctx, st.UserID); err != nil {
+			return out, err
+		}
+	} else if err := s.hit(ctx, "login:ip:"+in.ClientIP, s.cfg.Limits.LoginIPPerMin, time.Minute); err != nil {
 		return out, err
 	}
 
@@ -103,6 +128,9 @@ func (s *Service) CompleteGoogle(ctx context.Context, in GoogleCallbackInput) (*
 	if err != nil {
 		s.logger().WarnContext(ctx, "google login failed", slog.String("error", err.Error()))
 		return out, failed
+	}
+	if out.IsReauth {
+		return out, s.completeReauth(ctx, out, id, st.UserID, now)
 	}
 	if !id.EmailVerified {
 		return out, apperror.Invalid(user.CodeGoogleEmailNotVerified, "Google のメールアドレスが未確認です")
@@ -120,7 +148,23 @@ func (s *Service) CompleteGoogle(ctx context.Context, in GoogleCallbackInput) (*
 	}
 	out.Result = Result{User: u, Session: session}
 	out.TermsAgreed = u.AgreedTo(s.cfg.TermsVersion)
-	return out, nil
+	// ログインした直後（10 分以内）は、退会の前の本人確認を飛ばせる（14 の 7章）
+	out.Reauth, err = s.newReauth(u.ID, now)
+	return out, err
+}
+
+// completeReauth は、Google から戻ってきた人が、出ていった本人と同じかを確かめて印を作る（14 の 7章）。
+// 別の人なら REAUTH_MISMATCH。ユーザーは作らず、ログインの状態も変えない。
+func (s *Service) completeReauth(ctx context.Context, out *GoogleResult, id port.GoogleIdentity, userID string, now time.Time) error {
+	u, err := s.d.Users.FindByGoogleSub(ctx, id.Sub)
+	if err != nil {
+		return fmt.Errorf("ユーザーの読み込み（Google）: %w", err)
+	}
+	if u == nil || u.ID != userID {
+		return apperror.Invalid(user.CodeReauthMismatch, "別の Google アカウントです")
+	}
+	out.Reauth, err = s.newReauth(u.ID, now)
+	return err
 }
 
 // openGoogleState は、Cookie の署名・期限・目的と、URL の state が合うかを確かめる。
@@ -134,7 +178,7 @@ func (s *Service) openGoogleState(cookie, state string, now time.Time) (googleSt
 		return googleState{}, false
 	}
 	ok := st.State != "" && subtle.ConstantTimeCompare([]byte(st.State), []byte(state)) == 1 &&
-		st.Purpose == googlePurposeLogin && now.Unix() < st.ExpiresAt
+		(st.Purpose == googlePurposeLogin || st.Purpose == googlePurposeReauth && st.UserID != "") && now.Unix() < st.ExpiresAt
 	return st, ok
 }
 

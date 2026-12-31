@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -85,6 +86,15 @@ func run() error {
 			RedirectURL:  cfg.AppOrigin + "/api/v1/auth/google/callback",
 		})
 	}
+	// 手元で COOKIE_SIGNING_SECRET が無いときは、起動のたびに作る（本番は必須なので、ここは通らない）
+	cookieKey := cfg.CookieSigningSecret
+	if len(cookieKey) == 0 {
+		cookieKey = make([]byte, 32)
+		if _, err := rand.Read(cookieKey); err != nil {
+			logger.Error("cookie key error", slog.String("error", err.Error()))
+			return err
+		}
+	}
 	authSvc := authuc.NewService(authuc.Deps{
 		Users:       persistence.NewUserRepository(db),
 		Tokens:      persistence.NewRefreshTokenRepository(db),
@@ -95,7 +105,8 @@ func run() error {
 		Issuer:      jwt,
 		Limiter:     ratelimit.NewDB(db.Gorm(), time.Now).WithLogger(logger),
 		Google:      google,
-		States:      authinfra.NewCookieSealer(cfg.CookieSigningSecret, "oauth"),
+		States:      authinfra.NewCookieSealer(cookieKey, "oauth"),
+		Reauth:      authinfra.NewCookieSealer(cookieKey, "reauth"),
 		Logger:      logger,
 	}, authuc.Config{
 		TermsVersion: cfg.TermsVersion,
@@ -107,6 +118,7 @@ func run() error {
 			RegisterIPPerHour:  cfg.RateLimits.RegisterIPPerHour,
 			MailPerHour:        cfg.RateLimits.MailPerHour,
 			MailIPPerHour:      cfg.RateLimits.MailIPPerHour,
+			ReauthPer15Min:     cfg.RateLimits.ReauthPer15Min,
 		},
 	})
 
