@@ -122,6 +122,14 @@ jobs:
           if [ -n "$PROXY_SECRET" ]; then echo "::add-mask::$PROXY_SECRET"; fi
           export PROXY_SECRET
 
+          # 規約の版が画面（terms.ts）と違うと、新規登録も同意もできなくなるので、出す前に止める（#104）
+          want="$(sed -n 's/^  version: "\(.*\)",$/\1/p' frontend/src/features/legal/terms.ts)"
+          got="$(yq '.spec.template.spec.containers[0].env[] | select(.name == "TERMS_VERSION") | .value' "$svc")"
+          if [ -z "$want" ] || [ "$want" != "$got" ]; then
+            echo "::error::規約の版が違います（画面：${want:-不明}、Cloud Run の TERMS_VERSION：${got:-なし}）。Cloud Run の値を画面と同じにしてから、もう一度動かしてください"
+            exit 1
+          fi
+
           # 前のリビジョンの名前は消す（同じ名前では出せないため）
           yq -i '
             del(.spec.template.metadata.name) |
