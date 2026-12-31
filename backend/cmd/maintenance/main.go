@@ -20,8 +20,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
-
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/persistence"
 )
 
@@ -100,7 +98,7 @@ func connect(ctx context.Context, db *persistence.DB, log io.Writer) error {
 			return nil
 		}
 		if i == connectTries {
-			return fmt.Errorf("DB につながりません（%s）", safeReason(err))
+			return fmt.Errorf("DB につながりません（%s）", persistence.SafeReason(err))
 		}
 		_, _ = fmt.Fprintf(log, "DB につながりません（%d 回目）。少し待ってやり直します\n", i)
 		select {
@@ -109,15 +107,6 @@ func connect(ctx context.Context, db *persistence.DB, log io.Writer) error {
 		case <-time.After(retryWait):
 		}
 	}
-}
-
-// safeReason は、エラーから、接続先の情報が入らない部分（PostgreSQL のエラーの番号）だけを取り出す。
-func safeReason(err error) string {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		return "PostgreSQL のエラー " + pgErr.Code
-	}
-	return "通信の失敗か時間切れ"
 }
 
 // cleaned は、消した行の数。
@@ -130,7 +119,7 @@ type cleaned struct {
 func cleanup(ctx context.Context, db *persistence.DB) (cleaned, error) {
 	var c cleaned
 	if err := db.Gorm().WithContext(ctx).Raw(cleanupSQL).Scan(&c).Error; err != nil {
-		return cleaned{}, fmt.Errorf("片付けに失敗しました（%s）", safeReason(err))
+		return cleaned{}, fmt.Errorf("片付けに失敗しました（%s）", persistence.SafeReason(err))
 	}
 	return c, nil
 }
@@ -142,7 +131,7 @@ func reportSize(ctx context.Context, db *persistence.DB, log io.Writer) (int64, 
 		Bytes int64
 	}
 	if err := db.Gorm().WithContext(ctx).Raw(dbSizeSQL).Scan(&rows).Error; err != nil {
-		return 0, fmt.Errorf("大きさの確認に失敗しました（%s）", safeReason(err))
+		return 0, fmt.Errorf("大きさの確認に失敗しました（%s）", persistence.SafeReason(err))
 	}
 	var total int64
 	for _, r := range rows {

@@ -3,6 +3,7 @@ package persistence
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -25,9 +26,14 @@ type DB struct {
 }
 
 // Open は DB への接続を用意する。この時点ではまだつながない（DB が止まっていても起動はでき、
-// health/db が 503 を返して知らせる）。dsn は DATABASE_URL の値。エラーに dsn の中身（パスワード）は入れない。
+// health/db が 503 を返して知らせる）。dsn は DATABASE_URL の値。エラーに dsn の中身は入れない（safe_error.go）。
 func Open(_ context.Context, dsn string) (*DB, error) {
-	g, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
+	connector, err := newConnector(dsn)
+	if err != nil {
+		return nil, err
+	}
+	sqlDB := sql.OpenDB(connector)
+	g, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{
 		// GORM の SQL のログは出さない（曲データの中身などがログに出ないように。13 の 8.1）
 		Logger:               logger.Discard,
 		DisableAutomaticPing: true,
@@ -35,10 +41,7 @@ func Open(_ context.Context, dsn string) (*DB, error) {
 		NowFunc: func() time.Time { return time.Now().UTC() },
 	})
 	if err != nil {
-		return nil, fmt.Errorf("DB の接続の用意に失敗: %w", err)
-	}
-	sqlDB, err := g.DB()
-	if err != nil {
+		_ = sqlDB.Close()
 		return nil, fmt.Errorf("DB の接続の用意に失敗: %w", err)
 	}
 	sqlDB.SetMaxOpenConns(maxOpenConns)
