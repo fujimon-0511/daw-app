@@ -9,6 +9,9 @@
 /** 転送の待ち時間の上限。Vercel の maxDuration（60 秒）より少し短くし、Vercel に切られる前に 504 を返す（13 の 4.2） */
 export const PROXY_TIMEOUT_MS = 55_000;
 
+/** 送れる本文の上限（曲データの 1MB。これより小さい API ごとの上限は Go が確かめる。13 の 4.3） */
+export const MAX_BODY_BYTES = 1024 * 1024;
+
 export type ProxyOptions = {
   /** Go の URL（環境変数 GO_API_URL） */
   goApiUrl: string | undefined;
@@ -74,6 +77,11 @@ export async function forwardToGo(request: Request, options: ProxyOptions): Prom
     return finish(errorResponse(503, "SERVICE_UNAVAILABLE", "一時的に使えません", requestId));
   }
 
+  // 大きすぎると分かっている本文は、読み込まず、Go へも送らずに断る（#94）
+  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
+    return finish(errorResponse(413, "REQUEST_TOO_LARGE", "データが大きすぎます", requestId));
+  }
+
   const headers = new Headers(request.headers);
   for (const name of DROP_REQUEST_HEADERS) headers.delete(name);
   headers.set("x-proxy-secret", options.secret);
@@ -120,9 +128,11 @@ export async function forwardToGo(request: Request, options: ProxyOptions): Prom
 
 /**
  * 利用者の IP。Vercel が付ける x-real-ip、無ければ x-forwarded-for の先頭（13 の 4.1）。
- * Vercel はこの 2 つを自分で付け直すので、ブラウザが偽ることはできない。分からなければ undefined
+ * Vercel はこの 2 つを自分で付け直すので、ブラウザが偽ることはできない。分からなければ undefined。
+ * 「Vercel の上か」（環境変数 VERCEL）では分けない：この変数は Vercel の設定しだいで入らないことがあり、
+ * 入っていないと全員が 1 つのレート制限の枠を分け合ってしまうため（#94）
  */
-function pickClientIP(headers: Headers): string | undefined {
+export function pickClientIP(headers: Headers): string | undefined {
   const realIP = headers.get("x-real-ip")?.trim();
   if (realIP) return realIP;
   const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();

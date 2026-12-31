@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/persistence/testdsn"
 )
 
 // 本物の PostgreSQL を使うテスト。TEST_DATABASE_URL が無いときは飛ばす（CI では postgres:18 を起動して入れる）。
@@ -25,6 +27,9 @@ func testDatabaseURL(t *testing.T) string {
 			t.Fatal("CI なのに TEST_DATABASE_URL がありません（ci.yml の services・env を確認）")
 		}
 		t.Skip("TEST_DATABASE_URL が無いので、DB を使うテストは飛ばす")
+	}
+	if !testdsn.IsLocal(dsn) {
+		t.Fatal(testdsn.NotLocalMessage)
 	}
 	return dsn
 }

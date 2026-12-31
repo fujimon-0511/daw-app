@@ -11,6 +11,8 @@ export type LoggedInCheckOptions = {
   goApiUrl: string | undefined;
   /** Go との合言葉（環境変数 PROXY_SHARED_SECRET。秘密なのでログに出さない） */
   secret: string | undefined;
+  /** 利用者の IP（Go のレート制限が人ごとに数えられるように） */
+  clientIP?: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
 };
@@ -24,7 +26,7 @@ export async function isLoggedInOnServer(cookie: string | null, options: LoggedI
   try {
     const res = await fetchImpl(`${options.goApiUrl.replace(/\/+$/, "")}/api/v1/me`, {
       method: "GET",
-      headers: { cookie, "x-proxy-secret": options.secret, accept: "application/json" },
+      headers: { cookie, "x-proxy-secret": options.secret, accept: "application/json", ...(options.clientIP && { "x-client-ip": options.clientIP }) },
       redirect: "manual",
       cache: "no-store",
       signal: controller.signal,

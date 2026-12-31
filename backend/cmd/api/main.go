@@ -103,7 +103,7 @@ func run() error {
 		Tx:          persistence.NewTransactor(db),
 		Hasher:      authinfra.NewBcrypt(authinfra.DefaultBcryptCost),
 		Issuer:      jwt,
-		Limiter:     ratelimit.NewDB(db.Gorm(), time.Now),
+		Limiter:     ratelimit.NewDB(db.Gorm(), time.Now).WithLogger(logger),
 		Google:      google,
 		States:      authinfra.NewCookieSealer(cookieKey, "oauth"),
 		Reauth:      authinfra.NewCookieSealer(cookieKey, "reauth"),
