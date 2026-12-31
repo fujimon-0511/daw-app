@@ -3,10 +3,14 @@ package persistence
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net/url"
 	"strings"
 	"testing"
 
+	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/database"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -82,6 +86,18 @@ func TestConnectError_ServerRejects(t *testing.T) {
 			}
 		})
 	}
+}
+
+// SQL の途中で失敗したとき：番号と行だけを出す。やり直しを止める印（dirty）は残す（deploy.yml。#139）
+func TestSafeReason_Migration(t *testing.T) {
+	pgErr := &pgconn.PgError{Code: "42P07", Message: "dummyuser", Detail: "dummypass"}
+	broken := database.Error{OrigErr: pgErr, Err: "dummydb", Line: 12}
+
+	for _, err := range []error{broken, &broken} {
+		assert.Equal(t, "PostgreSQL のエラー 42P07、SQL の 12 行目", SafeReason(err))
+	}
+	assert.Contains(t, SafeReason(migrate.ErrDirty{Version: 3}), "dirty、番号 3")
+	assert.Equal(t, "通信の失敗など", SafeReason(errors.New("dummyhost")))
 }
 
 // 失敗した印が付いた DB では、本当に「dirty」が出る（deploy.yml の grep -qi "dirty" が見つける）
