@@ -1,7 +1,9 @@
 package ratelimit
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -191,4 +193,39 @@ func TestDB_Cleanup(t *testing.T) {
 	var keys []string
 	require.NoError(t, db.Gorm().Raw("SELECT key FROM rate_limits ORDER BY key").Scan(&keys).Error)
 	assert.Equal(t, []string{"login:ip:198.51.100.1"}, keys)
+}
+
+// 枠の切れ目：13:14:59 までは前の枠、13:15:00 ちょうどから新しい枠（#96）
+func TestDB_WindowBoundary(t *testing.T) {
+	clock := &fakeClock{t: time.Date(2026, 12, 29, 13, 14, 59, 0, time.UTC)}
+	l := NewDB(openDB(t).Gorm(), clock.Now)
+	hit := func() (bool, time.Duration) {
+		res, err := l.Hit(context.Background(), "k", 1, 15*time.Minute)
+		require.NoError(t, err)
+		return res.Allowed, res.RetryAfter
+	}
+
+	ok, _ := hit()
+	assert.True(t, ok)
+	ok, wait := hit()
+	assert.False(t, ok)
+	assert.Equal(t, time.Second, wait)
+
+	clock.Advance(time.Second)
+	ok, _ = hit()
+	assert.True(t, ok, "13:15:00 は新しい枠")
+}
+
+// 古い行の片付けに失敗しても数えるのは続け、WARN で知らせる（#96）
+func TestDB_CleanupFailureIsLogged(t *testing.T) {
+	var logs bytes.Buffer
+	l := NewDB(openDB(t).Gorm(), newClock().Now).WithLogger(slog.New(slog.NewJSONHandler(&logs, nil)))
+	l.cleanupEvery = 1
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // 片付けの SQL を必ず失敗させる
+
+	l.cleanup(ctx, time.Now())
+
+	assert.Contains(t, logs.String(), `"level":"WARN"`)
+	assert.Contains(t, logs.String(), "rate_limits cleanup failed")
 }

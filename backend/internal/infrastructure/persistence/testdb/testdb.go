@@ -17,6 +17,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib" // database/sql で PostgreSQL を使う
 
 	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/persistence"
+	"github.com/fujimon-0511/daw-app/backend/internal/infrastructure/persistence/testdsn"
 )
 
 var validName = regexp.MustCompile(`^[a-z0-9_]+$`)
@@ -31,6 +32,9 @@ func Open(t *testing.T, name string) *persistence.DB {
 			t.Fatal("CI なのに TEST_DATABASE_URL がありません（ci.yml の services・env を確認）")
 		}
 		t.Skip("TEST_DATABASE_URL が無いので、DB を使うテストは飛ばす")
+	}
+	if !testdsn.IsLocal(base) {
+		t.Fatal(testdsn.NotLocalMessage)
 	}
 	if !validName.MatchString(name) {
 		t.Fatalf("DB の名前は英小文字・数字・_ だけにする: %q", name)

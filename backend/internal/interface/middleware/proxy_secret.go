@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"strings"
+	"time"
 
 	"github.com/labstack/echo/v5"
 
@@ -25,7 +26,8 @@ const contextKeyClientIP = "middleware.client_ip"
 // ProxySecret は、Next.js との合言葉（X-Proxy-Secret）を確かめる（13 の 4.1、16 の 4.2）。
 //
 //   - secrets のどれかと一致すれば通す（取り替えの間は新旧の 2 つ）。空の値とは一致させない
-//   - 一致しなければ 404 NOT_FOUND（API があることも教えない）。セキュリティに関わるので WARN でログに出す（値は出さない）
+//   - 一致しなければ 404 NOT_FOUND（API があることも教えない）。セキュリティに関わるので WARN でログに出す（値は出さない）。
+//     1 分に 1 回だけ出し、間の回数は skipped に入れる（1 回ごとの記録はアクセスログに残る）
 //   - 比べるのにかかる時間から中身を推測されないよう、両方を SHA-256 にして長さをそろえ、
 //     subtle.ConstantTimeCompare で比べる。どれかと一致しても、残りとも必ず比べる
 //   - 合言葉が正しいときだけ X-Client-IP を信じ、ClientIP で取り出せるようにする
@@ -37,6 +39,7 @@ func ProxySecret(secrets []string, logger *slog.Logger) echo.MiddlewareFunc {
 		}
 	}
 
+	warn := &warnThrottle{now: time.Now}
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			req := c.Request()
@@ -45,11 +48,14 @@ func ProxySecret(secrets []string, logger *slog.Logger) echo.MiddlewareFunc {
 			req.Header.Del(HeaderProxySecret)
 
 			if !matchSecret(got, digests) {
-				logger.Warn("proxy secret mismatch",
-					slog.String("request_id", c.Response().Header().Get(echo.HeaderXRequestID)),
-					slog.String("route", c.Path()),
-					slog.String("client_ip", remoteIP(c)),
-				)
+				if skipped, ok := warn.allow(); ok {
+					logger.Warn("proxy secret mismatch",
+						slog.String("request_id", c.Response().Header().Get(echo.HeaderXRequestID)),
+						slog.String("route", c.Path()),
+						slog.String("client_ip", remoteIP(c)),
+						slog.Int64("skipped", skipped),
+					)
+				}
 				return apperror.NotFound(apperror.CodeNotFound)
 			}
 

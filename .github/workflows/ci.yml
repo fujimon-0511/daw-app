@@ -89,6 +89,10 @@ jobs:
       - name: 単体テスト（go test -race）
         run: go test -race ./...
 
+      # terms.ts は backend の外にあり、変わっても go test の結果の使い回しに気づかれないので、毎回流し直す（#104）
+      - name: 規約の版が画面と同じか
+        run: go test -count=1 -run TermsVersion ./internal/infrastructure/config/
+
       # 脆弱性検査（16 の 6.3）：実際に呼んでいる部分に脆弱性があれば止める
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
@@ -229,8 +233,20 @@ jobs:
       - name: ライブラリを入れる（npm ci）
         run: npm ci
 
+      # ブラウザ（画面なしで動く小さい版）は、Playwright の版ごとに取っておく。動くのに要る部品は GitHub の実行環境に入っている（#83）
+      - name: Playwright の版を調べる
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: ブラウザのキャッシュ
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-headless-shell
+
+      # キャッシュがあれば、すぐ終わる
       - name: Chromium を入れる
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --only-shell chromium
 
       - name: 偽の Google を起動する
         run: nohup node e2e/fake-google.mjs > "$RUNNER_TEMP/fake-google.log" 2>&1 &
