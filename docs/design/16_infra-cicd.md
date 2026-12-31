@@ -406,6 +406,8 @@ GitHub Actions のスケジュール実行で **1 日 1 回、日本時間の朝
 | 4 | 容量を確かめる | DB の大きさ（`pg_database_size`）とテーブルごとの大きさをログに出す |
 | 5 | **800MB を超えていたら Issue を作る** | 題名「DB の容量が 8 割を超えました」、ラベル `capacity-alert`。同じラベルの Issue が開いたままなら作らない（毎日増えないように） |
 
+- ワークフローは `.github/workflows/maintenance.yml`（#144）。`deploy.yml` と同じく、変数 `DEPLOY_ENABLED` が `true` になるまで動かない。Issue を書く権限は、DB の接続先を持たない別のジョブにだけ付ける
+- 1MB は 100 万バイトで数える。`DB_SIZE_ALERT_MB` が無ければ 800
 - Issue は GitHub からメールで届く（リポジトリの持ち主が通知を受け取る設定にしておく）。届いたら 03 の 7章のとおり上限の値を下げるなどを考える
 - 容量の正確な値は Neon の画面の数字を正とする（`pg_database_size` は目安）
 - ジョブ自体が失敗したときも GitHub からメールが届く

@@ -1,0 +1,72 @@
+# 毎日の片付けと DB の容量の確認（16 の 7章、13 の 10章、#144）
+# 期限の過ぎた行を消し、DB が 800MB を超えていたら Issue で知らせる。中身は backend/cmd/maintenance
+# 本番の用意（#67）が終わってリポジトリ変数 DEPLOY_ENABLED を "true" にするまで動かない（deploy.yml と同じ）
+# 失敗したら GitHub からメールで届く
+name: Maintenance
+
+on:
+  # 毎日 3:00 ごろ（日本時間）。cron は UTC なので 18:00。混んでいると遅れる。60 日更新が無いと自動で止まる
+  schedule:
+    - cron: "0 18 * * *"
+  # 手で動かす（Actions の画面の「Run workflow」）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maintenance
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: 片付けと容量の確認
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      over: ${{ steps.run.outputs.over }}
+      size_mb: ${{ steps.run.outputs.size_mb }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: 片付ける
+        id: run
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DB_SIZE_ALERT_MB: ${{ vars.DB_SIZE_ALERT_MB }}
+        run: go run ./cmd/maintenance
+
+  # Issue を書ける権限は、DB の接続先を持たないこのジョブだけに付ける
+  alert:
+    name: 容量の警告
+    needs: cleanup
+    if: needs.cleanup.outputs.over == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Issue を作る（同じラベルの Issue が開いていれば作らない）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SIZE_MB: ${{ needs.cleanup.outputs.size_mb }}
+        run: |
+          open="$(gh issue list --label capacity-alert --state open --json number --jq length)"
+          if [ "$open" != "0" ]; then
+            echo "::notice::知らせる Issue がもう開いているので、作りません（今 ${SIZE_MB} MB）"
+            exit 0
+          fi
+          gh issue create --title "DB の容量が 8 割を超えました" --label capacity-alert \
+            --body "毎日の確認（maintenance.yml）で、DB の大きさが約 ${SIZE_MB} MB でした。正確な値は Neon の画面で確かめてください。すること：03 の 7章（曲数などの上限を下げる）。対応したら、この Issue を閉じてください。"
