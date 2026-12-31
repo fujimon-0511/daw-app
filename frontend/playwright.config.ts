@@ -25,8 +25,6 @@ export default defineConfig({
         ...devices["Desktop Chrome"],
         // 編集画面は 1280px で使う前提（06）
         viewport: { width: 1280, height: 800 },
-        // ヘッドレスでも音の再生（AudioContext）を始められるようにする。音そのものは人の耳で確かめる
-        launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] },
       },
     },
   ],

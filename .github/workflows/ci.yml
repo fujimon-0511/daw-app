@@ -233,8 +233,20 @@ jobs:
       - name: ライブラリを入れる（npm ci）
         run: npm ci
 
+      # ブラウザ（画面なしで動く小さい版）は、Playwright の版ごとに取っておく。動くのに要る部品は GitHub の実行環境に入っている（#83）
+      - name: Playwright の版を調べる
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: ブラウザのキャッシュ
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-headless-shell
+
+      # キャッシュがあれば、すぐ終わる
       - name: Chromium を入れる
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --only-shell chromium
 
       - name: 偽の Google を起動する
         run: nohup node e2e/fake-google.mjs > "$RUNNER_TEMP/fake-google.log" 2>&1 &
