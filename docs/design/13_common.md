@@ -52,16 +52,17 @@ frontend/
   src/
     app/                       画面（URL ごとのフォルダ。App Router の決まり）
       (public)/                誰でも見られる画面：S-01・S-04・S-05・S-14〜S-18
-      (auth)/                  ログイン・登録の画面：S-06〜S-10・S-13
-      (app)/                   ログイン後の画面：S-02・S-03・S-11・S-12・S-19・S-20
+      (gate)/                  ログインは要るが、規約の同意は確かめない画面：S-12・S-13
+      (auth)/                  ログイン・登録の画面：S-06〜S-10
+      (app)/                   ログイン後の画面：S-02・S-03・S-11・S-19・S-20
       api/[...path]/route.ts   Go への転送（4章）
       not-found.tsx            S-16
       error.tsx                S-17
     features/                  機能ごとの部品・処理（画面の中身）
       editor/                  S-03 のピアノロール・再生・状態（Zustand）
       songs/                   S-02 とダイアログ D-01〜D-03
-      auth/                    ログイン・登録・メール確認・再設定
-      account/                 S-11・S-12・S-13
+      auth/                    ログイン・登録・メール確認・再設定・規約への同意（S-13）
+      account/                 S-11・S-12
       admin/                   S-20
     components/                どこでも使う見た目の部品（ボタン、ダイアログの枠、トースト、読み込み中）
     lib/
@@ -135,6 +136,15 @@ frontend/
 
 曲の持ち主の確認（N-03）はミドルウェアではなく usecase で行う（00 の 9章、14 の 8.2）。
 2 と 3 の間で、9章の共通のヘッダー（`Cache-Control: no-store`・`X-Content-Type-Options: nosniff`）を付ける（合言葉で断った返事にも付くように）。
+
+### 4.4 実装で決めたこと（2026-12-31、#94・#96・#99）
+
+- Next.js は、`Content-Length` が 1MB を超える本文を読み込まずに 413 で断る。API ごとの細かい上限と、長さを知らせない送り方は Go が断る
+- 合言葉が違うときの WARN は 1 分に 1 回だけ出し、間の回数を `skipped` に入れる（外から何度も叩かれてもログがあふれないように）
+- 利用者の IP は、Vercel が付ける `x-real-ip`・`x-forwarded-for` を使う。環境変数 `VERCEL` では分けない（設定しだいで入らず、入っていないと全員が 1 つの枠を分け合うため）
+- `src/proxy.ts`（ログイン済みかの確認）から Go を呼ぶときも `X-Client-IP` を渡す
+- ほかのタブが先に更新していて（`refreshed: false`）やり直しも 401 なら、0.5 秒待ってもう 1 回だけやり直す
+- **変えないと決めたもの**：壊れた JSON は `login:ip` では数えない（パスワードの計算をしない軽い処理で、一般の上限で数えている）／入力エラーで早く返るときにダミー計算をしない（アカウントの有無で変わらない所なので、時間の差から分からない）／ログイン中の人を IP でも数えることはしない（登録が IP ごとに 1 時間 5 回までなので、アカウントを増やして逃れる量は限られる。Google の登録は本物の Google アカウントが 1 つずつ要る）／JWT に iss・aud は入れない（作る側と使う側が同じ 1 つの Go で、鍵もほかに使っていない）／`rate_limits` に索引は足さない（毎日の片付けで表が小さいまま。遅くなったら足す）
 
 ## 5. エラー処理
 
@@ -362,26 +372,32 @@ API ごとのコードは 11 の 3章に書く。ここにはどの API でも�
 2026-12-18 に「GitHub Actions で1日1回」と決めた。動かし方（時刻・Issue の作り方・DB への接続情報の置き方）は 16 の 7章。Actions から **Go のコマンド `backend/cmd/maintenance`** を動かし、その中で次の SQL を実行する（ネイティブSQLなので 00 の 6章のとおり `.sql` ファイルに置く）。アプリに管理用の API は作らない。
 
 ```sql
--- cleanup.sql（backend/cmd/maintenance から実行）
--- 毎日1回：期限の過ぎた行を消す（03 の 4.4〜4.6）
-
--- 更新用トークン：期限が過ぎたものだけ消す。
--- 使用済み（used_at あり）でも期限内なら残す（再利用されたときに気づくため。14 の 3.3）
-DELETE FROM refresh_tokens WHERE expires_at < now();
-
--- メールのトークン：期限が過ぎたもの
-DELETE FROM email_tokens WHERE expires_at < now();
-
--- レート制限：1日より古い枠（03 の 4.6 の「100回に1回」の片付けの取りこぼし分）
-DELETE FROM rate_limits WHERE window_start < now() - interval '1 day';
+-- cleanup.sql（backend/cmd/maintenance）
+-- 毎日の片付け：期限の過ぎた行を消し、消した数を返す（13 の 10章）。1 つの文なので、途中で失敗したら何も消えない
+WITH
+-- 更新用トークン：使用済み（used_at あり）でも期限内なら残す（再利用されたときに気づくため。14 の 3.3）
+r AS (DELETE FROM refresh_tokens WHERE expires_at < now() RETURNING 1),
+-- メールのトークン
+e AS (DELETE FROM email_tokens WHERE expires_at < now() RETURNING 1),
+-- レート制限：1 日より古い枠（書き込みのついでの片付けの取りこぼし分。03 の 4.6）
+l AS (DELETE FROM rate_limits WHERE window_start < now() - interval '1 day' RETURNING 1)
+SELECT
+  (SELECT count(*) FROM r) AS refresh_tokens,
+  (SELECT count(*) FROM e) AS email_tokens,
+  (SELECT count(*) FROM l) AS rate_limits;
 ```
 
 ```sql
--- db_size.sql（backend/cmd/maintenance から実行）
--- 毎日1回：DB の容量（バイト）。800MB（1GB の 8 割）を超えたら Actions が Issue を作る（16 の 7章）
-SELECT pg_database_size(current_database()) AS bytes;
+-- db_size.sql（backend/cmd/maintenance）
+-- DB 全体の大きさ（name は空）と、テーブルごとの大きさ（索引なども含む）。大きい順。正確な値は Neon の画面を正とする（16 の 7章）
+SELECT '' AS name, pg_database_size(current_database()) AS bytes
+UNION ALL
+SELECT relname, pg_total_relation_size(relid) FROM pg_catalog.pg_statio_user_tables
+ORDER BY bytes DESC, name;
 ```
 
+- 2026-12-31（#144）に作った。消した行の数を返す 1 つの文にした。DB につながらないときは 10 秒おきに 5 回までやり直す（Neon の起動待ち）
+- 公開リポジトリの Actions のログは誰でも見られるので、DB のエラーは番号だけを出し、接続先の情報は出さない
 - 数値（800MB）は 03 の 7章の「8割」。Actions の変数 `DB_SIZE_ALERT_MB` で持つ（16 の 4.1）
 - `pg_database_size` は目安で、正確な値は Neon の画面の数字を正とする（16 の 7章）
 - メール未確認のまま古くなったアカウントは、この片付けでは **消さない**（14 の 4.5）

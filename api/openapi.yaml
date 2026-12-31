@@ -122,6 +122,12 @@ paths:
       summary: A-05 Google の画面へ移す（14 の 5章）
       description: 画面の移動で使う（fetch では呼ばない）。始められないときは /login?error=GOOGLE_AUTH_FAILED へ移す
       parameters:
+        - name: purpose
+          in: query
+          description: reauth なら、退会の前の本人確認のやり直し（ログイン中だけ。戻り先は /settings/delete に決まっている。14 の 7章）
+          schema:
+            type: string
+            enum: [login, reauth]
         - name: next
           in: query
           description: ログインしたあとの戻り先（自分のサイトの中のパスだけ。使えなければ /songs）
@@ -151,7 +157,8 @@ paths:
         "302":
           description: |
             成功：ログインの Cookie を設定し、戻り先か /terms/agree へ。
-            失敗：/login?error= へ（GOOGLE_AUTH_FAILED・GOOGLE_EMAIL_NOT_VERIFIED・EMAIL_USES_PASSWORD・RATE_LIMITED）
+            失敗：/login?error= へ（GOOGLE_AUTH_FAILED・GOOGLE_EMAIL_NOT_VERIFIED・EMAIL_USES_PASSWORD・RATE_LIMITED）。
+            本人確認のやり直し（purpose=reauth）は、成功なら /settings/delete へ、失敗なら /settings/delete?error= へ（別の人なら REAUTH_MISMATCH）
   /auth/email/verify:
     post:
       operationId: verifyEmail
@@ -237,6 +244,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /auth/reauth:
+    post:
+      operationId: reauth
+      summary: A-11 本人確認のやり直し（パスワード。14 の 7章）
+      description: 正しければ、10 分有効の印の Cookie を付ける。Google の人は A-05 の purpose=reauth を使う
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReauthRequest"
+      responses:
+        "204":
+          description: 確かめた
+        "400":
+          description: PASSWORD_NOT_SET（Google の人）・VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: INVALID_CREDENTIALS（パスワードが違う）・UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: RATE_LIMITED（同じユーザー 5 回/15 分。13 の 7.1）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /me:
     get:
       operationId: getMe
@@ -272,6 +311,20 @@ paths:
           $ref: "#/components/responses/Error"
         "403":
           description: TERMS_NOT_AGREED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteMe
+      summary: A-16 退会する（曲もすべて消える。元に戻せない。14 の 7章、03 の 4.8）
+      responses:
+        "204":
+          description: 退会した。Cookie もすべて消す
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          description: REAUTH_REQUIRED（本人確認のやり直しが無い・10 分たった）
           content:
             application/json:
               schema:
@@ -612,7 +665,14 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: 本人確認のやり直しの印の期限。無ければ null（S2 では常に null）
+          description: 本人確認のやり直しの印の期限。無ければ null（退会の画面で本人確認を飛ばしてよいか。14 の 7章）
+    ReauthRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          description: 今のパスワード
     UpdateMeRequest:
       type: object
       required: [displayName]

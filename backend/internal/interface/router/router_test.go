@@ -5,9 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -255,4 +258,46 @@ func TestSecurityHeaders(t *testing.T) {
 
 	rec = serveRaw(e, http.MethodGet, "/api/v1/health", nil)
 	assert.Equal(t, "no-store", rec.Header().Get(echo.HeaderCacheControl))
+}
+
+// 一般のレート制限を超えたら、429 と待つ秒数（Retry-After）を返す（13 の 5.5、#96）
+func TestRateLimit_ThroughRouter(t *testing.T) {
+	logger := slog.New(slog.DiscardHandler)
+	e := New(logger, Deps{
+		DB: &fakeDB{}, AccessVerifier: testJWT, GeneralLimiter: ratelimit.NewMemory(1, time.Now),
+		ProxySecrets: []string{testProxySecret}, AppOrigin: testAppOrigin,
+	})
+
+	assert.Equal(t, http.StatusOK, serve(e, http.MethodGet, "/api/v1/health", nil).Code)
+	rec := serve(e, http.MethodGet, "/api/v1/health", nil)
+
+	assert.Equal(t, http.StatusTooManyRequests, rec.Code)
+	assert.Contains(t, rec.Body.String(), `"RATE_LIMITED"`)
+	seconds, err := strconv.Atoi(rec.Header().Get("Retry-After"))
+	require.NoError(t, err)
+	assert.Positive(t, seconds)
+}
+
+// レート制限の部品を渡し忘れたら、最初のリクエストではなく起動のときに止まる（#96）
+func TestNew_RequiresGeneralLimiter(t *testing.T) {
+	assert.PanicsWithValue(t, "router: GeneralLimiter がありません（レート制限なしでは動かさない）", func() {
+		New(slog.New(slog.DiscardHandler), Deps{DB: &fakeDB{}, AccessVerifier: testJWT})
+	})
+}
+
+// 本文の長さ（Content-Length）を知らせない送り方でも、上限を超えたら 413（#94）
+func TestBodyLimit_UnknownLength(t *testing.T) {
+	e, _ := newTestServer(t)
+	body := `{"email":"` + strings.Repeat("a", 17*1024) + `","password":"x"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", io.NopCloser(strings.NewReader(body)))
+	req.ContentLength = -1
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", testAppOrigin)
+	req.Header.Set("X-Proxy-Secret", testProxySecret)
+	rec := httptest.NewRecorder()
+
+	e.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusRequestEntityTooLarge, rec.Code)
+	assert.Contains(t, rec.Body.String(), `"REQUEST_TOO_LARGE"`)
 }

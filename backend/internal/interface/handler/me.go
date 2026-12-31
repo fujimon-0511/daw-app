@@ -38,7 +38,7 @@ func (h *Auth) GetMe(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, toMe(me))
+	return c.JSON(http.StatusOK, h.toMe(c, me))
 }
 
 // UpdateMe は A-13：表示名を変える。
@@ -51,10 +51,10 @@ func (h *Auth) UpdateMe(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, toMe(me))
+	return c.JSON(http.StatusOK, h.toMe(c, me))
 }
 
-func toMe(me *auth.Me) openapi.Me {
+func (h *Auth) toMe(c *echo.Context, me *auth.Me) openapi.Me {
 	return openapi.Me{
 		Id:                  uuid.MustParse(me.User.ID),
 		Email:               me.User.Email,
@@ -65,8 +65,8 @@ func toMe(me *auth.Me) openapi.Me {
 		TermsAgreedBefore:   me.TermsAgreedBefore,
 		CurrentTermsVersion: me.CurrentTermsVersion,
 		IsAdmin:             me.IsAdmin,
-		// 本人確認のやり直しの印（__Host-reauth）は退会（#143）で作る。それまではいつも null
-		ReauthValidUntil: nil,
+		// 退会の画面（S-12）が、本人確認を飛ばしてよいかの判断に使う（14 の 7章）
+		ReauthValidUntil: h.svc.ReauthValidUntil(me.User.ID, h.cookies.Reauth(c)),
 	}
 }
 
@@ -80,5 +80,5 @@ func (h *Auth) AgreeToTerms(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, toMe(me))
+	return c.JSON(http.StatusOK, h.toMe(c, me))
 }

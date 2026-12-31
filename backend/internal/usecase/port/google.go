@@ -7,6 +7,8 @@ type GoogleAuthRequest struct {
 	State    string // 行って帰ってきたのが同じ人か
 	Nonce    string // ID トークンの使い回しを防ぐ
 	Verifier string // PKCE の元の値（Google へはハッシュだけを送る）
+	// ForceLogin は、Google でログイン中でも、もう一度ログインを求める（本人確認のやり直し。14 の 7章）
+	ForceLogin bool
 }
 
 // GoogleIdentity は、Google から受け取って使う項目。これ以外は使わず、Google のアクセストークンも保存しない。

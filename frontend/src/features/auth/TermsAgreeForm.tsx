@@ -2,6 +2,7 @@
 // S-13 利用規約への同意（06 の 8.8）。RequireLogin（checkTerms={false}）の中で使う。
 // 初めての人も、規約の版が上がった人も、ここで今の版に同意するまで先へ進めない（04 の 5章）。
 // Google で初めての人には、表示名の欄も出す（Google の名前は本名のことが多いため。14 の 2.2）
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/Button";
@@ -79,7 +80,10 @@ export function TermsAgreeForm({ next }: { next?: string }) {
         <button type="button" onClick={onLogout} disabled={busy} className="underline">
           ログアウト
         </button>
-        {/* 退会（S-12）への入り口は、S-12 ができたら足す */}
+        ・
+        <Link href="/settings/delete" className="underline">
+          退会
+        </Link>
       </p>
     </AuthCard>
   );

@@ -27,6 +27,24 @@ func (e MeLoginMethod) Valid() bool {
 	}
 }
 
+// Defines values for StartGoogleLoginParamsPurpose.
+const (
+	Login  StartGoogleLoginParamsPurpose = "login"
+	Reauth StartGoogleLoginParamsPurpose = "reauth"
+)
+
+// Valid indicates whether the value is a known member of the StartGoogleLoginParamsPurpose enum.
+func (e StartGoogleLoginParamsPurpose) Valid() bool {
+	switch e {
+	case Login:
+		return true
+	case Reauth:
+		return true
+	default:
+		return false
+	}
+}
+
 // AuthUser 登録・ログインのあとに返す、ログインした人の基本の情報
 type AuthUser struct {
 	DisplayName   string             `json:"displayName"`
@@ -101,7 +119,7 @@ type Me struct {
 	IsAdmin             bool               `json:"isAdmin"`
 	LoginMethod         MeLoginMethod      `json:"loginMethod"`
 
-	// ReauthValidUntil 本人確認のやり直しの印の期限。無ければ null（S2 では常に null）
+	// ReauthValidUntil 本人確認のやり直しの印の期限。無ければ null（退会の画面で本人確認を飛ばしてよいか。14 の 7章）
 	ReauthValidUntil *time.Time `json:"reauthValidUntil"`
 
 	// TermsAgreed 今の版の利用規約に同意しているか（false なら S-13 へ）
@@ -113,6 +131,12 @@ type Me struct {
 
 // MeLoginMethod defines model for Me.LoginMethod.
 type MeLoginMethod string
+
+// ReauthRequest defines model for ReauthRequest.
+type ReauthRequest struct {
+	// Password 今のパスワード
+	Password string `json:"password"`
+}
 
 // RefreshResponse defines model for RefreshResponse.
 type RefreshResponse struct {
@@ -249,9 +273,15 @@ type GoogleLoginCallbackParams struct {
 
 // StartGoogleLoginParams defines parameters for StartGoogleLogin.
 type StartGoogleLoginParams struct {
+	// Purpose reauth なら、退会の前の本人確認のやり直し（ログイン中だけ。戻り先は /settings/delete に決まっている。14 の 7章）
+	Purpose *StartGoogleLoginParamsPurpose `form:"purpose,omitempty" json:"purpose,omitempty"`
+
 	// Next ログインしたあとの戻り先（自分のサイトの中のパスだけ。使えなければ /songs）
 	Next *string `form:"next,omitempty" json:"next,omitempty"`
 }
+
+// StartGoogleLoginParamsPurpose defines parameters for StartGoogleLogin.
+type StartGoogleLoginParamsPurpose string
 
 // VerifyEmailJSONRequestBody defines body for VerifyEmail for application/json ContentType.
 type VerifyEmailJSONRequestBody = EmailTokenRequest
@@ -264,6 +294,9 @@ type ForgotPasswordJSONRequestBody = ForgotPasswordRequest
 
 // ResetPasswordJSONRequestBody defines body for ResetPassword for application/json ContentType.
 type ResetPasswordJSONRequestBody = ResetPasswordRequest
+
+// ReauthJSONRequestBody defines body for Reauth for application/json ContentType.
+type ReauthJSONRequestBody = ReauthRequest
 
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = RegisterRequest

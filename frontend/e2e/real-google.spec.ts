@@ -70,3 +70,33 @@ test("メールで登録済みのアドレスは、結びつけずにパスワ�
   await expect(page.getByText(/メールとパスワードでログインしてください/)).toBeVisible();
   expect((await page.request.get("/api/v1/me")).status()).toBe(401);
 });
+
+test("退会：ログインした直後は本人確認を飛ばせる。時間がたったら Google で確認し、別の人では進めない（14 の 7章、#143）", async ({ page }) => {
+  const person = newPerson();
+  await page.goto("/login");
+  await page.getByRole("link", { name: /Google でログイン/ }).click();
+  await chooseOnGoogle(page, person);
+  await expect(page).toHaveURL(/\/terms\/agree/);
+
+  // 規約に同意しない人も退会できる。ログインした直後なので ② から始まる
+  await page.getByRole("link", { name: "退会" }).click();
+  await expect(page).toHaveURL(/\/settings\/delete$/);
+  await expect(page.getByRole("button", { name: "退会する" })).toBeDisabled();
+
+  // 10 分たった（印の Cookie が無い）→ Google で確認。別の人だと進めない
+  await page.context().clearCookies({ name: /reauth$/ });
+  await page.reload();
+  await page.getByRole("button", { name: "Google で確認" }).click();
+  await chooseOnGoogle(page, newPerson());
+  await expect(page).toHaveURL(/\/settings\/delete\?error=REAUTH_MISMATCH$/);
+  await expect(page.getByText(/別の Google アカウントでログインしました/)).toBeVisible();
+
+  // 本人なら ② へ進めて、退会できる
+  await page.getByRole("button", { name: "Google で確認" }).click();
+  await chooseOnGoogle(page, person);
+  await expect(page).toHaveURL(/\/settings\/delete$/);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "退会する" }).click();
+  await expect(page).toHaveURL(/\/goodbye$/);
+  expect((await page.request.get("/api/v1/me")).status()).toBe(401);
+});

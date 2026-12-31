@@ -61,6 +61,16 @@ describe("api.request", () => {
     await expect(createApiClient(f.impl).request("/me")).resolves.toEqual({ id: "u1" });
   });
 
+  it("ほかのタブが更新中で、新しい Cookie がまだ届いていなければ、少し待ってもう 1 回だけやり直す（#99）", async () => {
+    const f = fakeFetch({
+      "/api/v1/me": [unauthenticated, unauthenticated, () => json(200, { id: "u1" })],
+      "/api/v1/auth/refresh": [() => json(200, { refreshed: false })],
+    });
+    const api = createApiClient(f.impl, 0);
+    await expect(api.request("/me")).resolves.toEqual({ id: "u1" });
+    expect(f.calls.filter((c) => c.includes("refresh"))).toHaveLength(1);
+  });
+
   it("更新もできなければ REFRESH_INVALID（ログインし直し）", async () => {
     const f = fakeFetch({
       "/api/v1/me": [unauthenticated],
