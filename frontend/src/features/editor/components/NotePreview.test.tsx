@@ -49,6 +49,7 @@ describe("置いた音・押した鍵盤を短く鳴らす（#32）", () => {
   it("「書く」で音符を置くと、その高さを鳴らす。消すときは鳴らさない", async () => {
     const { scroller, pitch } = await openEditor();
     fireEvent.mouseDown(scroller, { clientX: KEYBOARD_WIDTH + 10, clientY: y, button: 0 });
+    fireEvent.mouseUp(window);
     expect(played().map((p) => p.note)).toEqual([midiToFrequency(pitch)]);
 
     fireEvent.contextMenu(scroller, { clientX: KEYBOARD_WIDTH + 10, clientY: y });
@@ -66,6 +67,7 @@ describe("置いた音・押した鍵盤を短く鳴らす（#32）", () => {
     const { scroller } = await openEditor();
     fireEvent.click(screen.getByRole("button", { name: "メロディを消音" }));
     fireEvent.mouseDown(scroller, { clientX: KEYBOARD_WIDTH + 10, clientY: y, button: 0 });
+    fireEvent.mouseUp(window);
     fireEvent.mouseDown(scroller, { clientX: 5, clientY: y, button: 0 });
     expect(played()).toEqual([]);
   });
@@ -131,6 +133,7 @@ describe("置いた音・押した鍵盤を短く鳴らす（#32）", () => {
   it("元に戻す・やり直しでは鳴らさない", async () => {
     const { scroller } = await openEditor();
     fireEvent.mouseDown(scroller, { clientX: KEYBOARD_WIDTH + 10, clientY: y, button: 0 });
+    fireEvent.mouseUp(window);
     expect(played()).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
     fireEvent.click(screen.getByRole("button", { name: "やり直し" }));

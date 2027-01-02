@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createInitialSong, type Song } from "@/lib/song";
 import { createEditorStore } from "../store/editorStore";
-import { dragCellAt, dragTo, finishDrag, grabAt, settledPreview, startDrag } from "./noteDrag";
+import { dragCellAt, dragTo, finishDrag, grabAt, settledPreview, startDrag, startPlace } from "./noteDrag";
 import type { CellView } from "./noteInput";
 import { KEYBOARD_WIDTH, ROW_HEIGHT, rowsOf } from "./pianoRollLayout";
 
@@ -160,5 +160,66 @@ describe("settledPreview（ドラッグ中の枠）", () => {
     const drag = startDrag(store.getState(), { pitch, tick: 500 }, KEYBOARD_WIDTH + 50, 0)!;
     const moved = dragTo(drag, { pitch, tick: 20 }, 8); // 0 tick ＝ ほかの音符と同じ開始位置
     expect(settledPreview(store.getState().song, "melody", moved)).toEqual(moved.preview);
+  });
+});
+
+describe("空いた所を押したまま横にドラッグして置く（#75）", () => {
+  // 空いた所：5 拍目（tick 1920 から）
+  const begin = (tick = 1930) => {
+    const { store } = setup();
+    const drag = startPlace(store.getState(), { pitch, tick })!;
+    return { store, drag };
+  };
+
+  it("押した所をグリッドに合わせて始点にし、動かさなければ 1 グリッド", () => {
+    const { drag } = begin(2030);
+    expect(drag.preview).toMatchObject({ pitch, start: 1920, duration: 120 });
+    expect(dragTo(drag, { pitch, tick: 2030 }, 8).preview.duration).toBe(120);
+  });
+
+  it("長さは離した位置までをグリッドに合わせる。高さは変えず、曲の終わりまで", () => {
+    const { drag } = begin();
+    expect(dragTo(drag, { pitch: pitch - 1, tick: 2410 }, 8).preview).toMatchObject({
+      pitch,
+      start: 1920,
+      duration: 480,
+    });
+    expect(dragTo(drag, { pitch, tick: 8 * 1920 }, 8).preview.duration).toBe(7 * 1920);
+  });
+
+  it("左へドラッグしたときは、始点そのままで 1 グリッド", () => {
+    const { drag } = begin();
+    expect(dragTo(drag, { pitch, tick: 100 }, 8).preview).toMatchObject({
+      start: 1920,
+      duration: 120,
+    });
+  });
+
+  it("離すと音符を置き、元に戻す 1 回で消える。動かしている間は曲データを変えない", () => {
+    const { store, drag } = begin();
+    const moved = dragTo(drag, { pitch, tick: 2400 }, 8);
+    expect(melodyNotes(store.getState().song)).toHaveLength(1);
+    expect(finishDrag(store.getState(), moved)?.ok).toBe(true);
+    expect(melodyNotes(store.getState().song)[1]).toMatchObject({
+      pitch,
+      start: 1920,
+      duration: 480,
+      velocity: 100,
+    });
+    store.getState().undo();
+    expect(melodyNotes(store.getState().song)).toHaveLength(1);
+  });
+
+  it("「書く」以外や、音符の上では始めない", () => {
+    expect(startPlace(setup("select").store.getState(), { pitch, tick: 1930 })).toBeNull();
+    expect(startPlace(setup("erase").store.getState(), { pitch, tick: 1930 })).toBeNull();
+    expect(startPlace(setup().store.getState(), { pitch, tick: 500 })).toBeNull();
+  });
+
+  it("単音のパートで後ろの音符を越えると、ドラッグ中の形は手前までに縮む", () => {
+    const { store } = setup();
+    const drag = startPlace(store.getState(), { pitch, tick: 0 })!;
+    const moved = dragTo(drag, { pitch, tick: 960 }, 8);
+    expect(settledPreview(store.getState().song, "melody", moved).duration).toBe(480);
   });
 });

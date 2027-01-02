@@ -4,9 +4,11 @@
 // 中身の大きさの「空の箱」をふつうにスクロールさせ、その上に見えている大きさの Canvas を重ねて、
 // スクロール位置に合わせて見えている所だけ描き直す。
 // クリックは手前の空の箱が受け取り、音符を置く・消す（#9、08 の 2章）。ドラッグで動かす・長さを変える（#10、08 の 3章）。
+// 空いた所は横になぞるとその長さで置く（#75）。置くのは離したとき。
 // パートはパート一覧で切りかえる（#11）。再生位置の線は Playhead（#12）。他のパートは薄く重ね、ドラムの行はドラムの音の名前にする（06 の 5.2）
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { drawPianoRoll } from "../lib/drawPianoRoll";
+import { addNote } from "../lib/noteEdit";
 import {
   dragCellAt,
   dragTo,
@@ -14,6 +16,7 @@ import {
   grabAt,
   settledPreview,
   startDrag,
+  startPlace,
   type DragMode,
   type NoteDrag,
 } from "../lib/noteDrag";
@@ -118,9 +121,10 @@ export function PianoRoll() {
       selectedPart: part,
       colors: PART_COLORS,
       showOthers,
-      dragging: dragShown,
+      dragging: drag?.mode === "place" ? undefined : dragShown,
+      placing: drag?.mode === "place" ? dragShown : undefined,
     });
-  }, [size, dpr, rows, rowHeight, song, part, showOthers, dragShown]);
+  }, [size, dpr, rows, rowHeight, song, part, showOthers, drag, dragShown]);
 
   // 曲データ・パート・大きさ・拡大率が変わったら描き直す
   const drawRef = useRef(draw);
@@ -164,7 +168,7 @@ export function PianoRoll() {
     return { el, x: e.clientX - rect.left, y: e.clientY - rect.top, view };
   };
 
-  // 押したマス目で音符を置く・消す。音符の上ならドラッグを始める。右クリックはブラウザのメニューを出さずに消す
+  // 押したマス目で音符を消す。音符の上なら動かす・長さを変える、空いた所なら置くドラッグを始める。右クリックはブラウザのメニューを出さずに消す
   const press = (e: MouseEvent<HTMLDivElement>, button: "primary" | "secondary") => {
     const { el, x, y, view } = pointOf(e);
     // スクロールバーの上（中身の見える所より右・下）では何もしない
@@ -186,10 +190,17 @@ export function PianoRoll() {
         updateDrag(started);
         return;
       }
+      const placing = startPlace(state, cell);
+      if (placing) {
+        e.preventDefault();
+        previewMark.current = { pitch: cell.pitch, at: -Infinity };
+        updateDrag(placing);
+        // 置けるときだけ、押した時点でその音を短く鳴らす
+        if (addNote(state.song, part, placing.preview).ok) preview(part, cell.pitch);
+        return;
+      }
     }
-    const result = pressCell(state, cell, button);
-    // 置けたら、その音を短く鳴らす（消したときは鳴らさない）
-    if (result?.ok && button === "primary" && state.tool === "draw") preview(part, cell.pitch);
+    pressCell(state, cell, button);
   };
 
   // 音符の上ではカーソルの形を変える（右端は長さ、ほかは移動）
