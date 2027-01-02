@@ -5,10 +5,10 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const variantClasses: Record<NonNullable<Props["variant"]>, string> = {
-  primary: "bg-brand text-white hover:bg-brand-hover",
+  primary: "border border-transparent bg-brand text-white hover:bg-brand-hover",
   secondary: "border border-control bg-surface text-ink hover:bg-hover",
   // 削除・退会など、取り返しのつかない操作（06 の 3章）
-  danger: "bg-danger text-white hover:bg-danger-hover",
+  danger: "border border-transparent bg-danger text-white hover:bg-danger-hover",
 };
 
 // どこでも使うボタン。見た目は 06 レイアウトで決めたら合わせる。

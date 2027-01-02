@@ -60,7 +60,7 @@ export function PartList() {
                 </button>
                 <button
                   type="button"
-                  className={msButton}
+                  className={`${msButton} ${track.muted ? "aria-pressed:border-ink! aria-pressed:bg-ink! aria-pressed:text-white! aria-pressed:shadow-none!" : ""}`}
                   aria-label={`${label}を消音`}
                   aria-pressed={track.muted}
                   onClick={() => setMuted(track.part, !track.muted)}
@@ -69,7 +69,7 @@ export function PartList() {
                 </button>
                 <button
                   type="button"
-                  className={msButton}
+                  className={`${msButton} ${solo ? "aria-pressed:border-[#8a6100]! aria-pressed:bg-amber-300! aria-pressed:text-ink! aria-pressed:shadow-none!" : ""}`}
                   aria-label={`${label}だけ鳴らす`}
                   aria-pressed={solo}
                   onClick={() => toggleSolo(track.part)}
