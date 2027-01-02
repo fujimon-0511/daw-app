@@ -223,3 +223,55 @@ describe("空いた所を押したまま横にドラッグして置く（#75）"
     expect(settledPreview(store.getState().song, "melody", moved).duration).toBe(480);
   });
 });
+
+// #176：和音のパートは縮めて置く仕組みが無いので、同じ高さの次の音符の開始で長さを止める
+describe("和音のパートで、同じ高さの次の音符をまたぐドラッグ（#176）", () => {
+  const chordRows = rowsOf("chord");
+  const chordPitch = chordRows[3].pitch;
+  const chordNotes = (song: Song) => song.tracks.find((t) => t.part === "chord")!.notes;
+
+  /** コードのパートの 1440 tick に、4 分音符が 1 つある状態 */
+  function setupChord() {
+    const store = createEditorStore({ song: createInitialSong(), random: seq() });
+    store.getState().selectPart("chord");
+    const added = store.getState().addNote({ pitch: chordPitch, start: 1440, duration: 480 });
+    if (!added.ok) throw new Error(added.error);
+    return store;
+  }
+
+  it("置くときは次の同じ高さの音符の開始で止まり、離すと曲に反映する", () => {
+    const store = setupChord();
+    const drag = startPlace(store.getState(), { pitch: chordPitch, tick: 480 })!;
+    const moved = dragTo(drag, { pitch: chordPitch, tick: 2880 }, 8);
+    expect(moved.preview).toMatchObject({ start: 480, duration: 960 });
+    expect(settledPreview(store.getState().song, "chord", moved)).toMatchObject({ duration: 960 });
+    expect(finishDrag(store.getState(), moved)?.ok).toBe(true);
+    expect(chordNotes(store.getState().song)[0]).toMatchObject({ start: 480, duration: 960 });
+  });
+
+  it("長さを変えるときも次の同じ高さの音符の開始で止まり、離すと曲に反映する", () => {
+    const store = setupChord();
+    const added = store.getState().addNote({ pitch: chordPitch, start: 0, duration: 480 });
+    if (!added.ok) throw new Error(added.error);
+    const note = chordNotes(store.getState().song)[0];
+    const drag = startDrag(
+      store.getState(),
+      { pitch: chordPitch, tick: 470 },
+      KEYBOARD_WIDTH + 41,
+      0,
+    )!;
+    expect(drag).toMatchObject({ mode: "resize", note });
+    const resized = dragTo(drag, { pitch: chordPitch, tick: 2880 }, 8);
+    expect(resized.preview.duration).toBe(1440);
+    expect(finishDrag(store.getState(), resized)).toEqual({ ok: true, id: added.id });
+    expect(chordNotes(store.getState().song)[0].duration).toBe(1440);
+  });
+
+  it("違う高さの音符では止まらない", () => {
+    const store = setupChord();
+    const drag = startPlace(store.getState(), { pitch: chordRows[4].pitch, tick: 480 })!;
+    const moved = dragTo(drag, { pitch: chordRows[4].pitch, tick: 2880 }, 8);
+    expect(moved.preview.duration).toBe(2400);
+    expect(finishDrag(store.getState(), moved)?.ok).toBe(true);
+  });
+});
