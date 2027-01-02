@@ -25,6 +25,8 @@ export type PianoRollView = {
   showOthers?: boolean;
   /** ドラッグ中の音符（編集中のパート）。元の場所の代わりに、今の位置に黄土の枠で描く */
   dragging?: Note;
+  /** 置く途中の仮の音符（編集中のパート）。まだ曲に無いので、薄く黄土の枠で足して描く */
+  placing?: Note;
 };
 
 /** 描画に使う Canvas の機能（テストで差しかえられるよう、必要なものだけ） */
@@ -126,7 +128,7 @@ export function drawPianoRoll(ctx: Ctx, v: PianoRollView): number {
       ? []
       : v.tracks.filter((t) => t.part !== v.selectedPart && !editingDrums && t.part !== "drums");
   const current = v.tracks.filter((t) => t.part === v.selectedPart);
-  const dragging = v.dragging;
+  const { dragging, placing } = v;
   let drawn = 0;
 
   for (const [list, faded] of [
@@ -137,10 +139,9 @@ export function drawPianoRoll(ctx: Ctx, v: PianoRollView): number {
     for (const track of list) {
       const color = v.colors[track.part];
       // ドラッグ中の音符は、元の場所に描かず今の位置に描く
-      const notes =
-        !faded && dragging
-          ? [...track.notes.filter((n) => n.id !== dragging.id), dragging]
-          : track.notes;
+      let notes: readonly Note[] = track.notes;
+      if (!faded && dragging) notes = [...notes.filter((n) => n.id !== dragging.id), dragging];
+      if (!faded && placing) notes = [...notes, placing];
       for (const note of notes) {
         const index = rowIndex.get(note.pitch);
         if (index === undefined || index < firstRow || index > lastRow) continue;
@@ -149,11 +150,12 @@ export function drawPianoRoll(ctx: Ctx, v: PianoRollView): number {
         const y = toY(index) + 1;
         const w = Math.max(2, note.duration * pxPerTick - 1);
         const h = rowHeight - 2;
-        ctx.globalAlpha = faded ? 0.3 : 1;
+        const isPlacing = !faded && note === placing;
+        ctx.globalAlpha = faded ? 0.3 : isPlacing ? 0.4 : 1;
         ctx.fillStyle = color;
         ctx.fillRect(x, y, w, h);
         ctx.globalAlpha = faded ? 0.7 : 1;
-        const isDragging = !faded && note === dragging;
+        const isDragging = isPlacing || (!faded && note === dragging);
         ctx.strokeStyle = isDragging ? COLOR.dragging : faded ? color : "rgba(0,0,0,0.35)";
         ctx.lineWidth = isDragging ? 2 : 1;
         ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
