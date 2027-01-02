@@ -97,6 +97,11 @@
   - 注意：Antigravity がログイン切れ（`agy login` が必要・人の作業）で、実装は Claude Sonnet が代わった。手元の Docker でテストするときは `frontend` だけでなく `shared/`・`api/` もマウントする（#178）。Docker が root で作ったファイル（`.next`）は `git worktree remove` で消えないので、Docker で消す
   - 新しい Issue：#176 和音のパートで次の音符をまたいで置くとき、#177 ダイアログを開いた直後のフォーカス、#178 Docker の流し方に shared/ を含める
 
+- **2027-01-02：第 9 弾**
+  - マージ済み：Dependabot PR #171（Go x/time）・#172（ajv）、PR #180（#176 和音のパートで、置く・長さを変えるとき同じ高さの次の音符の開始で止める）、PR #181（#177 ダイアログを開いた直後のフォーカス先を Tab と同じ判定に、#178 README に Docker でのテスト手順）。#180・#181 は Opus がレビュー（指摘なし）
+  - 残り：Dependabot PR #173（TypeScript 7）・#23（ESLint 10）は触っていない
+  - 注意：Antigravity はまたログイン切れ（`agy --version` や短い `-p` は動くが、作業の依頼で認証エラー）。`agy login` が必要（人の作業）。実装は Claude Sonnet が代わった
+
 ## 2026-12-30 にユーザーが決めたこと
 
 | 何を | 決めたこと |
