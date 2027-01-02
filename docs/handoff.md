@@ -1,6 +1,6 @@
 # 引き継ぎメモ（会話をまたいで作業を続けるため）
 
-最終更新：2026-12-31
+最終更新：2027-01-03
 
 ## 今どこまで進んだか
 
@@ -101,6 +101,15 @@
   - マージ済み：Dependabot PR #171（Go x/time）・#172（ajv）、PR #180（#176 和音のパートで、置く・長さを変えるとき同じ高さの次の音符の開始で止める）、PR #181（#177 ダイアログを開いた直後のフォーカス先を Tab と同じ判定に、#178 README に Docker でのテスト手順）。#180・#181 は Opus がレビュー（指摘なし）
   - 残り：Dependabot PR #173（TypeScript 7）・#23（ESLint 10）は触っていない
   - 注意：Antigravity はまたログイン切れ（`agy --version` や短い `-p` は動くが、作業の依頼で認証エラー）。`agy login` が必要（人の作業）。実装は Claude Sonnet が代わった
+
+- **2027-01-03：本番を公開した（#67 完了）**
+  - マージ済み：PR #180（#176）、#181（#177・#178）、#171・#172（依存）。第 9 弾は handoff の PR #182
+  - 本番の用意は、ユーザーの手元の手順書（リポジトリの外）どおりに行った。Cloud Run のサービス名は **`daw-app-api`**（`asia-southeast1`）。GitHub の変数 `CLOUD_RUN_SERVICE`・`APP_URL`・`DB_SIZE_ALERT_MB`・`DEPLOY_ENABLED=true` を登録済み
+  - Vercel の本番に `GO_API_URL`・`PROXY_SHARED_SECRET` を登録済み。Artifact Registry の「新しい 5 つだけ残す」自動削除も設定済み
+  - デプロイ（run 53308110834）は全部成功。health・health/db が ok、http→https、HSTS・X-Frame-Options、Cloud Run を直接開くと 404 を確認した
+  - 残り：#149（本物の Google ログイン・メール・Cookie の確認。人の作業）→ 済んだら #66 を閉じる。#144 は本番で片付けが 1 回動いたら閉じる
+  - 新しい Issue：#183 Google ログインのボタンにロゴが無い、#184 画面のデザインが質素すぎる（案を作ってユーザーが選ぶ）
+  - 注意：Antigravity はユーザーが再ログイン済み（2027-01-02）。Chrome でプロジェクトを作った Google アカウントを使うときは、アカウントの切り替えが要ることがある
 
 ## 2026-12-30 にユーザーが決めたこと
 
