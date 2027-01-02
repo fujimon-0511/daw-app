@@ -110,6 +110,17 @@ describe("LoginForm", () => {
     expect(screen.getByRole("link", { name: "新規登録" })).toHaveAttribute("href", "/signup?next=%2Fsongs%2Fabc");
   });
 
+  it("Google でログインのボタンに Google の G ロゴ（読み上げない画像）があり、名前は「Google でログイン」だけ（#183）", () => {
+    render(<LoginForm />);
+    const link = screen.getByRole("link", { name: "Google でログイン" });
+    const logo = link.querySelector("svg");
+    expect(logo).not.toBeNull();
+    expect(logo).toHaveAttribute("aria-hidden", "true");
+    // 公式の 4 色（青・緑・黄・赤）を使う
+    const fills = Array.from(link.querySelectorAll("path")).map((el) => el.getAttribute("fill")?.toUpperCase());
+    expect(fills).toEqual(expect.arrayContaining(["#4285F4", "#34A853", "#FBBC05", "#EA4335"]));
+  });
+
   it("パスワードの表示・非表示を切り替えられる", async () => {
     render(<LoginForm />);
     const input = screen.getByLabelText("パスワード");
