@@ -4,10 +4,10 @@ import Link from "next/link";
 export default function TopPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-6 py-16">
-      <h1 className="text-2xl font-semibold">作曲支援アプリ</h1>
-      <p className="text-zinc-600">準備中です。</p>
+      <h1 className="text-2xl font-bold">作曲支援アプリ</h1>
+      <p className="text-ink-sub">準備中です。</p>
       {/* ログイン画面（#59）ができたら、ログインの有無でボタンを出し分ける */}
-      <Link href="/songs" className="text-blue-700 underline">
+      <Link href="/songs" className="text-link underline">
         マイページ（曲の一覧）を開く
       </Link>
     </main>

@@ -14,7 +14,9 @@ import { SongSettingsDialog } from "./SongSettingsDialog";
 import { KeySelects, parseTempo } from "@/components/songSettingsFields";
 
 const button =
-  "rounded border border-zinc-300 bg-white px-2.5 py-1 text-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-lg border border-control bg-surface px-2.5 py-1 text-sm whitespace-nowrap hover:bg-hover disabled:cursor-not-allowed disabled:border-line disabled:bg-disabled disabled:text-ink-sub aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:font-bold aria-pressed:text-brand-hover aria-pressed:shadow-[inset_0_0_0_1px_var(--color-brand)]";
+const playButton =
+  "rounded-full border border-brand bg-brand px-3 py-1 text-sm font-semibold whitespace-nowrap text-white hover:bg-brand-hover";
 
 const TOOLS: { tool: EditorTool; label: string }[] = [
   { tool: "draw", label: "✎ 書く" },
@@ -23,10 +25,10 @@ const TOOLS: { tool: EditorTool; label: string }[] = [
 ];
 
 function Separator() {
-  return <span className="h-6 w-px bg-zinc-200" aria-hidden />;
+  return <span className="h-6 w-px bg-line" aria-hidden />;
 }
 
-const input = "rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-sm";
+const input = "rounded-lg border border-control bg-surface px-1.5 py-0.5 text-sm";
 
 /**
  * テンポの入力欄。Enter・欄から離れたときに決める。範囲外（01 の 5章）・整数でないときは元の値に戻す。
@@ -63,7 +65,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <span className="flex items-center gap-1 text-sm whitespace-nowrap">
       {label}
-      <span className="rounded border border-zinc-300 bg-white px-2 py-1">{children}</span>
+      <span className="rounded-lg border border-line bg-surface px-2 py-1">{children}</span>
     </span>
   );
 }
@@ -94,10 +96,10 @@ export function EditorToolbar() {
     <div
       role="toolbar"
       aria-label="編集の道具"
-      className="flex h-11 shrink-0 items-center gap-2 overflow-x-auto border-b border-zinc-200 bg-zinc-50 px-2.5"
+      className="flex h-11 shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-surface px-2.5"
     >
       {/* 再生中は「一時停止」に変わる（06 の 5.1） */}
-      <button type="button" className={button} onClick={() => void player.togglePlay()}>
+      <button type="button" className={playButton} onClick={() => void player.togglePlay()}>
         {playback === "playing" ? "❚❚ 一時停止" : "▶ 再生"}
       </button>
       <button type="button" className={button} onClick={player.stop}>
@@ -116,7 +118,7 @@ export function EditorToolbar() {
         キー
         <KeySelects {...key} className={input} onChange={(k) => updateSettings({ key: k })} />
       </span>
-      <span className="text-xs whitespace-nowrap text-zinc-600">4/4・{bars}小節</span>
+      <span className="text-xs whitespace-nowrap text-ink-sub">4/4・{bars}小節</span>
       <button type="button" className={button} onClick={() => setSettingsOpen(true)}>
         ⚙ 曲の設定
       </button>

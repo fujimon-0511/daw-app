@@ -2,7 +2,7 @@
 export default function NotFound() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-6 py-16">
-      <h1 className="text-2xl font-semibold">ページが見つかりません</h1>
+      <h1 className="text-2xl font-bold">ページが見つかりません</h1>
     </main>
   );
 }

@@ -37,11 +37,11 @@ export function DeleteAccountScreen({ error }: { error?: string }) {
 
   return (
     <AuthCard title="退会">
-      <ol aria-label="退会の流れ" className="mb-4 flex gap-3 text-sm text-zinc-500">
-        <li aria-current={confirmed ? undefined : "step"} className="aria-[current]:font-semibold aria-[current]:text-zinc-900">
+      <ol aria-label="退会の流れ" className="mb-4 flex gap-3 text-sm text-ink-sub">
+        <li aria-current={confirmed ? undefined : "step"} className="aria-[current]:font-bold aria-[current]:text-ink">
           ① 本人確認
         </li>
-        <li aria-current={confirmed ? "step" : undefined} className="aria-[current]:font-semibold aria-[current]:text-zinc-900">
+        <li aria-current={confirmed ? "step" : undefined} className="aria-[current]:font-bold aria-[current]:text-ink">
           ② 確認
         </li>
         <li>③ 完了</li>
@@ -180,7 +180,7 @@ function ConfirmStep({ setMessage, onReauthRequired }: { setMessage: (m: string)
 
   return (
     <>
-      <p className="mb-3 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
+      <p className="mb-3 rounded-lg border border-danger bg-danger-soft px-3 py-2 text-sm text-danger-ink">
         すべての曲{songs === undefined ? "" : `（${songs}曲）`}が消え、元に戻せません。
       </p>
       <label className="mb-4 flex items-start gap-2 text-sm">
@@ -188,7 +188,7 @@ function ConfirmStep({ setMessage, onReauthRequired }: { setMessage: (m: string)
         <span>理解しました</span>
       </label>
       <div className="flex items-center justify-end gap-4">
-        <Link href={me.termsAgreed ? "/settings" : "/terms/agree"} className="text-sm underline">
+        <Link href={me.termsAgreed ? "/settings" : "/terms/agree"} className="text-sm text-link underline">
           やめる
         </Link>
         <Button variant="danger" onClick={onDelete} disabled={busy || !understood}>

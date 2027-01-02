@@ -283,7 +283,7 @@ export function PianoRoll() {
           : "";
 
   return (
-    <main aria-label="ピアノロール" className="relative min-w-0 flex-1 overflow-hidden bg-white">
+    <main aria-label="ピアノロール" className="relative min-w-0 flex-1 overflow-hidden bg-surface">
       <div
         ref={scrollRef}
         data-testid="piano-roll-scroll"

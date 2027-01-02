@@ -118,7 +118,7 @@ export function VerifyEmailScreen({ resendCooldownSec = 60 }: { resendCooldownSe
   const loginPrompt = needLogin && (
     <p className="mb-3 text-sm">
       ログインしてから、もう一度送ってください。{" "}
-      <Link href={LOGIN_HREF} className="underline">
+      <Link href={LOGIN_HREF} className="text-link underline">
         ログイン
       </Link>
     </p>
@@ -134,7 +134,7 @@ export function VerifyEmailScreen({ resendCooldownSec = 60 }: { resendCooldownSe
         ) : (
           <div role="status">
             <p>確認できました</p>
-            <p className="mt-1 text-sm text-zinc-600">自動でマイページへ移ります。</p>
+            <p className="mt-1 text-sm text-ink-sub">自動でマイページへ移ります。</p>
           </div>
         )}
       </AuthCard>
@@ -160,7 +160,7 @@ export function VerifyEmailScreen({ resendCooldownSec = 60 }: { resendCooldownSe
     return (
       <AuthCard title="メールアドレスの確認">
         <p className="mb-4">メールアドレスは確認済みです。</p>
-        <Link href={next} className="underline">
+        <Link href={next} className="text-link underline">
           マイページへ
         </Link>
       </AuthCard>
@@ -171,7 +171,7 @@ export function VerifyEmailScreen({ resendCooldownSec = 60 }: { resendCooldownSe
     <AuthCard title="確認メールを送りました">
       <FormMessage message={error} />
       {notice && (
-        <p role="status" className="mb-3 rounded bg-green-50 px-3 py-2 text-sm text-green-800">
+        <p role="status" className="mb-3 rounded-lg bg-success-soft px-3 py-2 text-sm text-success">
           {notice}
         </p>
       )}
@@ -179,7 +179,7 @@ export function VerifyEmailScreen({ resendCooldownSec = 60 }: { resendCooldownSe
         {email ? <strong>{email}</strong> : "登録したメールアドレス"}
         {" "}に届いたメールのリンクを開いてください（24 時間有効）。
       </p>
-      <p className="mb-4 text-sm text-zinc-600">メールが届かないときは、迷惑メールフォルダも見てください。</p>
+      <p className="mb-4 text-sm text-ink-sub">メールが届かないときは、迷惑メールフォルダも見てください。</p>
       {loginPrompt}
       {!needLogin && (
         <Button type="button" variant="secondary" onClick={onResend} disabled={busy || wait > 0} className="w-full">
@@ -187,7 +187,7 @@ export function VerifyEmailScreen({ resendCooldownSec = 60 }: { resendCooldownSe
         </Button>
       )}
       <p className="mt-4 text-sm">
-        <Link href={next} className="underline">
+        <Link href={next} className="text-link underline">
           先に曲を作り始める
         </Link>
       </p>

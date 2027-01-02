@@ -15,7 +15,7 @@ import { formatUpdatedAt } from "./formatDate";
 type State = { status: "loading" } | { status: "ready"; list: SongList } | { status: "error" };
 
 const TITLE_MAX = 50;
-const mainButton = "rounded border border-blue-700 bg-blue-600 px-3 py-1.5 text-sm text-white disabled:cursor-not-allowed disabled:opacity-50";
+const mainButton = "rounded-full border border-brand bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:border-line disabled:bg-disabled disabled:text-ink-sub";
 
 export function SongListScreen() {
   const [state, setState] = useState<State>({ status: "loading" });
@@ -42,7 +42,7 @@ export function SongListScreen() {
 
   if (state.status === "loading") {
     return (
-      <p role="status" className="p-8 text-zinc-600">
+      <p role="status" className="p-8 text-ink-sub">
         読み込み中…
       </p>
     );
@@ -67,11 +67,11 @@ export function SongListScreen() {
     });
 
   return (
-    <main className="mx-auto max-w-[1120px] p-8">
+    <main className="mx-auto max-w-[1120px] p-4 sm:p-8">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold">マイページ</h1>
-          <p className="mt-1 text-sm text-zinc-600">
+          <h1 className="text-2xl font-bold">マイページ</h1>
+          <p className="mt-1 text-sm text-ink-sub">
             {songs.length} / {maxSongs} 曲
           </p>
         </div>
@@ -83,7 +83,7 @@ export function SongListScreen() {
       </div>
 
       {full && (
-        <p className="mt-4 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm">
+        <p className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm">
           曲数の上限（{maxSongs}曲）に達しています。不要な曲を消すと作れます。
         </p>
       )}
@@ -96,13 +96,13 @@ export function SongListScreen() {
           </button>
         </div>
       ) : (
-        <table className="mt-4 w-full border-collapse text-left text-sm">
+        <table className="mt-4 w-full border-separate border-spacing-0 rounded-2xl border border-line bg-surface text-left text-sm shadow-card">
           <thead>
-            <tr className="border-b border-zinc-300 text-zinc-600">
-              <th className="py-2 font-normal">曲名</th>
-              <th className="py-2 font-normal">公開</th>
-              <th className="py-2 font-normal">最終更新</th>
-              <th className="py-2" />
+            <tr className="text-xs text-ink-sub">
+              <th className="border-b border-line px-2 py-3 sm:px-4 font-normal">曲名</th>
+              <th className="border-b border-line px-2 py-3 sm:px-4 font-normal">公開</th>
+              <th className="border-b border-line px-2 py-3 sm:px-4 font-normal">最終更新</th>
+              <th className="border-b border-line px-2 py-3 sm:px-4" />
             </tr>
           </thead>
           <tbody>
@@ -167,16 +167,16 @@ function SongRow({ song, onDelete }: { song: SongSummary; onDelete: () => void }
   };
 
   return (
-    <tr className="border-b border-zinc-200">
-      <td className="py-2">
-        <Link href={`/songs/${song.id}`} className="text-blue-700 underline">
+    <tr className="[&:not(:last-child)>td]:border-b [&>td]:border-line">
+      <td className="min-w-[6em] px-2 py-3 sm:px-4">
+        <Link href={`/songs/${song.id}`} className="font-bold text-ink hover:underline">
           {song.title}
         </Link>
       </td>
-      <td className="py-2">{song.isPublic ? "公開" : "非公開"}</td>
-      <td className="py-2">{formatUpdatedAt(song.updatedAt)}</td>
-      <td className="relative py-2 text-right">
-        <Link href={`/songs/${song.id}`} className={`${dialogButton} mr-2 inline-block`}>
+      <td className="px-2 py-3 sm:px-4 whitespace-nowrap">{song.isPublic ? "公開" : "非公開"}</td>
+      <td className="px-2 py-3 sm:px-4 whitespace-nowrap">{formatUpdatedAt(song.updatedAt)}</td>
+      <td className="relative px-2 py-3 sm:px-4 text-right whitespace-nowrap">
+        <Link href={`/songs/${song.id}`} className={`${dialogButton} mr-1.5 inline-block sm:mr-2`}>
           編集
         </Link>
         {/* 削除は「…」の中に入れ、編集ボタンから離す（押し間違いを防ぐ。06 の 4.2） */}
@@ -197,13 +197,13 @@ function SongRow({ song, onDelete }: { song: SongSummary; onDelete: () => void }
             role="menu"
             aria-label={`${song.title} の操作`}
             onKeyDown={onMenuKeyDown}
-            className="absolute right-0 z-10 mt-1 rounded border border-zinc-300 bg-white py-1 shadow"
+            className="absolute right-0 z-10 mt-1 rounded-lg border border-line bg-surface py-1 shadow-card"
           >
             <button
               type="button"
               role="menuitem"
               tabIndex={-1}
-              className="block w-full px-4 py-1.5 text-left text-red-700"
+              className="block w-full px-4 py-1.5 text-left text-danger-ink hover:bg-danger-soft"
               onClick={() => {
                 setOpen(false);
                 onDelete();
@@ -280,12 +280,12 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
             maxLength={TITLE_MAX}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="mt-1 block w-full rounded border border-zinc-300 px-2 py-1"
+            className="mt-1 block h-10 w-full rounded-lg border border-control bg-surface px-2 py-1"
           />
         </label>
         <div className="mt-3 flex items-center gap-2 text-sm">
           <span>キー</span>
-          <KeySelects {...key} className="rounded border border-zinc-300 px-1 py-1" onChange={setKey} />
+          <KeySelects {...key} className="h-10 rounded-lg border border-control bg-surface px-1 py-1" onChange={setKey} />
         </div>
         <label className="mt-3 flex items-center gap-2 text-sm">
           テンポ
@@ -299,17 +299,17 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
             value={tempoText}
             aria-invalid={!tempoOk}
             onChange={(e) => setTempoText(e.target.value)}
-            className="w-20 rounded border border-zinc-300 px-2 py-1"
+            className="h-10 w-20 rounded-lg border border-control bg-surface px-2 py-1"
           />
           BPM
         </label>
         {!tempoOk && (
-          <p role="alert" className="mt-1 text-xs text-red-600">
+          <p role="alert" className="mt-1 text-xs text-danger-ink">
             テンポは {TEMPO_RANGE.min}〜{TEMPO_RANGE.max} の整数で入れてください
           </p>
         )}
         {error && (
-          <p role="alert" className="mt-2 text-sm text-red-700">
+          <p role="alert" className="mt-2 text-sm text-danger-ink">
             {error}
           </p>
         )}
@@ -366,7 +366,7 @@ function DeleteDialog({
     >
       <p className="text-sm">「{song.title}」を削除します。元に戻せません。</p>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-red-700">
+        <p role="alert" className="mt-2 text-sm text-danger-ink">
           {error}
         </p>
       )}

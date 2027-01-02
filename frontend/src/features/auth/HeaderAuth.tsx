@@ -78,7 +78,7 @@ export function HeaderAuth() {
   const loggedIn = state.status === "in";
   return (
     <>
-      <Link href={loggedIn ? "/songs" : "/"} className="font-semibold">
+      <Link href={loggedIn ? "/songs" : "/"} className="inline-block font-bold first-letter:text-brand">
         ♪ 作曲支援アプリ
       </Link>
       {/* 学習（S-05）のリンクは、S-05 を作るときに足す */}
@@ -109,7 +109,7 @@ export function HeaderAuth() {
               setMenuOpen(false);
               setNavOpen((o) => !o);
             }}
-            className="min-h-11 min-w-11 rounded border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
+            className="min-h-11 min-w-11 rounded-lg border border-control bg-surface px-3 py-1.5 hover:bg-hover"
           >
             ≡
           </button>
@@ -117,13 +117,13 @@ export function HeaderAuth() {
             <nav
               id="header-mobile-nav"
               aria-label="メインメニュー"
-              className="absolute right-0 z-10 mt-1 w-44 rounded border border-zinc-200 bg-white py-1 shadow"
+              className="absolute right-0 z-10 mt-1 w-44 rounded-lg border border-line bg-surface py-1 shadow-card"
             >
-              <Link href="/songs" className="block px-3 py-2 hover:bg-zinc-100" onClick={() => setNavOpen(false)}>
+              <Link href="/songs" className="block px-3 py-2 hover:bg-hover" onClick={() => setNavOpen(false)}>
                 マイページ
               </Link>
               {state.me.isAdmin && (
-                <Link href="/admin" className="block px-3 py-2 hover:bg-zinc-100" onClick={() => setNavOpen(false)}>
+                <Link href="/admin" className="block px-3 py-2 hover:bg-hover" onClick={() => setNavOpen(false)}>
                   管理者画面
                 </Link>
               )}
@@ -132,14 +132,14 @@ export function HeaderAuth() {
         </div>
       )}
       {state.status === "pending" && (
-        <div data-testid="header-auth-pending" className="h-8 w-40 rounded bg-zinc-200" aria-hidden />
+        <div data-testid="header-auth-pending" className="h-8 w-40 rounded bg-line" aria-hidden />
       )}
       {state.status === "out" && (
         <div className="flex items-center gap-2 text-sm">
-          <Link href="/login" className="rounded border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100">
+          <Link href="/login" className="rounded-lg border border-control bg-surface px-3 py-1.5 font-semibold hover:bg-hover">
             ログイン
           </Link>
-          <Link href="/signup" className="rounded bg-zinc-900 px-3 py-1.5 text-white hover:bg-zinc-700">
+          <Link href="/signup" className="rounded-lg bg-brand px-3 py-1.5 font-semibold text-white hover:bg-brand-hover">
             新規登録
           </Link>
         </div>
@@ -154,16 +154,16 @@ export function HeaderAuth() {
               setNavOpen(false);
               setMenuOpen((o) => !o);
             }}
-            className="rounded border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100"
+            className="rounded-lg border border-control bg-surface px-3 py-1.5 hover:bg-hover"
           >
             {state.me.displayName} ▼
           </button>
           {menuOpen && (
-            <div className="absolute right-0 z-10 mt-1 w-44 rounded border border-zinc-200 bg-white py-1 shadow">
-              <Link href="/settings" className="block px-3 py-2 hover:bg-zinc-100" onClick={() => setMenuOpen(false)}>
+            <div className="absolute right-0 z-10 mt-1 w-44 rounded-lg border border-line bg-surface py-1 shadow-card">
+              <Link href="/settings" className="block px-3 py-2 hover:bg-hover" onClick={() => setMenuOpen(false)}>
                 アカウント設定
               </Link>
-              <button type="button" onClick={onLogout} className="block w-full px-3 py-2 text-left hover:bg-zinc-100">
+              <button type="button" onClick={onLogout} className="block w-full px-3 py-2 text-left hover:bg-hover">
                 ログアウト
               </button>
             </div>

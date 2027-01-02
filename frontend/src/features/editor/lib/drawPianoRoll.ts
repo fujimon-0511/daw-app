@@ -51,17 +51,17 @@ export type Ctx = Pick<
 
 const COLOR = {
   background: "#ffffff",
-  blackRow: "#f4f4f5",
-  rowLine: "#e4e4e7",
-  barLine: "#71717a",
-  beatLine: "#d4d4d8",
-  gridLine: "#ececef",
+  blackRow: "#eef0f4",
+  rowLine: "#e3e6eb",
+  barLine: "#8a919e",
+  beatLine: "#a9b1be",
+  gridLine: "#e9ecf0",
   whiteKey: "#ffffff",
-  blackKey: "#52525b",
-  keyBorder: "#d4d4d8",
-  keyText: "#52525b",
-  ruler: "#fafafa",
-  rulerText: "#52525b",
+  blackKey: "#4b5160",
+  keyBorder: "#bfc5cf",
+  keyText: "#3f4653",
+  ruler: "#f6f7f9",
+  rulerText: "#3f4653",
   dragging: "#b8860b",
 };
 

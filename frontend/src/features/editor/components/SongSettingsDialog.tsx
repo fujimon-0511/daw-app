@@ -20,7 +20,7 @@ const BAR_OPTIONS = Array.from(
   (_, i) => BARS_RANGE.min + i,
 );
 
-const field = "rounded border border-zinc-300 bg-white px-2 py-1";
+const field = "h-10 rounded-lg border border-control bg-surface px-2 py-1";
 
 export function SongSettingsDialog({ onClose }: { onClose: () => void }) {
   const song = useEditorStore((s) => s.song);
@@ -132,7 +132,7 @@ export function SongSettingsDialog({ onClose }: { onClose: () => void }) {
           BPM
         </span>
         {!tempoOk && (
-          <p role="alert" className="col-start-2 text-xs text-red-600">
+          <p role="alert" className="col-start-2 text-xs text-danger-ink">
             テンポは {TEMPO_RANGE.min}〜{TEMPO_RANGE.max} の整数で入れてください
           </p>
         )}
@@ -153,7 +153,7 @@ export function SongSettingsDialog({ onClose }: { onClose: () => void }) {
           （{BARS_RANGE.min}〜{BARS_RANGE.max}）・4/4 拍子
         </span>
         {bars < song.bars && (
-          <p className="col-start-2 text-xs text-zinc-600">※ 減らすと、はみ出た音符は消えます</p>
+          <p className="col-start-2 text-xs text-ink-sub">※ 減らすと、はみ出た音符は消えます</p>
         )}
         {/* Enter で決定できるように（見えないボタン） */}
         <button type="submit" hidden />

@@ -14,7 +14,7 @@ export const PART_COLORS: Record<Part, string> = {
 };
 
 const msButton =
-  "rounded border border-zinc-300 px-1.5 text-xs leading-5 disabled:cursor-not-allowed";
+  "rounded-lg border border-control bg-surface px-1.5 text-xs leading-5 disabled:cursor-not-allowed aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:font-bold aria-pressed:shadow-[inset_0_0_0_1px_var(--color-brand)]";
 
 export function PartList() {
   const tracks = useEditorStore((s) => s.song.tracks);
@@ -30,9 +30,9 @@ export function PartList() {
   return (
     <aside
       aria-label="パート一覧"
-      className="flex w-[190px] shrink-0 flex-col gap-2 border-r border-zinc-200 bg-zinc-50 p-2"
+      className="flex w-[190px] shrink-0 flex-col gap-2 border-r border-line bg-surface p-2"
     >
-      <p className="text-xs text-zinc-600">パート（押して切りかえ）</p>
+      <p className="text-xs text-ink-sub">パート（押して切りかえ）</p>
       <ul className="flex flex-col gap-2">
         {tracks.map((track) => {
           const selected = track.part === selectedPart;
@@ -42,7 +42,7 @@ export function PartList() {
             <li
               key={track.part}
               aria-current={selected ? "true" : undefined}
-              className={`rounded border bg-white p-1.5 ${selected ? "border-2 border-blue-600" : "border-zinc-200"}`}
+              className={`rounded-xl border p-1.5 ${selected ? "border-2 border-brand bg-brand-soft" : "border-line bg-surface"}`}
             >
               <div className="flex items-center gap-1.5 text-sm">
                 <button
@@ -60,7 +60,7 @@ export function PartList() {
                 </button>
                 <button
                   type="button"
-                  className={`${msButton} ${track.muted ? "bg-zinc-700 text-white" : ""}`}
+                  className={`${msButton} ${track.muted ? "aria-pressed:border-ink! aria-pressed:bg-ink! aria-pressed:text-white! aria-pressed:shadow-none!" : ""}`}
                   aria-label={`${label}を消音`}
                   aria-pressed={track.muted}
                   onClick={() => setMuted(track.part, !track.muted)}
@@ -69,7 +69,7 @@ export function PartList() {
                 </button>
                 <button
                   type="button"
-                  className={`${msButton} ${solo ? "bg-amber-400" : ""}`}
+                  className={`${msButton} ${solo ? "aria-pressed:border-[#8a6100]! aria-pressed:bg-amber-300! aria-pressed:text-ink! aria-pressed:shadow-none!" : ""}`}
                   aria-label={`${label}だけ鳴らす`}
                   aria-pressed={solo}
                   onClick={() => toggleSolo(track.part)}
@@ -85,13 +85,13 @@ export function PartList() {
                 value={Math.round(track.volume * 100)}
                 onChange={(e) => setVolume(track.part, Number(e.target.value) / 100)}
                 aria-label={`${label}の音量`}
-                className="mt-1.5 h-1 w-full cursor-pointer accent-zinc-500"
+                className="mt-1.5 h-1 w-full cursor-pointer accent-brand"
               />
             </li>
           );
         })}
       </ul>
-      <div className="mt-2 flex flex-col gap-1 text-xs text-zinc-600">
+      <div className="mt-2 flex flex-col gap-1 text-xs text-ink-sub">
         <label className="flex items-center gap-1">
           <input
             type="checkbox"

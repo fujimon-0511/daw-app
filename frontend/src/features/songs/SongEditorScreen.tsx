@@ -59,16 +59,16 @@ export function SongEditorScreen({ id }: { id: string }) {
   switch (state.status) {
     case "loading":
       return (
-        <p role="status" className="p-8 text-zinc-600">
+        <p role="status" className="p-8 text-ink-sub">
           読み込み中…
         </p>
       );
     case "notFound":
       return (
         <main className="mx-auto max-w-3xl p-8">
-          <h1 className="text-xl font-bold">曲が見つかりません</h1>
+          <h1 className="text-2xl font-bold">曲が見つかりません</h1>
           <p className="mt-4">
-            <Link href="/songs" className="text-blue-700 underline">
+            <Link href="/songs" className="text-link underline">
               マイページへ
             </Link>
           </p>
@@ -78,7 +78,7 @@ export function SongEditorScreen({ id }: { id: string }) {
       return (
         <main className="mx-auto max-w-3xl p-8">
           <p role="alert">曲を読み込めませんでした。</p>
-          <button type="button" onClick={reload} className="mt-4 rounded border border-zinc-300 px-3 py-1.5 text-sm">
+          <button type="button" onClick={reload} className="mt-4 rounded-lg border border-control bg-surface px-3 py-2 text-sm font-semibold hover:bg-hover">
             もう一度読み込む
           </button>
         </main>

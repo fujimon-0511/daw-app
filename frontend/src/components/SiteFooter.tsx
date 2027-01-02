@@ -4,13 +4,13 @@ import { CopyrightYears } from "./CopyrightYears";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-zinc-200 px-6 py-6 text-center text-sm text-zinc-600">
+    <footer className="border-t border-line bg-surface px-6 py-6 text-center text-sm text-ink-sub">
       <nav aria-label="規約" className="flex justify-center gap-2">
-        <Link href="/terms" className="underline">
+        <Link href="/terms" className="text-link underline">
           利用規約
         </Link>
         <span aria-hidden>・</span>
-        <Link href="/privacy" className="underline">
+        <Link href="/privacy" className="text-link underline">
           プライバシーポリシー
         </Link>
       </nav>

@@ -15,11 +15,12 @@ type Props = {
 };
 
 export const dialogButton =
-  "rounded border border-zinc-300 bg-white px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-lg border border-control bg-surface px-3 py-2 text-sm font-semibold text-ink hover:bg-hover disabled:cursor-not-allowed disabled:border-line disabled:bg-disabled disabled:text-ink-sub";
 export const primaryButton =
-  "rounded border border-blue-700 bg-blue-600 px-3 py-1.5 text-sm text-white";
+  "rounded-lg border border-brand bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:border-line disabled:bg-disabled disabled:text-ink-sub";
 /** 取り返しのつかない操作（音符が消えるなど）のボタンは赤 */
-export const dangerButton = "rounded border border-red-700 bg-red-600 px-3 py-1.5 text-sm text-white";
+export const dangerButton =
+  "rounded-lg border border-danger bg-danger px-3 py-2 text-sm font-semibold text-white hover:bg-danger-hover disabled:cursor-not-allowed disabled:border-line disabled:bg-disabled disabled:text-ink-sub";
 
 /** Tab で移れる部品 */
 const FOCUSABLE =
@@ -120,18 +121,18 @@ export function Modal({ title, size = "medium", onClose, children, footer }: Pro
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`${size === "small" ? "w-80" : "w-[28rem]"} rounded-lg bg-white shadow-xl outline-none`}
+        className={`${size === "small" ? "w-80" : "w-[28rem]"} rounded-2xl bg-surface shadow-card outline-none`}
       >
-        <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3">
+        <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <h2 id={titleId} className="font-bold">
             {title}
           </h2>
-          <button type="button" aria-label="閉じる" className="px-1 text-zinc-500" onClick={onClose}>
+          <button type="button" aria-label="閉じる" className="rounded-lg px-1 text-ink-sub" onClick={onClose}>
             ×
           </button>
         </div>
         <div className="px-4 py-4 text-sm">{children}</div>
-        <div className="flex justify-end gap-2 border-t border-zinc-200 px-4 py-3">{footer}</div>
+        <div className="flex justify-end gap-2 border-t border-line px-4 py-3">{footer}</div>
       </div>
     </div>
   );

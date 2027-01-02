@@ -3,18 +3,18 @@ import type { LegalDocument } from "./types";
 
 export function LegalArticle({ doc }: { doc: LegalDocument }) {
   return (
-    <article className="mx-auto w-full max-w-[720px] px-6 py-10 leading-relaxed text-zinc-800">
-      <h1 className="text-2xl font-semibold">{doc.title}</h1>
-      <p className="mt-1 text-sm text-zinc-500">
+    <article className="mx-auto w-full max-w-[720px] px-6 py-10 leading-relaxed text-ink">
+      <h1 className="text-2xl font-bold">{doc.title}</h1>
+      <p className="mt-1 text-sm text-ink-sub">
         版 {doc.version} ・ {doc.date} 制定
       </p>
       <p className="mt-6">{doc.lead}</p>
 
-      <nav aria-label="目次" className="mt-6 rounded border border-zinc-200 bg-zinc-50 px-4 py-3">
+      <nav aria-label="目次" className="mt-6 rounded-2xl border border-line bg-surface px-4 py-3 shadow-card">
         <ol className="space-y-1 text-sm">
           {doc.sections.map((s) => (
             <li key={s.id}>
-              <a href={`#${s.id}`} className="text-blue-700 underline">
+              <a href={`#${s.id}`} className="text-link underline">
                 {s.heading}
               </a>
             </li>
@@ -24,7 +24,7 @@ export function LegalArticle({ doc }: { doc: LegalDocument }) {
 
       {doc.sections.map((s) => (
         <section key={s.id} id={s.id} className="mt-8 scroll-mt-4">
-          <h2 className="text-lg font-semibold">{s.heading}</h2>
+          <h2 className="text-lg font-bold">{s.heading}</h2>
           {s.body.map((part, i) =>
             typeof part === "string" ? (
               <p key={i} className="mt-2">

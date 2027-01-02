@@ -5,19 +5,19 @@ import type { SaveStatus } from "./saveController";
 import { useSave } from "./SaveProvider";
 
 const LABELS: Record<SaveStatus, { text: string; color: string }> = {
-  saved: { text: "✓ 保存済み", color: "text-green-700" },
-  pending: { text: "● 保存中…", color: "text-yellow-700" },
-  saving: { text: "● 保存中…", color: "text-yellow-700" },
-  error: { text: "⚠ 保存できていません（自動でやり直します）", color: "text-red-700" },
-  failed: { text: "⚠ 保存できませんでした（保存ボタンでやり直せます）", color: "text-red-700" },
-  offline: { text: "⚠ オフライン（つながったら保存します）", color: "text-red-700" },
-  conflict: { text: "⚠ 別の画面で更新されています", color: "text-red-700" },
-  expired: { text: "⚠ ログインの期限が切れました", color: "text-red-700" },
+  saved: { text: "✓ 保存済み", color: "text-success" },
+  pending: { text: "● 保存中…", color: "text-amber-700" },
+  saving: { text: "● 保存中…", color: "text-amber-700" },
+  error: { text: "⚠ 保存できていません（自動でやり直します）", color: "text-danger-ink" },
+  failed: { text: "⚠ 保存できませんでした（保存ボタンでやり直せます）", color: "text-danger-ink" },
+  offline: { text: "⚠ オフライン（つながったら保存します）", color: "text-danger-ink" },
+  conflict: { text: "⚠ 別の画面で更新されています", color: "text-danger-ink" },
+  expired: { text: "⚠ ログインの期限が切れました", color: "text-danger-ink" },
 };
 
 export function SaveIndicator({ buttonClassName }: { buttonClassName: string }) {
   const save = useSave();
-  if (!save) return <span className="text-sm text-zinc-500">保存しません（お試し版）</span>;
+  if (!save) return <span className="text-sm text-ink-sub">保存しません（お試し版）</span>;
   const { status } = save.state;
   const label = LABELS[status];
   return (
