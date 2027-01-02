@@ -1,16 +1,19 @@
-// 音符のドラッグ：位置・高さを動かす、右端をつかんで長さを変える（08 の 3章）。画面（PianoRoll）から呼ぶ、DOM を使わない部分
-import { TICKS_PER_BAR, type Note, type Part, type Song } from "@/lib/song";
+// 音符のドラッグ：位置・高さを動かす、右端をつかんで長さを変える（08 の 3章）、空いた所を横になぞって置く（#75）。画面（PianoRoll）から呼ぶ、DOM を使わない部分
+import { DEFAULT_VELOCITY, TICKS_PER_BAR, type Note, type Part, type Song } from "@/lib/song";
 import type { ActionResult, EditorState } from "../store/editorStore";
-import { moveNote, resizeNote } from "./noteEdit";
-import { noteAt, type Cell, type CellView } from "./noteInput";
+import { addNote, moveNote, resizeNote } from "./noteEdit";
+import { noteAt, snapToGrid, type Cell, type CellView } from "./noteInput";
 import { BAR_WIDTH, GRID_TICKS, KEYBOARD_WIDTH, RULER_HEIGHT } from "./pianoRollLayout";
 
 /** 右端から何 px までを「長さを変える」つかみ所にするか */
 export const RESIZE_EDGE_PX = 6;
 
-export type DragMode = "move" | "resize";
+export type DragMode = "move" | "resize" | "place";
 
-/** ドラッグ中の様子。note は動かす前の音符、preview は今の位置（離すまで曲データは変えない） */
+/**
+ * ドラッグ中の様子。note は動かす前の音符、preview は今の位置（離すまで曲データは変えない）。
+ * 置くとき（place）の note は、まだ曲に無い仮の音符（id は空）
+ */
 export type NoteDrag = {
   mode: DragMode;
   note: Note;
@@ -84,9 +87,27 @@ export function startDrag(
 }
 
 /**
+ * 空いた所を押して、置くドラッグを始める。始点はグリッドの左端、長さは最短の 1 グリッド。
+ * 「書く」以外や、音符の上なら null
+ */
+export function startPlace(state: EditorState, cell: Cell): NoteDrag | null {
+  if (state.tool !== "draw") return null;
+  const notes = state.song.tracks.find((t) => t.part === state.selectedPart)?.notes ?? [];
+  if (noteAt(notes, cell)) return null;
+  const note: Note = {
+    id: "",
+    pitch: cell.pitch,
+    start: snapToGrid(cell.tick),
+    duration: GRID_TICKS,
+    velocity: DEFAULT_VELOCITY,
+  };
+  return { mode: "place", note, from: cell, preview: note };
+}
+
+/**
  * マウスを動かしたときの、音符の新しい位置・長さ（グリッドに合わせる）。
  * - 動かす：動かした分だけずらし、開始位置をグリッドに合わせる。曲の外にははみ出さない
- * - 長さ：終わりをグリッドに合わせる。グリッド 1 つ分より短く・曲より長くはしない
+ * - 長さ・置く：終わりをグリッドに合わせる。グリッド 1 つ分より短く・曲より長くはしない
  */
 export function dragTo(drag: NoteDrag, cell: Cell, bars: number): NoteDrag {
   const { note } = drag;
@@ -106,6 +127,11 @@ export function dragTo(drag: NoteDrag, cell: Cell, bars: number): NoteDrag {
 /** 離したとき、曲データに反映する。動いていなければ何もしない（null） */
 export function finishDrag(state: EditorState, drag: NoteDrag): ActionResult | null {
   const { note, preview } = drag;
+  if (drag.mode === "place") {
+    // 動かさなくても置く（ふつうのクリック）。履歴に積むのはこの 1 回だけ
+    const { pitch, start, duration } = preview;
+    return state.addNote({ pitch, start, duration });
+  }
   if (drag.mode === "move") {
     if (preview.start === note.start && preview.pitch === note.pitch) return null;
     return state.moveNote(note.id, { start: preview.start, pitch: preview.pitch });
@@ -123,7 +149,9 @@ export function settledPreview(song: Song, part: Part, drag: NoteDrag): Note {
   const result =
     drag.mode === "move"
       ? moveNote(song, part, note.id, { start: preview.start, pitch: preview.pitch })
-      : resizeNote(song, part, note.id, preview.duration);
+      : drag.mode === "resize"
+        ? resizeNote(song, part, note.id, preview.duration)
+        : addNote(song, part, preview);
   if (!result.ok) return preview;
   const placed = result.song.tracks.find((t) => t.part === part)?.notes.find((n) => n.id === note.id);
   return placed ?? preview;

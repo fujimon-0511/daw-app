@@ -184,3 +184,12 @@ describe("drawPianoRoll のドラッグ中（#10）と行の線", () => {
   });
 });
 
+
+describe("drawPianoRoll の置く途中の音符（#75）", () => {
+  it("曲に無い仮の音符を、薄く 1 つ足して描く", () => {
+    const note = { id: "", pitch: 64, start: 0, duration: 480, velocity: 100 };
+    const ctx = fakeCtx().ctx;
+    const v = view("melody");
+    expect(drawPianoRoll(ctx, { ...v, placing: note })).toBe(drawPianoRoll(ctx, v) + 1);
+  });
+});
