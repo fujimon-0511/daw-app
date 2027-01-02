@@ -95,3 +95,37 @@ describe("Modal の Tab 移動", () => {
     expectLast(screen.getByRole("button", { name: "見える" }));
   });
 });
+
+describe("Modal を開いた直後のフォーカス", () => {
+  const textbox = (name: string) => screen.getByRole("textbox", { name });
+
+  it("最初の入力欄が隠れていれば、次の見える欄に移る", () => {
+    open(
+      <>
+        <div style={{ display: "none" }}>
+          <input aria-label="隠れ1" />
+        </div>
+        <div hidden>
+          <input aria-label="隠れ2" />
+        </div>
+        <input aria-label="見える" />
+      </>,
+    );
+    expect(textbox("見える")).toHaveFocus();
+  });
+
+  it("disabled の入力欄は飛ばす", () => {
+    open(
+      <>
+        <input aria-label="使えない" disabled />
+        <input aria-label="使える" />
+      </>,
+    );
+    expect(textbox("使える")).toHaveFocus();
+  });
+
+  it("ラジオのグループは、チェック済みのラジオに移る", () => {
+    open(<Radios checked="b" />);
+    expect(radio("b")).toHaveFocus();
+  });
+});

@@ -112,6 +112,17 @@ cd backend
 TEST_DATABASE_URL='postgres://app:<.env のパスワード>@localhost:5432/daw_test?sslmode=disable' go test ./...
 ```
 
+### 画面のテスト（Node.js が手元に無いとき）
+
+- Playwright の Docker イメージで流せます。`frontend/` は `shared/`（曲データの形）と `api/`（API の型）を読むので、**リポジトリの一番上ごとマウントします**（`frontend/` だけだと typecheck や一部のテストが落ちます）
+- `node_modules` は名前付きボリュームに入れて、手元のものとぶつからないようにします。イメージのタグは `frontend/package.json` の `@playwright/test` と同じ版にします
+
+```bash
+docker run --rm -v "$PWD":/app -v daw-nm:/app/frontend/node_modules -w /app/frontend \
+  mcr.microsoft.com/playwright:v1.66.1-noble \
+  bash -c "npm ci && npx vitest run && npm run typecheck && npm run lint"
+```
+
 ## 開発の決まり
 
 - main へ直接 push せず、作業ブランチ（`feature/〇〇`・`fix/〇〇`・`docs/〇〇`）からプルリクエストを出します。CI が通ったら「Squash and merge」でマージします

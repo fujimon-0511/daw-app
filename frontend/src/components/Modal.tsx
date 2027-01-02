@@ -68,8 +68,8 @@ export function Modal({ title, size = "medium", onClose, children, footer }: Pro
   useEffect(() => {
     // 開く前にフォーカスがあった所（開いたボタン）。閉じたらそこに戻す
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    // 開いたら中の最初の入力欄（無ければ箱）に移る
-    const first = box.current?.querySelector<HTMLElement>("input, select, textarea");
+    // 開いたら中の Tab で移れる最初の入力欄（無ければ箱）に移る。ボタンには移らない
+    const first = box.current && focusablesIn(box.current).find((el) => el.matches("input, select, textarea"));
     (first ?? box.current)?.focus();
     const onKey = (e: KeyboardEvent) => {
       const el = box.current;
