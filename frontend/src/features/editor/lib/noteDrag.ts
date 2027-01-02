@@ -1,5 +1,5 @@
 // 音符のドラッグ：位置・高さを動かす、右端をつかんで長さを変える（08 の 3章）、空いた所を横になぞって置く（#75）。画面（PianoRoll）から呼ぶ、DOM を使わない部分
-import { DEFAULT_VELOCITY, TICKS_PER_BAR, type Note, type Part, type Song } from "@/lib/song";
+import { DEFAULT_VELOCITY, getPartDefinition, TICKS_PER_BAR, type Note, type Part, type Song } from "@/lib/song";
 import type { ActionResult, EditorState } from "../store/editorStore";
 import { addNote, moveNote, resizeNote } from "./noteEdit";
 import { noteAt, snapToGrid, type Cell, type CellView } from "./noteInput";
@@ -19,6 +19,8 @@ export type NoteDrag = {
   note: Note;
   from: Cell;
   preview: Note;
+  /** 和音のパートの「長さ・置く」で、終わりの上限（同じ高さの次の音符の開始）。無ければ曲の終わりまで */
+  maxEnd?: number;
 };
 
 const pxPerTick = BAR_WIDTH / TICKS_PER_BAR;
@@ -72,6 +74,18 @@ export function dragCellAt(x: number, y: number, v: CellView): Cell {
   };
 }
 
+/**
+ * 和音のパートは後ろの音符の手前までに縮めて置けない（V-06 で置かない）ので、同じ高さの次の音符の開始を上限にする（#176）。
+ * 単音のパートや、後ろに音符が無いときは undefined
+ */
+function maxEndOf(part: Part, notes: readonly Note[], note: Note): number | undefined {
+  if (getPartDefinition(part).polyphony === "mono") return undefined;
+  const starts = notes
+    .filter((n) => n.id !== note.id && n.pitch === note.pitch && n.start > note.start)
+    .map((n) => n.start);
+  return starts.length ? Math.min(...starts) : undefined;
+}
+
 /** ドラッグを始める。「消す」のときや音符の外なら null */
 export function startDrag(
   state: EditorState,
@@ -83,7 +97,8 @@ export function startDrag(
   const notes = state.song.tracks.find((t) => t.part === state.selectedPart)?.notes ?? [];
   const grab = grabAt(notes, cell, x, scrollLeft);
   if (!grab) return null;
-  return { mode: grab.mode, note: grab.note, from: cell, preview: grab.note };
+  const maxEnd = maxEndOf(state.selectedPart, notes, grab.note);
+  return { mode: grab.mode, note: grab.note, from: cell, preview: grab.note, maxEnd };
 }
 
 /**
@@ -101,13 +116,14 @@ export function startPlace(state: EditorState, cell: Cell): NoteDrag | null {
     duration: GRID_TICKS,
     velocity: DEFAULT_VELOCITY,
   };
-  return { mode: "place", note, from: cell, preview: note };
+  const maxEnd = maxEndOf(state.selectedPart, notes, note);
+  return { mode: "place", note, from: cell, preview: note, maxEnd };
 }
 
 /**
  * マウスを動かしたときの、音符の新しい位置・長さ（グリッドに合わせる）。
  * - 動かす：動かした分だけずらし、開始位置をグリッドに合わせる。曲の外にははみ出さない
- * - 長さ・置く：終わりをグリッドに合わせる。グリッド 1 つ分より短く・曲より長くはしない
+ * - 長さ・置く：終わりをグリッドに合わせる。グリッド 1 つ分より短く・曲より長くはしない。和音のパートは maxEnd も越えない
  */
 export function dragTo(drag: NoteDrag, cell: Cell, bars: number): NoteDrag {
   const { note } = drag;
@@ -121,7 +137,8 @@ export function dragTo(drag: NoteDrag, cell: Cell, bars: number): NoteDrag {
     return { ...drag, preview: { ...note, start, pitch: cell.pitch } };
   }
   const end = clamp(roundToGrid(cell.tick), note.start + GRID_TICKS, songEnd);
-  return { ...drag, preview: { ...note, duration: end - note.start } };
+  const duration = Math.min(end, drag.maxEnd ?? songEnd) - note.start;
+  return { ...drag, preview: { ...note, duration } };
 }
 
 /** 離したとき、曲データに反映する。動いていなければ何もしない（null） */
