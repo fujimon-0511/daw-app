@@ -29,9 +29,9 @@ export function ConflictDialog({ canOverwrite, reloadFailed, onReload, onOverwri
       }
     >
       <p>この曲は、別のタブや端末で更新されました。どちらを残しますか？</p>
-      <p className="mt-2 text-sm text-zinc-600">「最新の内容を読み込む」と、この画面の変更は消えます。</p>
+      <p className="mt-2 text-sm text-ink-sub">「最新の内容を読み込む」と、この画面の変更は消えます。</p>
       {reloadFailed && (
-        <p role="alert" className="mt-2 text-sm text-red-700">
+        <p role="alert" className="mt-2 text-sm text-danger-ink">
           読み込めませんでした。もう一度試してください。
         </p>
       )}

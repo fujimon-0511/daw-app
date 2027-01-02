@@ -53,12 +53,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             role={t.tone === "error" ? "alert" : "status"}
-            className={`pointer-events-auto flex items-center gap-3 rounded border px-3 py-2 text-sm shadow ${
-              t.tone === "error" ? "border-red-300 bg-red-50 text-red-800" : "border-zinc-300 bg-white text-zinc-800"
+            className={`pointer-events-auto flex items-center gap-3 rounded-lg border px-3 py-2 text-sm shadow-card ${
+              t.tone === "error" ? "border-danger bg-danger-soft text-danger-ink" : "border-line bg-surface text-ink"
             }`}
           >
             <span>{t.message}</span>
-            <button type="button" aria-label="お知らせを閉じる" className="text-zinc-500" onClick={() => hide(t.id)}>
+            <button type="button" aria-label="お知らせを閉じる" className="text-ink-sub" onClick={() => hide(t.id)}>
               ×
             </button>
           </div>

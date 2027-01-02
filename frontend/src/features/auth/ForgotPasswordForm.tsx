@@ -35,7 +35,7 @@ export function ForgotPasswordForm() {
 
   const backToLogin = (
     <p className="mt-4 text-sm">
-      <Link href="/login" className="underline">
+      <Link href="/login" className="text-link underline">
         ログインへ戻る
       </Link>
     </p>
@@ -47,7 +47,7 @@ export function ForgotPasswordForm() {
         <p className="mb-2">
           入力したメールアドレスが登録されていれば、パスワード再設定のメールを送りました（リンクは 1 時間有効です）。
         </p>
-        <p className="text-sm text-zinc-600">メールが届かないときは、迷惑メールフォルダも見てください。</p>
+        <p className="text-sm text-ink-sub">メールが届かないときは、迷惑メールフォルダも見てください。</p>
         {backToLogin}
       </AuthCard>
     );

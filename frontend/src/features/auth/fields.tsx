@@ -6,8 +6,8 @@ import { type ReactNode, useId, useState } from "react";
 export function AuthCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="mx-auto flex w-full flex-1 flex-col items-center px-4 py-10">
-      <div className="w-full max-w-[400px] rounded-lg border border-zinc-200 p-6">
-        <h1 className="mb-4 text-xl font-semibold">{title}</h1>
+      <div className="w-full max-w-[400px] rounded-2xl border border-line bg-surface p-6 shadow-card">
+        <h1 className="mb-4 text-2xl font-extrabold">{title}</h1>
         {children}
       </div>
     </main>
@@ -53,7 +53,7 @@ export function GoogleButton({ label, next }: { label: string; next?: string }) 
         <GoogleGLogo />
         {label}
       </a>
-      <p className="my-3 text-center text-sm text-zinc-500">― または ―</p>
+      <p className="my-3 text-center text-sm text-ink-sub">― または ―</p>
     </div>
   );
 }
@@ -87,13 +87,13 @@ export function TextField({ label, type = "text", value, onChange, error, hint, 
           autoComplete={autoComplete}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className="w-full rounded border border-zinc-300 px-3 py-2 text-sm"
+          className="h-10 w-full rounded-lg border border-control bg-surface px-3 py-2 text-sm"
         />
         {isPassword && (
           <button
             type="button"
             onClick={() => setShown((s) => !s)}
-            className="shrink-0 rounded border border-zinc-300 px-2 text-xs"
+            className="shrink-0 rounded-lg border border-control bg-surface px-2 text-xs hover:bg-hover"
             aria-label={shown ? "パスワードを隠す" : "パスワードを表示する"}
           >
             {shown ? "隠す" : "表示"}
@@ -101,12 +101,12 @@ export function TextField({ label, type = "text", value, onChange, error, hint, 
         )}
       </div>
       {hint && (
-        <p id={`${id}-hint`} className="mt-1 text-xs text-zinc-500">
+        <p id={`${id}-hint`} className="mt-1 text-xs text-ink-sub">
           {hint}
         </p>
       )}
       {error && (
-        <p id={`${id}-err`} role="alert" className="mt-1 text-sm text-red-700">
+        <p id={`${id}-err`} role="alert" className="mt-1 text-sm text-danger-ink">
           {error}
         </p>
       )}
@@ -118,7 +118,7 @@ export function TextField({ label, type = "text", value, onChange, error, hint, 
 export function FormMessage({ message }: { message: string }) {
   if (!message) return null;
   return (
-    <p role="alert" className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-800">
+    <p role="alert" className="mb-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-ink">
       {message}
     </p>
   );
@@ -128,11 +128,11 @@ export function FormMessage({ message }: { message: string }) {
 export function TermsLinks({ withVersion }: { withVersion?: string }) {
   return (
     <>
-      <Link href="/terms" target="_blank" rel="noopener noreferrer" className="underline">
+      <Link href="/terms" target="_blank" rel="noopener noreferrer" className="text-link underline">
         利用規約{withVersion ? `（版 ${withVersion}）` : ""}
       </Link>
       ・
-      <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">
+      <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="text-link underline">
         プライバシーポリシー
       </Link>
     </>

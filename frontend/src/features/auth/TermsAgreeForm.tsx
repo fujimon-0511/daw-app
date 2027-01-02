@@ -72,16 +72,16 @@ export function TermsAgreeForm({ next }: { next?: string }) {
         <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1" />
         <span>同意する</span>
       </label>
-      <Button onClick={onAgree} disabled={!agreed || busy} className="w-full">
+      <Button onClick={onAgree} disabled={!agreed || busy} className="w-full rounded-full!">
         同意して続ける
       </Button>
-      <p className="mt-6 border-t border-zinc-200 pt-3 text-sm text-zinc-600">
+      <p className="mt-6 border-t border-line pt-3 text-sm text-ink-sub">
         同意しない場合：
-        <button type="button" onClick={onLogout} disabled={busy} className="underline">
+        <button type="button" onClick={onLogout} disabled={busy} className="text-link underline">
           ログアウト
         </button>
         ・
-        <Link href="/settings/delete" className="underline">
+        <Link href="/settings/delete" className="text-link underline">
           退会
         </Link>
       </p>

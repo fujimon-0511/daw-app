@@ -49,7 +49,7 @@ export function Playhead({
       ref={lineRef}
       data-testid="playhead"
       aria-hidden
-      className="pointer-events-none absolute top-0 left-0 w-0.5 bg-red-600"
+      className="pointer-events-none absolute top-0 left-0 w-0.5 bg-danger"
       style={{ height }}
     />
   );

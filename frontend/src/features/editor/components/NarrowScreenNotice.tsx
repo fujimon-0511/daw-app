@@ -6,7 +6,7 @@ import { MY_PAGE_HREF } from "./links";
 export function NarrowScreenNotice({ title }: { title: string }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex h-11 items-center border-b border-zinc-200 px-2.5">
+      <header className="flex h-11 items-center border-b border-line bg-surface px-2.5">
         <Link href={MY_PAGE_HREF} className="text-sm">
           ← マイページ
         </Link>
@@ -16,16 +16,16 @@ export function NarrowScreenNotice({ title }: { title: string }) {
         <p>
           編集はパソコンで行ってください
           <br />
-          <span className="text-sm text-zinc-600">（幅 1024px 以上の画面で使えます）</span>
+          <span className="text-sm text-ink-sub">（幅 1024px 以上の画面で使えます）</span>
         </p>
         <button
           type="button"
-          className="rounded border border-zinc-300 px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-lg border border-control bg-surface px-4 py-2 text-sm disabled:cursor-not-allowed disabled:border-line disabled:bg-disabled disabled:text-ink-sub"
           disabled
         >
           この曲を聴く
         </button>
-        <Link href={MY_PAGE_HREF} className="text-sm text-blue-700 underline">
+        <Link href={MY_PAGE_HREF} className="text-sm text-link underline">
           マイページへ
         </Link>
       </main>

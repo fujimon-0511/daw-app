@@ -3,7 +3,7 @@ import { HeaderAuth } from "./HeaderAuth";
 
 export function SiteHeader() {
   return (
-    <header className="border-b border-zinc-200">
+    <header className="border-b border-line bg-surface">
       <div className="mx-auto flex h-14 w-full max-w-[960px] items-center px-6">
         <HeaderAuth />
       </div>

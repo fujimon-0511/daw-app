@@ -107,7 +107,7 @@ export function SignupForm({ next }: { next?: string }) {
       </form>
       <p className="mt-4 text-sm">
         すでに登録済みの方は{" "}
-        <Link href={loginHref} className="underline">
+        <Link href={loginHref} className="text-link underline">
           ログイン
         </Link>
       </p>

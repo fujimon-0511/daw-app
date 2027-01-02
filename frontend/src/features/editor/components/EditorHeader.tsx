@@ -4,11 +4,11 @@ import { SaveIndicator } from "../save/SaveIndicator";
 import { MY_PAGE_HREF } from "./links";
 
 const smallButton =
-  "rounded border border-zinc-300 bg-white px-2.5 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-lg border border-control bg-surface px-2.5 py-1 text-sm hover:bg-hover disabled:cursor-not-allowed disabled:border-line disabled:bg-disabled disabled:text-ink-sub";
 
 export function EditorHeader({ title }: { title: string }) {
   return (
-    <header className="flex h-11 shrink-0 items-center gap-3 border-b border-zinc-200 bg-white px-2.5">
+    <header className="flex h-11 shrink-0 items-center gap-3 border-b border-line bg-surface px-2.5">
       <Link href={MY_PAGE_HREF} className={smallButton}>
         ← マイページ
       </Link>

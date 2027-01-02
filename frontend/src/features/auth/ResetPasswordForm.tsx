@@ -87,7 +87,7 @@ export function ResetPasswordForm() {
             ? "リンクの期限が切れています（または、すでに使われています）。"
             : "リンクが正しくありません。メールのリンクをもう一度開くか、申し込み直してください。"}
         </p>
-        <Link href="/password/forgot" className="underline">
+        <Link href="/password/forgot" className="text-link underline">
           もう一度申し込む
         </Link>
       </AuthCard>

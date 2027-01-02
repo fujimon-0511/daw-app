@@ -71,13 +71,13 @@ export function RequireLogin({ children, checkTerms = true, loadMe = getMe }: Pr
     return (
       <div role="alert" className="mx-auto max-w-md p-8 text-center">
         <p>問題が起きました。時間をおいて、もう一度開いてください。</p>
-        {state.requestId && <p className="mt-2 text-xs text-gray-500">問い合わせ番号：{state.requestId}</p>}
+        {state.requestId && <p className="mt-2 text-xs text-ink-sub">問い合わせ番号：{state.requestId}</p>}
       </div>
     );
   }
   // ログインが確かめられるまで中身を出さない（05 の 4.7）
   return (
-    <div role="status" className="p-8 text-center text-gray-500">
+    <div role="status" className="p-8 text-center text-ink-sub">
       読み込み中…
     </div>
   );

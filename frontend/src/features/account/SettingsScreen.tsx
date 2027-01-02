@@ -8,8 +8,8 @@ export function SettingsScreen() {
   const me = useMe();
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
-      <h1 className="mb-6 text-xl font-semibold">アカウント設定</h1>
-      <section aria-labelledby="settings-login" className="mb-10 rounded-lg border border-zinc-200 p-4 text-sm">
+      <h1 className="mb-6 text-2xl font-bold">アカウント設定</h1>
+      <section aria-labelledby="settings-login" className="mb-10 rounded-2xl border border-line bg-surface p-4 text-sm shadow-card">
         <h2 id="settings-login" className="mb-3 font-semibold">
           ログイン
         </h2>
@@ -24,12 +24,12 @@ export function SettingsScreen() {
           </dl>
         )}
       </section>
-      <section aria-labelledby="settings-delete" className="rounded-lg border border-red-400 p-4 text-sm">
-        <h2 id="settings-delete" className="mb-3 font-semibold text-red-800">
+      <section aria-labelledby="settings-delete" className="rounded-2xl border border-danger bg-surface p-4 text-sm shadow-card">
+        <h2 id="settings-delete" className="mb-3 font-bold text-danger-ink">
           退会
         </h2>
         <p className="mb-3">退会すると、すべての曲が消えます。</p>
-        <Link href="/settings/delete" className="text-red-800 underline">
+        <Link href="/settings/delete" className="text-danger-ink underline">
           退会の手続きへ
         </Link>
       </section>

@@ -6,7 +6,7 @@ import { Button } from "@/components/Button";
 export default function ErrorPage({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-6 py-16">
-      <h1 className="text-2xl font-semibold">問題が起きました</h1>
+      <h1 className="text-2xl font-bold">問題が起きました</h1>
       <div>
         <Button onClick={reset}>もう一度ためす</Button>
       </div>

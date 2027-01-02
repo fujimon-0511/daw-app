@@ -76,7 +76,7 @@ export function LoginForm({ next, reset, error: googleError }: { next?: string; 
           autoComplete="current-password"
         />
         <p className="-mt-1 mb-3 text-right text-sm">
-          <Link href="/password/forgot" className="underline">
+          <Link href="/password/forgot" className="text-link underline">
             パスワードを忘れた
           </Link>
         </p>
@@ -84,10 +84,10 @@ export function LoginForm({ next, reset, error: googleError }: { next?: string; 
           ログイン
         </Button>
       </form>
-      <p className="mt-4 text-xs text-zinc-500">Google で登録した方は「Google でログイン」を押してください。</p>
+      <p className="mt-4 text-xs text-ink-sub">Google で登録した方は「Google でログイン」を押してください。</p>
       <p className="mt-2 text-sm">
         はじめての方は{" "}
-        <Link href={signupHref} className="underline">
+        <Link href={signupHref} className="text-link underline">
           新規登録
         </Link>
       </p>

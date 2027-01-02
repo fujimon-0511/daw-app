@@ -1,24 +1,48 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* 色・影・フォントの決まり（#184）。明るい配色に固定する */
+@theme {
+  --color-canvas: #fff6ef;
+  --color-surface: #ffffff;
+  --color-ink: #2d2440;
+  --color-ink-sub: #625978;
+  --color-line: #e8d8cc;
+  --color-control: #8a7fa3;
+  --color-brand: #6a3fd6;
+  --color-brand-hover: #5a32c0;
+  --color-brand-soft: #dccfff;
+  --color-link: #5b34c4;
+  --color-hover: #f6f1ff;
+  --color-disabled: #eeeaf2;
+  --color-danger: #c02a3d;
+  --color-danger-hover: #a02232;
+  --color-danger-soft: #fdecee;
+  --color-danger-ink: #9b1c2c;
+  --color-success: #1a7f37;
+  --color-success-soft: #e9f7ed;
+  --shadow-card: 0 6px 20px rgba(106, 63, 214, 0.12);
+  --font-sans: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-}
-
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: light;
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  input[type="checkbox"],
+  input[type="range"] {
+    accent-color: var(--color-brand);
+  }
+
+  /* キーボードで移ったときの枠（Google ボタンは自分の指定を使う） */
+  :where(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
 }
