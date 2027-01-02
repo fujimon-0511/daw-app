@@ -25,11 +25,31 @@ export const dangerButton = "rounded border border-red-700 bg-red-600 px-3 py-1.
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** 箱の中で Tab で移れる部品（見えないもの・hidden の中のものは除く） */
+/** 自分か祖先が display:none・visibility:hidden・[hidden] なら見えない（jsdom でも動くように offsetParent は使わない） */
+function isHidden(el: Element): boolean {
+  for (let node: Element | null = el; node; node = node.parentElement) {
+    if (node.hasAttribute("hidden")) return true;
+    const style = getComputedStyle(node);
+    if (style.display === "none" || style.visibility === "hidden") return true;
+  }
+  return false;
+}
+
+/** 箱の中で Tab で移れる部品（見えないもの・使えないもの・tabindex="-1" は除く） */
 function focusablesIn(box: HTMLElement): HTMLElement[] {
-  return Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-    (el) => !el.closest("[hidden]"),
+  const items = Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (el) => !el.matches(':disabled, [tabindex="-1"]') && !isHidden(el),
   );
+  // ラジオのグループ（同じフォームの同じ name）は、チェック済み（無ければ最初）の 1 つだけで止まる
+  const radios = items.filter(
+    (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === "radio" && el.name !== "",
+  );
+  return items.filter((el) => {
+    const radio = radios.find((r) => r === el);
+    if (!radio) return true;
+    const group = radios.filter((r) => r.name === radio.name && r.form === radio.form);
+    return radio === (group.find((r) => r.checked) ?? group[0]);
+  });
 }
 
 /**
