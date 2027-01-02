@@ -36,6 +36,7 @@ describe("PianoRoll の操作（#9）", () => {
   it("「書く」でクリックすると置き、右クリックで消す", () => {
     const { scroller, count } = renderRoll();
     fireEvent.mouseDown(scroller, { ...cell, button: 0 });
+    fireEvent.mouseUp(window);
     expect(count()).toBe("1");
 
     fireEvent.contextMenu(scroller, cell);
@@ -45,12 +46,14 @@ describe("PianoRoll の操作（#9）", () => {
   it("ツールバーで「消す」に切りかえると、クリックで消す", () => {
     const { scroller, count } = renderRoll();
     fireEvent.mouseDown(scroller, { ...cell, button: 0 });
+    fireEvent.mouseUp(window);
 
     const erase = screen.getByRole("button", { name: "⌫ 消す" });
     fireEvent.click(erase);
     expect(erase).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.mouseDown(scroller, { ...cell, button: 0 });
+    fireEvent.mouseUp(window);
     expect(count()).toBe("0");
   });
 
@@ -68,6 +71,7 @@ describe("PianoRoll の操作（#9）", () => {
     expect(count()).toBe("0");
 
     fireEvent.mouseDown(scroller, { ...cell, button: 0 });
+    fireEvent.mouseUp(window);
     fireEvent.contextMenu(scroller, { clientX: 805, clientY: cell.clientY });
     expect(count()).toBe("1");
   });
@@ -77,6 +81,7 @@ describe("PianoRoll のドラッグ（#10）", () => {
   it("音符をドラッグすると、離したときに動く。ドラッグ中はカーソルの形が変わる", () => {
     const { scroller, count } = renderRoll();
     fireEvent.mouseDown(scroller, { ...cell, button: 0 }); // 0 tick から 16 分音符を置く
+    fireEvent.mouseUp(window);
     expect(count()).toBe("1");
 
     // 音符の左側をつかんで、右に 1 拍（42.5px）・1 行下へ
@@ -91,12 +96,14 @@ describe("PianoRoll のドラッグ（#10）", () => {
     expect(scroller.className).not.toContain("cursor-grabbing");
     // 元の場所はもう空いているので、押すと新しく置ける
     fireEvent.mouseDown(scroller, { ...cell, button: 0 });
+    fireEvent.mouseUp(window);
     expect(count()).toBe("2");
   });
 
   it("ドラッグ中に Esc キー・ほかの画面への切りかえ（blur）で取り消す", () => {
     const { scroller, count } = renderRoll();
     fireEvent.mouseDown(scroller, { ...cell, button: 0 }); // 0 tick から 16 分音符を置く
+    fireEvent.mouseUp(window);
     const grab = { clientX: KEYBOARD_WIDTH + 2, clientY: cell.clientY, button: 0 };
     const away = { clientX: KEYBOARD_WIDTH + 45, clientY: cell.clientY };
 
@@ -114,5 +121,54 @@ describe("PianoRoll のドラッグ（#10）", () => {
     }
     fireEvent.mouseDown(scroller, grab);
     expect(scroller.className).toContain("cursor-grabbing");
+  });
+});
+
+/** 音符の長さと、元に戻すボタン */
+function PlaceProbe() {
+  const notes = useEditorStore((s) => s.song.tracks.find((t) => t.part === "melody")!.notes);
+  const undo = useEditorStore((s) => s.undo);
+  return (
+    <>
+      <output aria-label="長さ">{notes.map((n) => n.duration).join(",")}</output>
+      <button onClick={() => undo()}>テスト用の元に戻す</button>
+    </>
+  );
+}
+
+describe("PianoRoll の押したまま横に置く操作（#75）", () => {
+  const renderPlace = () => {
+    render(
+      <EditorStoreProvider>
+        <PianoRoll />
+        <PlaceProbe />
+      </EditorStoreProvider>,
+    );
+    const scroller = screen.getByTestId("piano-roll-scroll");
+    Object.defineProperty(scroller, "clientWidth", { value: 800 });
+    Object.defineProperty(scroller, "clientHeight", { value: 600 });
+    return { scroller, lengths: () => screen.getByRole("status", { name: "長さ" }).textContent };
+  };
+
+  it("離したときにその長さの音符を置き、元に戻す 1 回で消える", () => {
+    const { scroller, lengths } = renderPlace();
+    fireEvent.mouseDown(scroller, { ...cell, button: 0 });
+    // 右に 1 拍（42.5px）
+    fireEvent.mouseMove(window, { clientX: KEYBOARD_WIDTH + 43, clientY: cell.clientY });
+    expect(lengths()).toBe("");
+    fireEvent.mouseUp(window);
+    expect(lengths()).toBe("480");
+
+    fireEvent.click(screen.getByRole("button", { name: "テスト用の元に戻す" }));
+    expect(lengths()).toBe("");
+  });
+
+  it("ドラッグ中に Esc キーで取り消すと置かない", () => {
+    const { scroller, lengths } = renderPlace();
+    fireEvent.mouseDown(scroller, { ...cell, button: 0 });
+    fireEvent.mouseMove(window, { clientX: KEYBOARD_WIDTH + 43, clientY: cell.clientY });
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.mouseUp(window);
+    expect(lengths()).toBe("");
   });
 });
