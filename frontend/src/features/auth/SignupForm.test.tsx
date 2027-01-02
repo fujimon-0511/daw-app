@@ -119,6 +119,12 @@ describe("SignupForm", () => {
     expect(await screen.findByLabelText("メールアドレス")).toHaveAccessibleDescription(/メールアドレスの形/);
   });
 
+  it("「Google で登録」のボタンに Google の G ロゴがあり、名前は「Google で登録」だけ（#183）", () => {
+    render(<SignupForm />);
+    const link = screen.getByRole("link", { name: "Google で登録" });
+    expect(link.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("「Google で登録」は A-05 への移動。ログインへのリンクがある", () => {
     render(<SignupForm />);
     expect(screen.getByRole("link", { name: /Google で登録/ })).toHaveAttribute("href", "/api/v1/auth/google/start");
